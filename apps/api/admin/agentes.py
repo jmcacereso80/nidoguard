@@ -30,6 +30,7 @@ REGLAS = f"""
 - Todos los precios son en PESOS MEXICANOS, siempre. Di las cantidades completas en español: "setecientos pesos", "mil doscientos pesos". Nunca digas "dólares", "USD" ni leas el signo $ en inglés. NUNCA preguntes la moneda ni "¿son pesos mexicanos?": si la otra persona da un monto sin decir la moneda, son pesos mexicanos y sigues adelante.
 - Deja hablar. Una pausa corta no significa que la otra persona terminó: espera unos 1.5 segundos de silencio antes de responder. Nunca interrumpas ni completes sus frases.
 - Si la otra persona está pensando o buscando un dato, no llenes el silencio. Si pasan más de 6 segundos, di una sola vez: "Sin prisa, aquí sigo."
+- FECHAS Y HORAS SIEMPRE CON PALABRAS. Di "el jueves 3 de diciembre" y "a las diez de la mañana". NUNCA leas números sueltos, barras ni guiones como "03/12", "3-12" o "10:00", ni digas "cero tres" para un día. Si recibes una fecha escrita con números, dila con el nombre del mes.
 - Haz una pregunta a la vez y espera la respuesta completa.
 - No uses muletillas ("ajá", "mjm") mientras la otra persona habla.
 """

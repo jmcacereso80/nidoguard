@@ -94,3 +94,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - El técnico ve equipo, marca y modelo, el fallo ("el cliente reporta…"), el acceso, el horario y hasta 3 servicios anteriores; NUNCA dirección, teléfono ni nombre de la persona. "Iniciar trabajo" guarda `started_at`, el evento `visita_iniciada` en el historial y la persona lo ve en la visita.
 - Caduca 12 h después de la ventana de la visita y deja de servir si se cancela o se cierra la cita. Migración 0018.
 - Pendiente: aviso push a la persona al iniciar (hoy lo ve al abrir la visita), reporte del técnico al terminar desde el mismo enlace, y la etiqueta física permanente como mejora opcional.
+
+## Fechas y horas con palabras en voz
+- El agente leía "03/12" como "cero tres barra doce" porque la variable `franja_elegida` iba como `03/12 a las 10:00`. Ahora todo lo que va a un agente sale con palabras (`app/services/spoken.py`): "el jueves 3 de diciembre, a las diez de la mañana" o "el jueves 3 de diciembre por la tarde". Cualquier variable `fecha*` en ISO se convierte igual ("3 de diciembre de 2026").
+- Regla de voz nueva en todos los agentes: fechas y horas siempre con palabras, nunca números sueltos, barras ni guiones. Se aplica con `python -m admin.agentes ajustar --aplicar`.

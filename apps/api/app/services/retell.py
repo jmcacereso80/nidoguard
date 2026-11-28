@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import ServiceCall
+from . import spoken
 from .voice import CallContext
 
 API = "https://api.retellai.com"
@@ -60,6 +61,8 @@ def dynamic_variables(ctx: CallContext) -> dict[str, str]:
     if ctx.kind in saludos:  # el agente de agenda abre con {{saludo}}: nunca con el saludo de cotizar
         v["saludo"] = saludos[ctx.kind]
     for k, val in ctx.extra.items():
+        if isinstance(val, str) and k.startswith("fecha"):
+            val = spoken.speak_iso(val)  # una fecha suelta se dice con palabras, no como "2026-12-03"
         if k in {"marca", "modelo", "serie", "fecha_compra", "titular", "direccion", "telefono_titular", "franja_elegida", "precio", "nombre", "telefono_cliente", "acceso"} and val:
             v[k] = str(val)
     return v

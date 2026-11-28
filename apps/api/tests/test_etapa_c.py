@@ -555,3 +555,32 @@ def test_no_hay_pase_si_la_visita_no_esta_confirmada(real, db):
     c, tokens, enviados = real
     rid, s = agendada(c, db, tokens, enviados, Ext(appt=AppointmentDraft(outcome="sin_resultado")))
     assert c.post(f"/appointments/{s['appointment']['id']}/visit-pass").status_code == 409
+
+
+def test_fechas_y_horas_se_dicen_con_palabras():
+    from datetime import date, datetime
+    from app.services import spoken
+    assert spoken.day(date(2026, 12, 3)) == "jueves 3 de diciembre"
+    assert spoken.day(date(2026, 12, 1)) == "martes primero de diciembre"
+    assert spoken.hour(10) == "las diez de la mañana" and spoken.hour(13, 30) == "la una y media de la tarde"
+    assert spoken.hour(12) == "las doce del día" and spoken.hour(16, 15) == "las cuatro y cuarto de la tarde" and spoken.hour(9, 45) == "las nueve y cuarenta y cinco de la mañana"
+    assert spoken.when(datetime(2026, 12, 3, 10, 0)) == "el jueves 3 de diciembre, a las diez de la mañana"
+    assert spoken.window(date(2026, 12, 3), "tarde") == "el jueves 3 de diciembre por la tarde"
+    assert spoken.speak_iso("2026-12-03") == "3 de diciembre de 2026" and spoken.speak_iso("Samsung") == "Samsung"
+
+
+def test_el_agente_nunca_recibe_fechas_con_numeros_ni_barras(real, db):
+    import re
+    c, tokens, enviados = real
+    d = dia(3)
+    rid, s = agendada(c, db, tokens, enviados, Ext(appt=AppointmentDraft(outcome="confirma", date=d, start_hour=10, end_hour=12, person_name="Luis")))
+    assert analizada(c, len(enviados)).json()["result"] == "completada"
+    ap = c.get(f"/service-requests/{rid}").json()["appointment"]
+    c.post(f"/appointments/{ap['id']}/cancel")
+    for e in enviados:
+        v = e["retell_llm_dynamic_variables"]
+        for k in ("franja_elegida", "saludo"):
+            if v.get(k):
+                assert not re.search(r"\d{1,2}/\d{1,2}|\d{1,2}:\d{2}|\d{4}-\d{2}", v[k]), (k, v[k])
+                assert " de " in v[k] and any(m in v[k] for m in ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"))
+    assert any(e["retell_llm_dynamic_variables"].get("tipo") == "agendar" and "franja_elegida" in e["retell_llm_dynamic_variables"] for e in enviados)

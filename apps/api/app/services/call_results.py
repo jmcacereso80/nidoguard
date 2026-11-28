@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import (EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider, ServiceQuote, ServiceRequest, User)
-from . import call_policy
+from . import call_policy, spoken
 from .manufacturers import verified_line
 from .quote_extractor import AppointmentDraft, Extractor, ManufacturerDraft, QuoteDraft, clean_excerpt, scrub
 from .voice import CallContext, VoiceCaller
@@ -39,10 +39,7 @@ def _is_real(voice: VoiceCaller) -> bool:
 def _slot_text(slot: dict | None) -> str:
     if not slot:
         return ""
-    from .requests_flow import today_mx  # noqa: F401
-    d = date.fromisoformat(slot["date"])
-    dias = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-    return f"{dias[d.weekday()]} {d.day} por la {'mañana' if slot.get('window') == 'manana' else 'tarde' if slot.get('window') == 'tarde' else 'mañana o tarde'}"
+    return spoken.window(date.fromisoformat(slot["date"]), slot.get("window"))  # "el jueves 3 de diciembre por la mañana": nunca "03/12"
 
 
 def _money(q: ServiceQuote) -> str:
@@ -84,7 +81,7 @@ def _ctx(db: Session, req: ServiceRequest, call: ServiceCall) -> tuple[CallConte
             if ap and ap.share_phone and user and user.phone_e164:
                 extra["telefono_cliente"] = user.phone_e164
         else:
-            extra["franja_elegida"] = ap.starts_at.astimezone(MX).strftime("%d/%m a las %H:%M") if ap and ap.starts_at else ""
+            extra["franja_elegida"] = spoken.when(ap.starts_at.astimezone(MX)) if ap and ap.starts_at else ""
         return CallContext(kind=call.purpose, service=q.scope_quoted if q else req.scope_text, equipment=req.equipment_label or "equipo", symptom=req.symptom if call.purpose == "agendar" else None,
                            urgency=req.urgency, zone=zone, business_name=p.name, extra=extra), p.phone_e164
     return CallContext(kind="cotizar", service=req.scope_text, equipment=req.equipment_label or "equipo", symptom=req.symptom,
