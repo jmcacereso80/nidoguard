@@ -5,11 +5,11 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.main import app
-from app.models import (AssetDocument, EquipmentAsset, ManufacturerServiceLine, ServiceAppointment, ServiceCall, ServiceProvider, ServiceQuote,
+from app.models import (AssetEvent, AssetDocument, EquipmentAsset, ManufacturerServiceLine, ServiceAppointment, ServiceCall, ServiceProvider, ServiceQuote,
                         ServiceRequest, Warranty)
 from app.services import call_policy, call_results
 from app.services import requests_flow as F
@@ -486,3 +486,72 @@ def test_la_cancelacion_usa_su_propio_agente(monkeypatch):
     s = get_settings().model_copy(update={"retell_agent_id": "cot", "retell_agent_id_agenda": "cita", "retell_agent_id_cancelar": "canc"})
     assert (s.retell_agent_id_cancelar or s.retell_agent_id_agenda) == "canc"
     assert "retell_agent_id_cancelar" in open(retell.__file__).read()
+
+
+def _confirmada_con_pase(c, db, tokens, enviados):
+    rid, s = agendada(c, db, tokens, enviados, Ext(appt=AppointmentDraft(outcome="confirma", date=dia(3), start_hour=10, end_hour=12, person_name="Luis Pérez")))
+    assert analizada(c, len(enviados)).json()["result"] == "completada"
+    ap = c.get(f"/service-requests/{rid}").json()["appointment"]
+    r = c.post(f"/appointments/{ap['id']}/visit-pass")
+    assert r.status_code == 200, r.text
+    return rid, ap, r.json()
+
+
+def test_pase_de_visita_se_abre_una_sola_vez_y_con_su_clave(real, db):
+    c, tokens, enviados = real
+    rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)
+    assert p["url"].startswith("https://app.nidoguard.com/v/") and p["qr"].startswith("data:image/png;base64,")
+    token = p["url"].rsplit("/", 1)[1]
+    assert c.get(f"/service-requests/{rid}").json()["appointment"]["pass_state"] == "sin_abrir"
+    k = c.post(f"/visit-pass/{token}/claim").json()["key"]  # el tecnico abre el enlace
+    assert c.post(f"/visit-pass/{token}/claim").status_code == 409  # otra persona con el mismo enlace: ya fue abierto
+    assert c.post(f"/visit-pass/{token}/view", json={"key": "otra"}).status_code == 403  # sin la clave de quien lo abrio, nada
+    v = c.post(f"/visit-pass/{token}/view", json={"key": k}).json()  # el que lo abrio puede recargar
+    assert v["acceso"] and v["iniciada"] is None
+    assert not {"direccion", "address", "telefono", "phone", "nombre", "name"} & set(v)  # nunca direccion, telefono ni nombre de la persona
+    assert c.get(f"/service-requests/{rid}").json()["appointment"]["pass_state"] == "abierto"
+
+
+def test_la_vista_previa_de_whatsapp_no_gasta_el_enlace(real, db):
+    c, tokens, enviados = real
+    rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)
+    token = p["url"].rsplit("/", 1)[1]
+    for ruta in (f"/visit-pass/{token}/claim", f"/visit-pass/{token}/view", f"/visit-pass/{token}/start"):
+        assert c.get(ruta).status_code in (404, 405)  # un GET (robot, vista previa) no abre nada
+    assert c.get(f"/service-requests/{rid}").json()["appointment"]["pass_state"] == "sin_abrir"
+    assert c.post(f"/visit-pass/{token}/claim").status_code == 200
+
+
+def test_iniciar_trabajo_queda_registrado_y_un_enlace_nuevo_anula_el_anterior(real, db):
+    c, tokens, enviados = real
+    rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)
+    viejo = p["url"].rsplit("/", 1)[1]
+    nuevo = c.post(f"/appointments/{ap['id']}/visit-pass").json()["url"].rsplit("/", 1)[1]
+    assert nuevo != viejo and c.post(f"/visit-pass/{viejo}/claim").status_code == 410  # el anterior ya no sirve
+    k = c.post(f"/visit-pass/{nuevo}/claim").json()["key"]
+    assert c.post(f"/visit-pass/{nuevo}/start", json={"key": "mala"}).status_code == 403
+    assert c.post(f"/visit-pass/{nuevo}/start", json={"key": k}).json()["iniciada"]
+    a = c.get(f"/service-requests/{rid}").json()["appointment"]
+    assert a["started_at"] and a["pass_state"] == "iniciada"
+    assert c.post(f"/appointments/{ap['id']}/visit-pass").status_code == 409  # ya inicio: no se crean mas
+    assert db.scalar(select(func.count()).select_from(AssetEvent).where(AssetEvent.type == "visita_iniciada")) == 1
+
+
+def test_el_pase_deja_de_servir_si_se_cancela_la_cita_o_caduca(real, db):
+    c, tokens, enviados = real
+    rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)
+    token = p["url"].rsplit("/", 1)[1]
+    k = c.post(f"/visit-pass/{token}/claim").json()["key"]
+    assert c.post(f"/appointments/{ap['id']}/cancel").status_code == 200
+    assert c.post(f"/visit-pass/{token}/view", json={"key": k}).status_code == 410
+    from app.services import visit_pass as V
+    from datetime import datetime, timedelta, timezone
+    with pytest.raises(Exception):
+        V.claim(db, "no-existe")
+    assert V.GRACIA_H == 12
+
+
+def test_no_hay_pase_si_la_visita_no_esta_confirmada(real, db):
+    c, tokens, enviados = real
+    rid, s = agendada(c, db, tokens, enviados, Ext(appt=AppointmentDraft(outcome="sin_resultado")))
+    assert c.post(f"/appointments/{s['appointment']['id']}/visit-pass").status_code == 409

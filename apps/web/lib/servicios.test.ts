@@ -81,3 +81,13 @@ test("cita con el fabricante: lugar, folio y qué llevar", () => {
   assert.equal(e.title, "Cita con el fabricante: Refrigerador"); assert.equal(e.location, "Centro Samsung, Insurgentes 1");
   assert.ok(e.details.includes("Folio: F-123") && e.details.includes("Lleva: Ticket de compra"));
 });
+
+
+test("el pase de visita se comparte como una URL", async () => {
+  const { passText, passWhatsApp } = await import("./servicios.ts");
+  const url = "https://app.nidoguard.com/v/abc_DEF-123";
+  assert.ok(passText(url).endsWith(url));
+  assert.ok(passText(url).includes("solo se puede abrir una vez"));
+  assert.ok(passWhatsApp(url).startsWith("https://wa.me/?text="));
+  assert.ok(decodeURIComponent(passWhatsApp(url)).includes(url));
+});

@@ -241,6 +241,13 @@ def respond_appointment(appointment_id: uuid.UUID, body: RespondIn, org: Organiz
     return F.request_out(db, r)
 
 
+@router.post("/appointments/{appointment_id}/visit-pass")
+def create_visit_pass(appointment_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """La persona crea el enlace de un solo uso para el tecnico (reemplaza al anterior)."""
+    from ..services import visit_pass
+    return visit_pass.create(db, _appointment(db, org, appointment_id))
+
+
 @router.post("/appointments/{appointment_id}/cancel")
 def cancel_appointment(appointment_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db), voice: VoiceCaller = Depends(get_voice)):
     ap = _appointment(db, org, appointment_id)

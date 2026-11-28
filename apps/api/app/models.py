@@ -476,7 +476,23 @@ class ServiceAppointment(Base):
     access_notes: Mapped[str | None] = mapped_column(String(300))  # como se entra (caseta, registro, INE...); lo escribe la persona
     visit_person: Mapped[str | None] = mapped_column(String(120))  # nombre de pila de quien ira a la visita (lo dice el tecnico al confirmar)
     address_shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # el tecnico inicio el trabajo con el pase de visita
     final_cost: Mapped[float | None] = mapped_column(Float)
+    created_at: Mapped[datetime] = now()
+
+
+class VisitPass(Base):
+    """Enlace de un solo uso para que el tecnico vea la visita e inicie el trabajo. Solo se guardan hashes: ni el enlace ni la clave
+    de quien lo abrio se pueden recuperar de la base."""
+    __tablename__ = "visit_passes"
+    id: Mapped[uuid.UUID] = pk()
+    appointment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("service_appointments.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    claim_hash: Mapped[str | None] = mapped_column(String(64))  # clave que recibe quien lo abre primero; sin ella nadie mas lo ve
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = now()
 
 

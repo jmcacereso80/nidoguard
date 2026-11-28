@@ -87,3 +87,10 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Cancelar una cita llamó a confirmarla: un solo agente de agenda hacía confirmar, recordar y cancelar, y su guion y saludo eran de confirmación. Ahora hay un agente por propósito, cada uno con guion corto propio y saludo `{{saludo}}`: cotizador (RETELL_AGENT_ID), cita = confirmar y recordar (RETELL_AGENT_ID_AGENDA), cancelación (RETELL_AGENT_ID_CANCELAR); el de fabricante sigue aparte.
 - `python -m admin.agentes crear-cita|crear-cancelacion [--aplicar]` los crea con el modelo y la voz del cotizador pero SIN heredar su guion; `ajustar --aplicar` pone a cada uno solo sus reglas. Si falta alguno, el cotizador lleva todo como respaldo.
 - Prompts más cortos: menos riesgo de mezclarse y menos costo por minuto de modelo.
+
+## Pase de visita (enlace de un solo uso para el técnico)
+- Con la visita a domicilio confirmada, la persona crea un enlace `/v/<token>` (con QR) desde la visita y lo comparte como URL (compartir, copiar o WhatsApp). Crear uno nuevo anula el anterior.
+- Solo lo abre una persona, una vez: abrir es un POST (`/visit-pass/<token>/claim`), nunca un GET, para que la vista previa de WhatsApp y los robots no lo gasten. Quien lo abre recibe una clave que el navegador guarda (para recargar); sin ella nadie más lo ve ("ya fue abierto"). En la base solo hay hashes.
+- El técnico ve equipo, marca y modelo, el fallo ("el cliente reporta…"), el acceso, el horario y hasta 3 servicios anteriores; NUNCA dirección, teléfono ni nombre de la persona. "Iniciar trabajo" guarda `started_at`, el evento `visita_iniciada` en el historial y la persona lo ve en la visita.
+- Caduca 12 h después de la ventana de la visita y deja de servir si se cancela o se cierra la cita. Migración 0018.
+- Pendiente: aviso push a la persona al iniciar (hoy lo ve al abrir la visita), reporte del técnico al terminar desde el mismo enlace, y la etiqueta física permanente como mejora opcional.

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ServiceContacts } from "@/lib/api";
 import { AgregarCalendario } from "@/components/servicios/AgregarCalendario";
 import { ConfirmLink } from "@/components/servicios/ConfirmLink";
+import { PaseDeVisita } from "@/components/servicios/PaseDeVisita";
 import { Stars } from "@/components/servicios/Stars";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
@@ -336,6 +337,9 @@ export function Visita(p: P) {
           {ap.technician_phone && <p className="mt-2 text-[12.5px] leading-snug text-muted">Para coordinar el acceso o si necesita algún documento. Se lo mandas tú directo.</p>}
           {ap.access_notes && <p className="mt-3 border-t border-navy/10 pt-3 text-[13.5px] leading-relaxed"><b>Acceso que le dimos:</b> {ap.access_notes}</p>}
         </div>
+      )}
+      {confirmada && ap.kind === "tecnico" && (
+        <PaseDeVisita appointmentId={ap.id} state={ap.pass_state} startedAt={ap.started_at} tecnico={ap.technician_name} />
       )}
       {!confirmada && ap.status === "por_confirmar" && r.resumes_at && (
         <div className="mt-4"><Callout icon="clock">Ahora no es horario de llamadas. Llamamos al técnico a confirmar el <b>{new Date(r.resumes_at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit" })}</b>.</Callout></div>
