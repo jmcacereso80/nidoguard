@@ -75,6 +75,10 @@ class Settings(BaseSettings):
     admin_email: str = ""  # recibe el resumen diario y las alertas internas
     api_url: str = "https://api.nidoguard.com"  # para el enlace de baja de los correos
 
+    # WhatsApp (WasenderAPI). El webhook va en /webhooks/whatsapp/<token>; sin token responde 404.
+    whatsapp_webhook_token: str = ""
+    whatsapp_capture_file: str = ""  # SOLO PRUEBAS: ruta de un archivo donde se guarda cada aviso recibido, tal cual
+
     @property
     def sqlalchemy_url(self) -> str:
         if self.database_url:

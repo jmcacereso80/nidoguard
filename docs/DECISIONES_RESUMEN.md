@@ -105,3 +105,8 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Tres olas: (1) ciclo de servicio, (2) cuenta y equipos, (3) comercial e interno. Las plantillas comerciales (etiquetas, plan, comprobante) están listas pero sin conectar hasta que existan las compras y los planes.
 - Servicio y cuenta no se pueden apagar; recordatorios y comercial llevan baja de un toque. El correo nunca lleva la dirección exacta ni datos del técnico; la dirección solo va en el `.ics` adjunto.
 - Catálogo completo y operación en `docs/CORREOS.md`.
+
+## Webhook de WhatsApp (2026-11-29)
+- WhatsApp con tecnicos va por WasenderAPI (no es la API oficial de Meta) y solo para el MVP; el canal oficial queda para despues. Linea aparte, no el WhatsApp principal.
+- Los webhooks de terceros siguen un patron: `/webhooks/<proveedor>` (Retell firma con HMAC) o `/webhooks/<proveedor>/<token>` cuando el proveedor no firma (WasenderAPI). Sin token configurado responde 404. En el servidor: `https://api.nidoguard.com/webhooks/whatsapp/<token>`.
+- Etapa actual: el webhook solo recibe, lee y registra (sin el texto). La forma real del aviso de WasenderAPI se verifica con una captura (WHATSAPP_CAPTURE_FILE, solo pruebas).
