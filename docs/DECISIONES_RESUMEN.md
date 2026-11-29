@@ -5,7 +5,7 @@ Versión completa en el Project NIDOGUARD de claude.ai (`docs/DECISIONS.md`). Do
 ## Aprobadas
 - **D-001** La cuenta se crea primero; sin cuenta no hay equipos ni uso de etiquetas.
 - **D-002** Solo valen etiquetas de NidoGuard; un token que no existe en el sistema es inválido.
-- **D-003/D-004** El kit es la unidad de activación. Se reclama una sola vez y deja disponibles todas sus etiquetas. La hoja trae un QR con código aleatorio de un solo uso (hash en BD) y un código corto sin 0/O/1/I. Intentos fallidos limitados por usuario e IP. Límites hipotéticos: 20 (Basic), 45 (Premium).
+- **D-003/D-004** El kit es la unidad de activación. Se reclama una sola vez y deja disponibles todas sus etiquetas. La hoja trae un QR que lleva solo el código corto (XXXXX-XXXXX, sin 0/O/1/I), que se imprime debajo y también se puede teclear. (Cambio 2026-11-26: antes el QR llevaba una URL con código largo de 120 bits; se cambió para que el escáner lea el mismo código que se escribe a mano.) Intentos fallidos limitados por usuario e IP. Límites hipotéticos: 20 (Basic), 45 (Premium).
 - **D-010** El escaneo ocurre dentro de la app; las URLs viven en el dominio de la app; el escáner solo acepta URLs de NidoGuard con token válido. Rutas: `/k/<codigo>` (kit) y `/t/<token>` (etiqueta). El subdominio de la app queda fijo una vez impreso.
 - **D-005** Clerk + Next.js + FastAPI + PostgreSQL. **D-007** Prefect para flujos (Postgres es la fuente de verdad, pasos idempotentes).
 - **D-015** Alta rápida: solo foto de placa, ubicación y nombre. Todo lo demás opcional y después. Ubicación nueva en el momento. Datos a mano si la placa no se lee. Modo ráfaga con contador del kit ("7 de 20"). Lectura en segundo plano; los problemas aparecen después ("Foto borrosa", "Faltan datos"). Pantalla "Por confirmar" con confirmación individual y en bloque.
@@ -13,7 +13,7 @@ Versión completa en el Project NIDOGUARD de claude.ai (`docs/DECISIONS.md`). Do
 
 ## Propuestas en uso
 - **D-008** R2: bucket privado `nidoguard-private` (fotos/placas/facturas), `nidoguard-knowledge` para manuales; subida directa con URL firmada; nombres sin datos personales; borrar subidas no confirmadas en 24 h; quitar EXIF.
-- **D-009** Claude lee la placa desde el backend con salida estructurada; `null` para lo ilegible, nunca adivinar, guardar transcripción literal. Interfaz `PlateReader`. Haiku 5.5 esfuerzo medio, respaldo Sonnet 5.5; decidir con 50 a 100 placas reales de México.
+- **D-009** Claude lee la placa desde el backend con salida estructurada y solo extrae marca, modelo y número de serie, iguales para todos los equipos (el tipo solo nombra el equipo; voltaje, capacidad y demás quedan en la transcripción para Documentos y Cuidado); `null` para lo ilegible, nunca adivinar, guardar transcripción literal. Interfaz `PlateReader`. Haiku 5.5 esfuerzo medio, respaldo Sonnet 5.5; decidir con 50 a 100 placas reales de México.
 - Tabla `AssetEvent` de solo agregar. RLS como segunda barrera (pendiente).
 
 ## Abiertas que afectan el código
@@ -21,3 +21,87 @@ Q-007 métodos de login (hoy: lo que Clerk ofrezca) · Q-010 Prefect Cloud o pro
 
 ## Flujo del cliente (resumen)
 Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit reclamado → crea hogar → escanea etiqueta dentro de la app → foto de placa + nombre + ubicación → lectura en segundo plano → "Por confirmar". Con cuenta: sin sesión inicia sesión y regresa; compra otro kit y lo reclama directo; etiqueta disponible de su kit se vincula; etiqueta vinculada abre el expediente; etiqueta ajena no muestra nada privado. En iPhone, Safari y la PWA no comparten sesión: guiar la instalación tras reclamar el kit.
+
+## Cotizar y agendar servicio (2026-11-26)
+- **NidoGuard no cobra por el servicio.** El pago es directo entre la persona y el técnico.
+- **Cotizaciones anónimas:** al técnico se le da la zona (colonia y ciudad), nunca la dirección ni el nombre de la persona.
+- **Llamadas en oleadas de 3, hasta 5 cotizaciones:** se detiene al llegar a 5.
+- **Todo apagado por defecto:** `CALLS_ENABLED=false`. Solo se marca a `CALLS_ALLOWLIST` mientras se prueba.
+
+## Mi casa (2026-11-27)
+- **Todo lo personal vive en Mi casa (`/hogar`):** nombres, apellidos, teléfono y hasta 5 direcciones. El teléfono ya no está en la pantalla de dirección.
+- **Nombre de pila al técnico = primera palabra de "nombres";** los apellidos solo van al fabricante cuando agenda garantía.
+- **Dirección principal:** una por hogar; se usa si no se elige otra. Al eliminar una dirección, sus lugares y equipos pasan a otra (nunca se borran).
+- **Teléfono:** se comparte con el técnico solo si la persona lo permite en cada cita.
+
+## Llamada de cita (2026-11-27)
+- **La visita ya viene acordada:** la llamada de agendar confirma, no pregunta si el técnico puede ir. Solo pide hora aproximada y quién irá; después le da la dirección exacta y el nombre de pila de la persona.
+- **La persona ve quién irá:** nombre de pila que dice el técnico al confirmar (migración 0014, `visit_person`).
+- **Contacto recíproco:** teléfono de la persona al técnico solo con su permiso; si lo da, ve el del técnico al confirmarse la visita. Nota de acceso opcional (migración 0015). Sin guardar documentos.
+- **Sin descanso del técnico (2026-11-27):** se quitó la regla de no llamar a un técnico más de una vez cada 7 días entre solicitudes distintas. Si tiene disponibilidad, él acepta o rechaza en la llamada. Siguen: do_not_call, máx. 2 intentos y topes de costo.
+- **Cancelar siempre (2026-11-27):** la persona puede cancelar en cualquier momento: al comparar cotizaciones, al pedir la visita, con la visita confirmada. Cancelar la visita también cancela la llamada de confirmación en cola. Si la confirmación espera por el horario de llamadas (lun-sáb 9-19), la app dice cuándo se llama al técnico.
+- **Aviso de cancelación (2026-11-27):** si la persona cancela una visita que el técnico ya confirmó, se le llama para avisarle (propósito `cancelar`, agente de agenda; sin dirección, nombre ni teléfono; no se reagenda). Si la visita no estaba confirmada, no se llama. Antes de cancelar cualquier cosa la app muestra un popup de confirmación.
+- **PRUEBAS: llamadas 24 horas (2026-11-27):** `calls_window_enabled` quedó en `False` por defecto. **ANTES DE PRODUCCIÓN volver a `True`** (lun-sáb 9-19, hora de México) y quitar `CALLS_ALLOWLIST` de pruebas. La API avisa en el arranque si hay llamadas habilitadas sin horario.
+
+## Calificación y calendario (2026-11-27)
+- **Calificación 1 a 5 estrellas** de la atención, al cerrar el servicio ("Ya me atendieron") o después desde la solicitud terminada, con comentario opcional (300 caracteres). Solo la ve la persona; por ahora se guarda por cita (`service_rating`, migración 0016) y no cambia las estrellas del directorio. Pendiente decidir cómo usarla para recomendar técnicos.
+- **Agregar al calendario:** Apple (archivo .ics, con aviso 1 h antes), Google y Outlook (personal y Microsoft 365), con fecha, técnico y su teléfono (si se compartió), lo acordado y precio, garantía, acceso y la dirección de la persona. En la cita con el fabricante: centro, folio y qué llevar. Los enlaces de Google y Outlook se arman en el navegador de la persona; NidoGuard no se conecta a su calendario.
+- **Razón real al fallar con el fabricante (2026-11-27):** la app ya no dice siempre "puede que pida al titular". `manufacturer.reason`: `sin_linea` (no hay línea verificada de la marca), `no_se_llamo` (llamadas apagadas o número fuera de la lista), `no_contestaron`, `no_se_pudo` (sí se llamó y no se agendó). Para probar con una marca hace falta una línea verificada (`python -m admin.fabricantes agregar/verificar`).
+
+## Líneas de servicio de las marcas: búsqueda automática (2026-11-27)
+- **NidoGuard busca solo el teléfono de servicio de cada marca** (Claude con búsqueda web, `line_finder.py`) cuando una solicitud va con el fabricante, en segundo plano y una sola vez por marca (si no encuentra, reintenta tras 14 días). Lo guarda `por_verificar` con la página donde lo vio (`source`).
+- **Lo encontrado se le muestra a la persona de inmediato** (para que llame ella) con "Me contestaron aquí / No era esa línea". **El asistente de voz NO llama a una línea sin verificar**: una persona de NidoGuard la verifica (`python -m admin.fabricantes verificar`). `listar` marca las que ya tienen 3 confirmaciones y ningún "no" como listas para verificar. Con 2 "no" y más "no" que "sí" se descarta sola.
+- Cada marca que se va encontrando le sirve a todos los clientes siguientes. Para llenar la tabla antes: `python -m admin.fabricantes buscar-pendientes`.
+- `LINE_FINDER=off` apaga la búsqueda; `LINE_FINDER_MODEL` cambia el modelo. La herramienta de búsqueda web de Claude (`web_search_20250305`) no está verificada contra el servicio real: el CLI debe probarla con una marca conocida.
+
+## Apify para las líneas, y contactos de la persona (2026-11-27)
+- **La búsqueda de la línea de servicio usa Apify primero** (`apify~google-search-scraper`, el mismo actor de los manuales): solo toma un teléfono mexicano que aparezca en una página OFICIAL de la marca (dominio con el nombre de la marca; se ignoran tiendas, marketplaces y directorios). Si Apify no encuentra nada, cae a Claude con búsqueda web. `LINE_FINDER=auto|apify|claude|off`, `APIFY_SEARCH_ACTOR`. Los nombres de campos del actor los confirma el CLI con una corrida real.
+- **La persona guarda en el perfil del equipo (pestaña Documentos → "Servicio y garantía")**: nombre y teléfono del fabricante, y de la tienda donde lo compró, con la fecha hasta la que la tienda cubre la garantía (ej. Liverpool el primer año y después el fabricante). Se guarda en `extra.servicio` (sin migración). Mientras la tienda cubra la garantía, "agendar con el fabricante" no llama: la app dice que se agenda primero con la tienda y muestra su teléfono.
+- **El asistente de voz NO llama a números que la persona escribe**: se le muestran a ella para que llame. Solo se llama a líneas verificadas por NidoGuard (evita usar el asistente para llamar a un tercero).
+- Las pruebas fuerzan `line_finder=off`: nunca gastan Apify ni Claude.
+
+## Voz: fallo y dictado de la dirección
+- El agente presenta el fallo como "el cliente reporta que…" (equipo, fallo con las palabras del cliente, qué se necesita), confirma que se entendió y nunca inventa causas. Bloque "CÓMO PRESENTAR EL FALLO" en todos los agentes.
+- En la confirmación de la cita avisa "le voy a dictar la dirección… ¿tiene dónde anotar o lo espero?", espera, dicta despacio en partes y pregunta si lo anotó completo. La llamada `agendar` ahora lleva `sintoma`.
+- Aplicar con `python -m admin.agentes ajustar --aplicar`.
+
+## Calendario de Apple en iPhone
+- El enlace de datos (`data:text/calendar`) no abre en Safari del iPhone. Ahora el botón Apple pide `POST /calendar/link` (con sesión) y abre `GET /calendar/<token>.ics` (sin sesión, firmado con HMAC, caduca a los 30 min, no guarda nada) con `Content-Type: text/calendar` y `inline`; así iOS muestra "Agregar a Calendario". Secreto: `CALENDAR_SECRET` (si falta, usa `CLERK_SECRET_KEY`).
+- Nota: el evento (con la dirección) viaja dentro del enlace firmado y puede verse en los registros del servidor; si molesta, se quita la dirección del evento.
+
+
+## Ajustes de agosto-noviembre 2026 (cotizar)
+- Línea de fabricante: el dominio es oficial solo si su nombre registrable es la marca (samsung.com, mabe.com.mx). Un sitio que solo contiene la marca (centrodeservicio.mx, pissedconsumer.com) o un directorio no cuenta. Las líneas encontradas quedan por verificar.
+- Agente: la cita sigue un orden fijo (confirmar, pedir hora y nombre, preguntar si puede anotar y esperar, luego la dirección). El fallo siempre se presenta como "el cliente reporta que…".
+
+## Confirmación que volvía a cotizar
+- Causa probable: si `RETELL_AGENT_ID_AGENDA` está vacío o igual al cotizador, `retell.dial` usa el agente cotizador también para agendar/recordatorio/cancelar, y las reglas de la cita no se aplicaban a ese agente.
+- `admin.agentes ajustar` ahora pone al inicio de TODOS los agentes (menos fabricante) un bloque "TIPO DE LLAMADA" (si `{{tipo}}` es agendar/recordatorio/cancelar: nunca cotizar) y aplica las reglas de la cita condicionadas a `{{tipo}}`; avisa si falta el agente de agenda.
+- Pendiente de fondo: duplicar el agente en Retell como "NidoGuard Agenda" con saludo de cita y poner su id en `RETELL_AGENT_ID_AGENDA` (el saludo del cotizador pide cotizar y no se cambia por prompt).
+
+## Saludo propio para las llamadas de cita
+- El saludo del agente se dice antes de leer el prompt, así que un bloque de reglas no basta: la confirmación abría con las preguntas de cotizar. Ahora la llamada trae la variable `saludo` (agendar, recordatorio, cancelar) y el agente de agenda abre con `{{saludo}}`.
+- `python -m admin.agentes crear-agenda [--aplicar]` clona el cotizador como "NidoGuard Agenda" (mismo modelo y voz) con ese saludo. Después, poner su id en `RETELL_AGENT_ID_AGENDA` y correr `ajustar --aplicar`.
+
+## Tres agentes de voz: cotizar, cita y cancelación
+- Cancelar una cita llamó a confirmarla: un solo agente de agenda hacía confirmar, recordar y cancelar, y su guion y saludo eran de confirmación. Ahora hay un agente por propósito, cada uno con guion corto propio y saludo `{{saludo}}`: cotizador (RETELL_AGENT_ID), cita = confirmar y recordar (RETELL_AGENT_ID_AGENDA), cancelación (RETELL_AGENT_ID_CANCELAR); el de fabricante sigue aparte.
+- `python -m admin.agentes crear-cita|crear-cancelacion [--aplicar]` los crea con el modelo y la voz del cotizador pero SIN heredar su guion; `ajustar --aplicar` pone a cada uno solo sus reglas. Si falta alguno, el cotizador lleva todo como respaldo.
+- Prompts más cortos: menos riesgo de mezclarse y menos costo por minuto de modelo.
+
+## Pase de visita (enlace de un solo uso para el técnico)
+- Con la visita a domicilio confirmada, la persona crea un enlace `/v/<token>` (con QR) desde la visita y lo comparte como URL (compartir, copiar o WhatsApp). Crear uno nuevo anula el anterior.
+- Solo lo abre una persona, una vez: abrir es un POST (`/visit-pass/<token>/claim`), nunca un GET, para que la vista previa de WhatsApp y los robots no lo gasten. Quien lo abre recibe una clave que el navegador guarda (para recargar); sin ella nadie más lo ve ("ya fue abierto"). En la base solo hay hashes.
+- El técnico ve equipo, marca y modelo, el fallo ("el cliente reporta…"), el acceso, el horario y hasta 3 servicios anteriores; NUNCA dirección, teléfono ni nombre de la persona. "Iniciar trabajo" guarda `started_at`, el evento `visita_iniciada` en el historial y la persona lo ve en la visita.
+- Caduca 12 h después de la ventana de la visita y deja de servir si se cancela o se cierra la cita. Migración 0018.
+- Pendiente: aviso push a la persona al iniciar (hoy lo ve al abrir la visita), reporte del técnico al terminar desde el mismo enlace, y la etiqueta física permanente como mejora opcional.
+
+## Fechas y horas con palabras en voz
+- El agente leía "03/12" como "cero tres barra doce" porque la variable `franja_elegida` iba como `03/12 a las 10:00`. Ahora todo lo que va a un agente sale con palabras (`app/services/spoken.py`): "el jueves 3 de diciembre, a las diez de la mañana" o "el jueves 3 de diciembre por la tarde". Cualquier variable `fecha*` en ISO se convierte igual ("3 de diciembre de 2026").
+- Regla de voz nueva en todos los agentes: fechas y horas siempre con palabras, nunca números sueltos, barras ni guiones. Se aplica con `python -m admin.agentes ajustar --aplicar`.
+
+## Correos transaccionales (2026-11-28)
+- Se envían con Cloudflare Email Service por SMTP (Workers Paid), detrás de `EmailSender` (`fake` por defecto). Remitente `hola@nidoguard.com`.
+- Patrón outbox: el flujo registra el correo con clave única y `tick` lo envía; un fallo del proveedor no rompe un servicio y un reintento no duplica el aviso.
+- Tres olas: (1) ciclo de servicio, (2) cuenta y equipos, (3) comercial e interno. Las plantillas comerciales (etiquetas, plan, comprobante) están listas pero sin conectar hasta que existan las compras y los planes.
+- Servicio y cuenta no se pueden apagar; recordatorios y comercial llevan baja de un toque. El correo nunca lleva la dirección exacta ni datos del técnico; la dirección solo va en el `.ics` adjunto.
+- Catálogo completo y operación en `docs/CORREOS.md`.

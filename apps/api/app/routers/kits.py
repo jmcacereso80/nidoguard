@@ -7,6 +7,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..models import ClaimAttempt, Kit, KitStatus, Organization, SmartTag, TagStatus, User
 from ..security import client_ip, current_org, current_user
+from ..services import email_triggers
 from ..services.codes import hash_code
 
 router = APIRouter(prefix="/kits", tags=["kits"])
@@ -49,10 +50,13 @@ def claim_kit(body: ClaimIn, request: Request, user: User = Depends(current_user
     kit.organization_id = org.id
     kit.claimed_by = user.id
     kit.claimed_at = datetime.now(timezone.utc)
+    n_tags = 0
     for t in db.scalars(select(SmartTag).where(SmartTag.kit_id == kit.id)):
         t.organization_id = org.id
         t.status = TagStatus.disponible
+        n_tags += 1
     db.add(ClaimAttempt(user_id=user.id, ip=ip, success=True))
+    email_triggers.kit_claimed(db, user, kit, n_tags)
     db.commit()
     return _kit_out(db, kit)
 
