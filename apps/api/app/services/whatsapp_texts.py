@@ -25,13 +25,23 @@ def _equipo(equipment: str, extra: dict) -> str:
 
 
 def cotizar(seed: str, *, zone: str, service: str, equipment: str, symptom: str | None, extra: dict) -> str:
-    detalle = f" Detalle: {scrub(symptom)[:160]}." if symptom else ""
-    cuerpo = f"Una familia en {zona(zone)} necesita: {service.rstrip('.')}. Equipo: {_equipo(equipment, extra)}.{detalle}"
-    pedir = "¿Puede cotizarlo? Indíquenos el precio (o un rango), qué incluye y qué días y horarios podría ir."
+    """Mismo guion que la llamada de cotizacion: trabajo, equipo, lo que reporta el cliente y las preguntas, en lineas separadas."""
+    sintoma = f"\n*Lo que reporta la familia:* {scrub(symptom)[:160].rstrip('.')}." if symptom else ""
+    cuerpo = (f"*Trabajo:* {service.rstrip('.')}.\n"
+              f"*Equipo:* {_equipo(equipment, extra)}.{sintoma}\n"
+              f"*Zona:* {zona(zone)}.")
+    preguntas = ("Para cotizar, nos ayuda con:\n"
+                 "1. Qué incluye el servicio.\n"
+                 "2. Precio (fijo, rango o solo la revisión).\n"
+                 "3. Si la visita se cobra aparte.\n"
+                 "4. Dos o tres días y horarios en que podría ir.\n"
+                 "5. Garantía del trabajo.\n"
+                 "6. Si da factura.\n"
+                 "7. Formas de pago que acepta.")
+    cierre = "NidoGuard no cobra por el servicio; el pago es directo con usted."
     return _v(seed, [
-        f"Hola, buen día. Le escribe el asistente de NidoGuard: vimos en su sitio que atienden por WhatsApp. {cuerpo} {pedir} {BAJA}",
-        f"Hola, buen día. Soy el asistente de NidoGuard y le escribo a este WhatsApp porque aparece en su sitio como medio de contacto. {cuerpo} {pedir} {BAJA}",
-        f"Buen día. Del asistente de NidoGuard: su sitio indica que atienden por WhatsApp, por eso le escribimos. {cuerpo} {pedir} {BAJA}",
+        f"Hola, buen día. Le escribe el asistente de NidoGuard, de parte de una familia que busca un técnico.\n\n{cuerpo}\n\n{preguntas}\n\n{cierre}\n\n{BAJA}",
+        f"Buen día. Del asistente de NidoGuard: le escribimos porque su sitio indica que atienden por WhatsApp.\n\n{cuerpo}\n\n{preguntas}\n\n{cierre}\n\n{BAJA}",
     ])
 
 
@@ -54,25 +64,33 @@ def sin_cotizacion() -> str:
 
 
 def agendar(seed: str, *, price: str, when: str, nombre: str | None = None) -> str:
-    precio = f" ({price})" if price else ""
+    """Mismo guion que la llamada de confirmacion: la visita ya esta acordada; pide hora aproximada y quien ira."""
+    precio = f"\n*Precio:* {price}." if price else ""
+    pedir = ("Para dejarla confirmada, nos ayuda con:\n"
+             "1. Hora aproximada de llegada.\n"
+             "2. Nombre de quien irá.\n\n"
+             "Si ese día ya no le funciona, díganos otra fecha y hora.")
     return _v(seed, [
-        f"Hola, buen día. Le escribimos de NidoGuard: la familia eligió su cotización{precio} y quiere la visita {when}. ¿Puede confirmarla? Si necesita otra fecha u hora, indíquenos cuál. {BAJA}",
-        f"Buen día. De NidoGuard: la familia aceptó su cotización{precio} y pide la visita {when}. ¿Nos confirma? Si no le acomoda, proponga otro día y hora. {BAJA}",
+        f"Hola, buen día. Le escribimos de NidoGuard para confirmar la visita que usted ofreció.\n\n*Visita:* {when}.{precio}\n\n{pedir}\n\n{BAJA}",
+        f"Buen día. De NidoGuard: la familia aceptó su cotización y queremos dejar confirmada la visita.\n\n*Visita:* {when}.{precio}\n\n{pedir}\n\n{BAJA}",
     ])
 
 
 def direccion(*, when: str, address: str | None, access: str | None, name: str | None, phone: str | None) -> str:
-    partes = [f"Gracias, queda confirmada la visita {when}."]
+    """Confirmacion final con los datos de la visita, en lineas separadas."""
+    filas = [f"*Cuándo:* {when}"]
     if address:
-        partes.append(f"Dirección: {address}.")
+        filas.append(f"*Dirección:* {address}")
     if access:
-        partes.append(f"Acceso: {access}.")
+        filas.append(f"*Acceso:* {access}")
     if name:
-        partes.append(f"Le atenderá {name}.")
+        filas.append(f"*Le atenderá:* {name}")
     if phone:
-        partes.append(f"Teléfono de la familia: {phone}.")
-    partes.append("Al llegar, la persona le compartirá su pase de visita para iniciar el trabajo.")
-    return " ".join(partes)
+        filas.append(f"*Teléfono de la familia:* {phone}")
+    extra = ("Puede escribir o llamar directo a la familia a ese número para coordinar el acceso.\n" if phone else "")
+    return ("Gracias, queda confirmada la visita.\n\n" + "\n".join(filas) + "\n\n" + extra +
+            "Al llegar, la persona le compartirá su pase de visita para iniciar el trabajo.\n"
+            "NidoGuard no cobra por el servicio; el pago es directo con usted.")
 
 
 def espera_familia() -> str:
