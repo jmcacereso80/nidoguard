@@ -109,4 +109,5 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 ## Webhook de WhatsApp (2026-11-29)
 - WhatsApp con tecnicos va por WasenderAPI (no es la API oficial de Meta) y solo para el MVP; el canal oficial queda para despues. Linea aparte, no el WhatsApp principal.
 - Los webhooks de terceros siguen un patron: `/webhooks/<proveedor>` (Retell firma con HMAC) o `/webhooks/<proveedor>/<token>` cuando el proveedor no firma (WasenderAPI). Sin token configurado responde 404. En el servidor: `https://api.nidoguard.com/webhooks/whatsapp/<token>`.
+- WasenderAPI manda `X-Webhook-Signature` con el Webhook Secret del panel (comparacion directa, no HMAC): `/webhooks/whatsapp` verifica esa cabecera. El token en la ruta (`/webhooks/whatsapp/<token>`) es solo transicion porque queda en los registros de acceso; se quita cuando la firma este probada.
 - Etapa actual: el webhook solo recibe, lee y registra (sin el texto). La forma real del aviso de WasenderAPI se verifica con una captura (WHATSAPP_CAPTURE_FILE, solo pruebas).

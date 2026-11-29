@@ -16,9 +16,22 @@ def nested(text="Hola, cotizo en 700 pesos", from_me=False, jid="5215532667724@s
     return {"event": event, "data": {"messages": {"key": {"id": "ABC123", "fromMe": from_me, "remoteJid": jid}, "messageBody": text}}}
 
 
+SECRETO = "secreto-de-wasender-de-prueba"
+
+
 @pytest.fixture()
 def cliente(monkeypatch):
     monkeypatch.setattr(get_settings(), "whatsapp_webhook_token", TOKEN)
+    monkeypatch.setattr(get_settings(), "whatsapp_webhook_secret", "")
+    monkeypatch.setattr(get_settings(), "whatsapp_capture_file", "")
+    return TestClient(app)
+
+
+@pytest.fixture()
+def firmado(monkeypatch):
+    """Sin token en la ruta: solo la firma de la cabecera (la forma definitiva)."""
+    monkeypatch.setattr(get_settings(), "whatsapp_webhook_token", "")
+    monkeypatch.setattr(get_settings(), "whatsapp_webhook_secret", SECRETO)
     monkeypatch.setattr(get_settings(), "whatsapp_capture_file", "")
     return TestClient(app)
 
@@ -73,3 +86,38 @@ def test_la_captura_guarda_el_aviso_y_el_log_no_lleva_el_texto(cliente, monkeypa
 
 def test_el_numero_se_enmascara():
     assert mask("+525532667724") == "+********7724"
+
+
+def test_con_firma_en_la_cabecera_no_hace_falta_token_en_la_ruta(firmado):
+    r = firmado.post("/webhooks/whatsapp", json=nested(), headers={"X-Webhook-Signature": SECRETO})
+    assert r.status_code == 200 and r.json()["result"] == "recibido"
+
+
+def test_sin_firma_o_con_firma_falsa_responde_404(firmado):
+    assert firmado.post("/webhooks/whatsapp", json=nested()).status_code == 404
+    assert firmado.post("/webhooks/whatsapp", json=nested(), headers={"X-Webhook-Signature": "otra"}).status_code == 404
+    assert firmado.post("/webhooks/whatsapp/cualquiera", json=nested(), headers={"X-Webhook-Signature": "otra"}).status_code == 404
+
+
+def test_sin_ningun_secreto_configurado_todo_es_404(monkeypatch):
+    monkeypatch.setattr(get_settings(), "whatsapp_webhook_token", "")
+    monkeypatch.setattr(get_settings(), "whatsapp_webhook_secret", "")
+    c = TestClient(app)
+    assert c.post("/webhooks/whatsapp", json=nested(), headers={"X-Webhook-Signature": ""}).status_code == 404
+
+
+def test_la_captura_guarda_nombres_de_cabeceras_y_si_la_firma_coincidio_pero_nunca_el_secreto(firmado, monkeypatch, tmp_path, caplog):
+    f = tmp_path / "captura.jsonl"
+    monkeypatch.setattr(get_settings(), "whatsapp_capture_file", str(f))
+    with caplog.at_level(logging.INFO, logger="nidoguard.whatsapp"):
+        firmado.post("/webhooks/whatsapp", json=nested(), headers={"X-Webhook-Signature": SECRETO})
+    linea = f.read_text()
+    fila = json.loads(linea)
+    assert "x-webhook-signature" in fila["headers"] and fila["firma_ok"] is True and fila["por_ruta"] is False
+    assert SECRETO not in linea and SECRETO not in " ".join(r.getMessage() for r in caplog.records)
+
+
+def test_el_secreto_acepta_el_nombre_que_ya_puso_en_el_env(monkeypatch):
+    from app.config import Settings
+    monkeypatch.setenv("WHATSAPP_WEBHOOK_TOKEN_GIVEN", "dado-por-la-pagina")
+    assert Settings(_env_file=None).whatsapp_webhook_secret == "dado-por-la-pagina"
