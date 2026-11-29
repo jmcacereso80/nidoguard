@@ -527,3 +527,40 @@ class ManufacturerServiceLine(Base):
     wrong_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # personas que dijeron que no era esa linea
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = now()
+
+
+class EmailOutbox(Base):
+    """Cola y bitacora de correos. Un correo se registra una sola vez (dedupe_key) y se envia despues, fuera de la peticion.
+    Solo guarda ids y datos cortos del contexto: nunca direccion exacta, telefonos de terceros ni transcripciones.
+    category: servicio | cuenta | recordatorios | comercial | interno. status: pendiente | enviado | omitido | fallido."""
+    __tablename__ = "email_outbox"
+    id: Mapped[uuid.UUID] = pk()
+    dedupe_key: Mapped[str] = mapped_column(String(200), unique=True)
+    template: Mapped[str] = mapped_column(String(40))
+    category: Mapped[str] = mapped_column(String(14))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    to_email: Mapped[str | None] = mapped_column(String(320))  # solo para correos internos o de prueba; los demas usan el correo del usuario
+    context: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    status: Mapped[str] = mapped_column(String(10), default="pendiente", server_default="pendiente", index=True)
+    reason: Mapped[str | None] = mapped_column(String(200))
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = now()
+
+
+class EmailPreference(Base):
+    """Avisos opcionales. Los de servicio y de cuenta no se pueden apagar: son parte de lo que la persona pidio."""
+    __tablename__ = "email_preferences"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    recordatorios: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    comercial: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class EmailSuppression(Base):
+    """Correos a los que no se vuelve a escribir (rebote, queja o baja total)."""
+    __tablename__ = "email_suppressions"
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)  # en minusculas
+    reason: Mapped[str] = mapped_column(String(20))  # rebote | queja | baja
+    created_at: Mapped[datetime] = now()

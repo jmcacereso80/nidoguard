@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import (Space, User, AssetEvent, CareTask, Consent, EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider,
                       ServiceQuote, ServiceRequest, Warranty)
-from . import call_results, safety, service_contacts, visit_pass
+from . import call_results, email_triggers, safety, service_contacts, visit_pass
 from .manufacturers import candidate_line, verified_line
 from .providers import SPECIALTIES, candidates, ensure_directory, get_source, specialty_for, to_e164_mx
 from .scope import ScopeWriter
@@ -137,6 +137,7 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
     ensure_directory(db, prop.city or "Ciudad de México", spec, get_source())
     _queue_calls(db, req, voice, spec)
     _dispatch(db, req, voice)
+    email_triggers.request_started(db, req)
     db.commit()
     return req
 
@@ -191,6 +192,7 @@ def _start_manufacturer(db: Session, req: ServiceRequest, user, org, voice: Voic
     req.contact_phone = e164
     if service_contacts.store_covers(a, today_mx()):  # la tienda cubre la garantia: no se llama al fabricante, la persona agenda con la tienda
         req.status, req.started_at = "sin_cita", utcnow()
+        email_triggers.store_warranty(db, req, a)
         db.commit()
         return req
     req.status, req.started_at = "buscando", utcnow()
@@ -201,6 +203,7 @@ def _start_manufacturer(db: Session, req: ServiceRequest, user, org, voice: Voic
                                       extra={"slot": 1, "brand": a.brand, "model": a.model, "serial": a.serial,
                                              "holder_name": full_name(user), "address": prop.address}))
     _dispatch(db, req, voice)
+    email_triggers.request_started(db, req)
     db.commit()
     return req
 
@@ -276,6 +279,7 @@ def advance_fake(db: Session, req: ServiceRequest, now: datetime | None = None) 
         for ap in db.scalars(select(ServiceAppointment).where(ServiceAppointment.request_id == req.id, ServiceAppointment.status == "por_confirmar")):
             if ap.created_at + timedelta(seconds=step_seconds() * 2) <= now:
                 _confirm_fake_appointment(db, req, ap, now)
+    email_triggers.sync(db, req)
     db.commit()
 
 
@@ -374,6 +378,7 @@ def respond(db: Session, req: ServiceRequest, ap: ServiceAppointment, accept: bo
         p = ap.proposed_slot
         ap.starts_at, ap.ends_at = call_results._hours(date.fromisoformat(p["date"]), p.get("start_hour"), p.get("end_hour"), None)
         ap.status, ap.address_shared_at, ap.proposed_slot = "confirmada", utcnow(), None
+        email_triggers.sync(db, req)
         return
     q = db.get(ServiceQuote, ap.quote_id) if ap.quote_id else None
     if slot_index is not None and q and 0 <= slot_index < len(q.availability) and ap.proposal_round < call_results.MAX_ROUNDS:

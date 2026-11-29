@@ -62,6 +62,19 @@ class Settings(BaseSettings):
 
     claim_max_failures_per_hour: int = 10
 
+    # Correos transaccionales (Cloudflare Email Service por SMTP). Todo apagado por defecto: con EMAIL_PROVIDER=fake nunca sale un correo.
+    email_provider: str = "fake"  # fake | smtp
+    emails_enabled: bool = False  # interruptor general; apagado, no se registra ni se envia nada
+    emails_allowlist: str = ""  # PRUEBAS: correos permitidos, separados por coma. Vacio = todos (produccion)
+    email_from: str = "NidoGuard <hola@nidoguard.com>"
+    email_reply_to: str = "hola@nidoguard.com"
+    email_smtp_host: str = "smtp.mx.cloudflare.net"
+    email_smtp_port: int = 465
+    email_smtp_user: str = "api_token"  # la contrasena es CLOUDFLARE_API_TOKEN (necesita permiso de Email Sending)
+    email_secret: str = ""  # firma los enlaces de baja; si falta se usa CLERK_SECRET_KEY
+    admin_email: str = ""  # recibe el resumen diario y las alertas internas
+    api_url: str = "https://api.nidoguard.com"  # para el enlace de baja de los correos
+
     @property
     def sqlalchemy_url(self) -> str:
         if self.database_url:

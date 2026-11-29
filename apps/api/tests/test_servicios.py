@@ -118,7 +118,7 @@ def test_nunca_se_entregan_datos_de_contacto_del_tecnico(caso, db):
     r = buscar(c, db, tokens)
     q = c.get(f"/service-requests/{r['id']}/quotes/{r['quotes'][0]['id']}").json()
     texto = json.dumps([r, q, c.get("/service-requests").json()], ensure_ascii=False)
-    for p in db.scalars(select(ServiceProvider).where(ServiceProvider.city == "Ciudad Servicios")):
+    for p in db.scalars(select(ServiceProvider).where(ServiceProvider.city == "Ciudad Servicios", ServiceProvider.source != "prueba")):  # el técnico de prueba tiene a propósito la dirección de quien prueba
         assert p.name not in texto
         assert (p.phone_e164 or "x") not in texto and (p.phone_e164 or "x")[3:] not in texto
         assert (p.address or "x") not in texto

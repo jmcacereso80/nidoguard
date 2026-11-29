@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import (EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider, ServiceQuote, ServiceRequest, User)
-from . import call_policy, spoken
+from . import call_policy, email_triggers, emails, spoken
 from .manufacturers import verified_line
 from .quote_extractor import AppointmentDraft, Extractor, ManufacturerDraft, QuoteDraft, clean_excerpt, scrub
 from .voice import CallContext, VoiceCaller
@@ -187,6 +187,7 @@ def settle(db: Session, req: ServiceRequest, voice: VoiceCaller) -> None:
     _retries(db, req, now)
     _expire(db, req, now)
     dispatch(db, req, voice)
+    email_triggers.sync(db, req)
     db.commit()
 
 
@@ -228,6 +229,7 @@ def tick(db: Session, voice: VoiceCaller) -> dict:
     if _is_real(voice):
         _dial_cancellations(db, voice, now)
     db.commit()
+    n["correos"] = {**email_triggers.scan(db, now), **emails.flush(db, now=now)} if emails.enabled() else {}
     return n
 
 
@@ -327,6 +329,7 @@ def _decline(db: Session, req: ServiceRequest, ap: ServiceAppointment) -> None:
     left = db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req.id, ServiceQuote.declined.is_(False))) or 0
     if left == 0:
         req.status = "sin_respuesta"
+    email_triggers.appointment_declined(db, req, ap)
 
 
 # ------------------------------------------------------------------ guardar resultados
@@ -472,5 +475,6 @@ def handle_event(db: Session, payload: dict, extractor: Extractor, voice: VoiceC
     log.info("Llamada %s (%s) -> %s; duracion %ss; transcripcion %s caracteres", call.id, call.purpose, call.status, call.duration_s, len(call.transcript or ""))
     finalize(db, req)
     dispatch(db, req, voice)
+    email_triggers.sync(db, req)
     db.commit()
     return call.status

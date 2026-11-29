@@ -36,6 +36,9 @@ def _user_from_claims(db: Session, claims: dict) -> User:
         user = User(clerk_id=clerk_id, email=claims.get("email"), name=claims.get("name"))
         db.add(user)
         db.commit()
+        from .services import email_triggers  # el correo de bienvenida se registra una vez; lo envia tick
+        email_triggers.welcome(db, user)
+        db.commit()
     return user
 
 

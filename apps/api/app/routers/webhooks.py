@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..services import call_results
+from ..services import call_results, emails
 from ..services.quote_extractor import Extractor, get_extractor
 from ..services.retell import verify_signature
 from ..services.voice import VoiceCaller, get_voice
@@ -23,4 +23,6 @@ async def retell(request: Request, x_retell_signature: str | None = Header(defau
         payload = json.loads(raw)
     except ValueError:
         raise HTTPException(400, "Cuerpo inválido.")
-    return {"ok": True, "result": call_results.handle_event(db, payload, extractor, voice)}
+    result = call_results.handle_event(db, payload, extractor, voice)
+    emails.flush_quietly(db)  # lo que no salga ahora lo envia tick
+    return {"ok": True, "result": result}

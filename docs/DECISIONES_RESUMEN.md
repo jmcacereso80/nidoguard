@@ -98,3 +98,10 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 ## Fechas y horas con palabras en voz
 - El agente leía "03/12" como "cero tres barra doce" porque la variable `franja_elegida` iba como `03/12 a las 10:00`. Ahora todo lo que va a un agente sale con palabras (`app/services/spoken.py`): "el jueves 3 de diciembre, a las diez de la mañana" o "el jueves 3 de diciembre por la tarde". Cualquier variable `fecha*` en ISO se convierte igual ("3 de diciembre de 2026").
 - Regla de voz nueva en todos los agentes: fechas y horas siempre con palabras, nunca números sueltos, barras ni guiones. Se aplica con `python -m admin.agentes ajustar --aplicar`.
+
+## Correos transaccionales (2026-11-28)
+- Se envían con Cloudflare Email Service por SMTP (Workers Paid), detrás de `EmailSender` (`fake` por defecto). Remitente `hola@nidoguard.com`.
+- Patrón outbox: el flujo registra el correo con clave única y `tick` lo envía; un fallo del proveedor no rompe un servicio y un reintento no duplica el aviso.
+- Tres olas: (1) ciclo de servicio, (2) cuenta y equipos, (3) comercial e interno. Las plantillas comerciales (etiquetas, plan, comprobante) están listas pero sin conectar hasta que existan las compras y los planes.
+- Servicio y cuenta no se pueden apagar; recordatorios y comercial llevan baja de un toque. El correo nunca lleva la dirección exacta ni datos del técnico; la dirección solo va en el `.ics` adjunto.
+- Catálogo completo y operación en `docs/CORREOS.md`.
