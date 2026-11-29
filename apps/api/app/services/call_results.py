@@ -100,6 +100,32 @@ def resumes_at(db: Session, req: ServiceRequest, voice_name: str) -> datetime | 
     return None
 
 
+def _dial(db: Session, c: ServiceCall, ctx: CallContext, phone: str | None, voice: VoiceCaller) -> bool:
+    """Marca por el canal de la tarea. Si es por WhatsApp y no se puede empezar, se llama de inmediato."""
+    if c.channel != "whatsapp":
+        return voice.dial(db, c, ctx, phone)
+    from . import whatsapp_flow
+    if whatsapp_flow.start(db, c, ctx):
+        return True
+    fb = whatsapp_flow.fallback(db, c)
+    req = db.get(ServiceRequest, fb.request_id)
+    ctx2, phone2 = _ctx(db, req, fb)
+    return voice.dial(db, fb, ctx2, phone2)
+
+
+def _channel(db: Session, provider_id, request_id) -> str:
+    """Por donde se le escribe o llama a este tecnico: WhatsApp solo si su propio sitio lo publica; si no, telefono."""
+    if provider_id is None:
+        return "telefono"
+    from . import whatsapp_flow
+    return whatsapp_flow.pick_channel(db, db.get(ServiceProvider, provider_id), request_id)
+
+
+def _label_number(label: str | None) -> int:
+    digits = "".join(ch for ch in (label or "") if ch.isdigit())
+    return int(digits) if digits else 0
+
+
 def _retry_pending(c: ServiceCall, now: datetime) -> bool:
     return c.status == "sin_respuesta" and c.purpose == "cotizar" and c.attempt < MAX_ATTEMPTS and c.scheduled_for is not None
 
@@ -126,7 +152,8 @@ def _dial_search(db, req, voice, now):
         return
     wave = max(1, min(get_settings().calls_wave, MAX_WAVE))
     calls = list(db.scalars(select(ServiceCall).where(ServiceCall.request_id == req.id, ServiceCall.purpose.in_(("cotizar", "fabricante")))
-                            .order_by(ServiceCall.created_at, ServiceCall.label)))
+                            .order_by(ServiceCall.created_at)))
+    calls.sort(key=lambda c: (c.created_at, _label_number(c.label)))  # "Técnico 10" va despues de "Técnico 9", no antes de "Técnico 2"
     quotes = db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req.id)) or 0
     activas = sum(1 for c in calls if c.status == "llamando")
     for c in calls:
@@ -141,7 +168,7 @@ def _dial_search(db, req, voice, now):
         if p and (p.do_not_call):
             c.status = "omitida"
             continue
-        if voice.dial(db, c, ctx, phone):
+        if _dial(db, c, ctx, phone, voice):
             activas += 1
         if c.status == "omitida" and c.purpose == "fabricante":
             break
@@ -152,7 +179,7 @@ def _dial_pending(db, req, voice, now, purposes):
         return
     for c in db.scalars(select(ServiceCall).where(ServiceCall.request_id == req.id, ServiceCall.status == "en_cola", ServiceCall.purpose.in_(purposes))):
         ctx, phone = _ctx(db, req, c)
-        voice.dial(db, c, ctx, phone)
+        _dial(db, c, ctx, phone, voice)
 
 
 def finalize(db: Session, req: ServiceRequest) -> None:
@@ -170,6 +197,9 @@ def finalize(db: Session, req: ServiceRequest) -> None:
         for c in calls:
             if c.status == "en_cola":
                 c.status = "cancelada"
+        if any(c.channel == "whatsapp" and c.status == "llamando" for c in calls):
+            from . import whatsapp_flow
+            whatsapp_flow.close_pending(db, req, now)
         req.status = "lista"
     elif not pendiente:
         req.status = "lista" if n else "sin_respuesta"
@@ -182,7 +212,7 @@ def settle(db: Session, req: ServiceRequest, voice: VoiceCaller) -> None:
         return
     now = _now()
     for c in db.scalars(select(ServiceCall).where(ServiceCall.request_id == req.id, ServiceCall.status == "llamando")):
-        if c.created_at and now - c.created_at > STUCK_AFTER:
+        if c.channel == "telefono" and c.created_at and now - c.created_at > STUCK_AFTER:  # WhatsApp tiene su propio tiempo de espera
             c.status = "error"
     _retries(db, req, now)
     _expire(db, req, now)
@@ -229,6 +259,9 @@ def tick(db: Session, voice: VoiceCaller) -> dict:
     if _is_real(voice):
         _dial_cancellations(db, voice, now)
     db.commit()
+    if _is_real(voice):
+        from . import whatsapp_flow
+        n["whatsapp"] = whatsapp_flow.step(db, voice, now)
     n["correos"] = {**email_triggers.scan(db, now), **emails.flush(db, now=now)} if emails.enabled() else {}
     return n
 
@@ -243,11 +276,12 @@ def send_reminders(db: Session, voice: VoiceCaller, now: datetime) -> int:
             ServiceAppointment.starts_at.is_not(None), ServiceAppointment.starts_at > now, ServiceAppointment.starts_at <= now + timedelta(hours=24))):
         req = db.get(ServiceRequest, ap.request_id)
         label = db.get(ServiceQuote, ap.quote_id).label if ap.quote_id else "Técnico"
-        call = ServiceCall(request_id=req.id, provider_id=ap.provider_id, purpose="recordatorio", label=label, status="en_cola")
+        call = ServiceCall(request_id=req.id, provider_id=ap.provider_id, purpose="recordatorio", label=label, status="en_cola",
+                           channel=_channel(db, ap.provider_id, req.id))
         db.add(call)
         db.flush()
         ctx, phone = _ctx(db, req, call)
-        voice.dial(db, call, ctx, phone)
+        _dial(db, call, ctx, phone, voice)
         ap.reminder_sent_at = now
         sent += 1
     return sent
@@ -259,7 +293,8 @@ def request_schedule_call(db: Session, req: ServiceRequest, ap: ServiceAppointme
     if not _is_real(voice):
         return
     label = db.get(ServiceQuote, ap.quote_id).label
-    db.add(ServiceCall(request_id=req.id, provider_id=ap.provider_id, purpose="agendar", label=label, attempt=attempt, status="en_cola"))
+    db.add(ServiceCall(request_id=req.id, provider_id=ap.provider_id, purpose="agendar", label=label, attempt=attempt, status="en_cola",
+                       channel=_channel(db, ap.provider_id, req.id)))
     db.flush()
     _dial_pending(db, req, voice, _now(), ("agendar",))
 
@@ -273,7 +308,8 @@ def notify_cancellation(db: Session, ap: ServiceAppointment, voice: VoiceCaller)
         return
     req = db.get(ServiceRequest, ap.request_id)
     label = db.get(ServiceQuote, ap.quote_id).label if ap.quote_id else "Técnico"
-    db.add(ServiceCall(request_id=req.id, provider_id=ap.provider_id, purpose="cancelar", label=label, attempt=1, status="en_cola"))
+    db.add(ServiceCall(request_id=req.id, provider_id=ap.provider_id, purpose="cancelar", label=label, attempt=1, status="en_cola",
+                       channel=_channel(db, ap.provider_id, req.id)))
     db.flush()
     _dial_cancellations(db, voice, _now())
 
@@ -284,7 +320,7 @@ def _dial_cancellations(db: Session, voice: VoiceCaller, now: datetime) -> None:
     for c in db.scalars(select(ServiceCall).where(ServiceCall.purpose == "cancelar", ServiceCall.status == "en_cola")):
         req = db.get(ServiceRequest, c.request_id)
         ctx, phone = _ctx(db, req, c)
-        voice.dial(db, c, ctx, phone)
+        _dial(db, c, ctx, phone, voice)
 
 
 def _hours(d: date, h0: int | None, h1: int | None, slot: dict | None) -> tuple[datetime, datetime]:

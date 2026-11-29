@@ -41,7 +41,7 @@ def test_la_ruta_con_token_ya_no_existe(cliente):
 
 def test_mensaje_valido_se_recibe(cliente):
     r = cliente.post("/webhooks/whatsapp", json=nested())
-    assert r.status_code == 200 and r.json() == {"ok": True, "result": "recibido"}
+    assert r.status_code == 200 and r.json() == {"ok": True, "result": "recibido", "accion": "desconocido"}  # un numero que no es de un tecnico nuestro
 
 
 def test_cuerpo_invalido_y_demasiado_grande(cliente):

@@ -18,7 +18,7 @@ CATEGORY = {
     "bienvenida": "cuenta", "kit_activado": "cuenta",
     "por_confirmar": "recordatorios", "garantia_por_vencer": "recordatorios", "resumen_cuidado": "recordatorios",
     "etiquetas_compra": "comercial", "etiquetas_envio": "comercial", "etiquetas_listas": "comercial", "limite_plan": "comercial", "comprobante": "comercial",
-    "resumen_diario": "interno", "tope_gasto": "interno", "prueba": "interno",
+    "resumen_diario": "interno", "tope_gasto": "interno", "whatsapp_caido": "interno", "prueba": "interno",
 }
 OPTIONAL = ("recordatorios", "comercial")  # las unicas que la persona puede apagar
 
@@ -334,6 +334,12 @@ def tope_gasto(c: dict) -> Page:
     return Page("NidoGuard · se alcanzó el tope de gasto de llamadas", "Las llamadas se detuvieron por hoy.", "Se alcanzó el tope diario",
                 [f"El gasto de llamadas de hoy llegó a <b>US${float(c.get('gastado') or 0):.2f}</b> (tope: US${float(c.get('tope') or 0):.2f}). No se marcan más llamadas hasta mañana, salvo que subas el tope."],
                 None)
+
+
+def whatsapp_caido(c: dict) -> Page:
+    return Page("NidoGuard · WhatsApp dejó de enviar", "Las tareas pasaron a llamadas.", "WhatsApp dejó de enviar",
+                [f"Fallaron <b>{int(c.get('fallos') or 3)} mensajes</b> en los últimos {int(c.get('minutos') or 30)} minutos. Mientras tanto, los técnicos se llaman por teléfono, sin perder solicitudes.",
+                 "Revisa que la sesión de WasenderAPI siga conectada (si el teléfono cerró sesión, hay que escanear el código QR otra vez)."], None)
 
 
 def prueba(c: dict) -> Page:

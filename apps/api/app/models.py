@@ -339,6 +339,9 @@ class ServiceProvider(Base):
     hours: Mapped[dict | None] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(20), default="activo")  # activo | descartado
     do_not_call: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    whatsapp_e164: Mapped[str | None] = mapped_column(String(20), index=True)  # solo si su propio sitio dice que atiende por WhatsApp
+    whatsapp_source_url: Mapped[str | None] = mapped_column(String(500))  # la pagina donde lo encontramos (evidencia)
+    whatsapp_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     answered: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     quotes_given: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
@@ -407,6 +410,8 @@ class ServiceCall(Base):
     distance_km: Mapped[float | None] = mapped_column(Float)
     attempt: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String(14), default="en_cola")  # en_cola | llamando | completada | sin_respuesta | rechazo | error
+    channel: Mapped[str] = mapped_column(String(10), default="telefono", server_default="telefono")  # telefono | whatsapp
+    reply_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # WhatsApp: si no contesta antes de esta hora, se llama
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # solo la voz falsa lo usa
     retell_call_id: Mapped[str | None] = mapped_column(String(80), unique=True)
     duration_s: Mapped[int | None] = mapped_column(Integer)
@@ -563,4 +568,24 @@ class EmailSuppression(Base):
     __tablename__ = "email_suppressions"
     email: Mapped[str] = mapped_column(String(320), primary_key=True)  # en minusculas
     reason: Mapped[str] = mapped_column(String(20))  # rebote | queja | baja
+    created_at: Mapped[datetime] = now()
+
+
+class WhatsappMessage(Base):
+    """Cada mensaje de WhatsApp con un tecnico (salida o entrada). Solo uso interno: nunca se entrega a las personas usuarias."""
+    __tablename__ = "whatsapp_messages"
+    id: Mapped[uuid.UUID] = pk()
+    direction: Mapped[str] = mapped_column(String(3))  # sal | ent
+    phone_e164: Mapped[str] = mapped_column(String(20), index=True)
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("service_providers.id", ondelete="SET NULL"))
+    call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("service_calls.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[str] = mapped_column(String(14))  # cotizar | aclarar | gracias | agendar | direccion | recordatorio | cancelar | baja | entrante
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), index=True)  # en_cola | enviado | fallido | omitido | recibido
+    reason: Mapped[str | None] = mapped_column(String(200))
+    cold: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # primer mensaje a alguien que nunca nos ha escrito
+    external_id: Mapped[str | None] = mapped_column(String(120), unique=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = now()

@@ -86,7 +86,7 @@ export function Confirmar({ r, act, busy, err }: P) {
       )}
       <Steps items={[["phone", "Un asistente virtual llama a técnicos cercanos por ti."], ["list", "Te mostramos hasta 5 cotizaciones con precio y fecha."], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
       <div className="mt-4"><NoCobro /></div>
-      <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard llame de mi parte. Tú verás solo un extracto de lo que dijo el técnico, sin su nombre ni sus datos; no compartimos la grabación.</ConsentCheck>
+      <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard llame o escriba por WhatsApp de mi parte. Tú verás solo un extracto de lo que dijo el técnico, sin su nombre ni sus datos; no compartimos la grabación ni la conversación.</ConsentCheck>
       <ErrorNote text={err} />
       <Actions>
         <Btn disabled={busy || !ok || !r.address_complete} onClick={() => act("/service-requests/{id}/start", { consent: ok })}><Icon name="phone" size={19} stroke={2.2} />Buscar cotizaciones</Btn>

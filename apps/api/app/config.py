@@ -76,9 +76,25 @@ class Settings(BaseSettings):
     admin_email: str = ""  # recibe el resumen diario y las alertas internas
     api_url: str = "https://api.nidoguard.com"  # para el enlace de baja de los correos
 
-    # WhatsApp (WasenderAPI). El webhook va en /webhooks/whatsapp/<token>; sin token responde 404.
+    # WhatsApp (WasenderAPI). El webhook va en /webhooks/whatsapp y se autentica con la firma de la cabecera.
     whatsapp_webhook_secret: str = Field("", validation_alias=AliasChoices("whatsapp_webhook_secret", "whatsapp_webhook_token_given"))  # el "Webhook Secret" que da WasenderAPI; llega en la cabecera X-Webhook-Signature
     whatsapp_capture_file: str = ""  # SOLO PRUEBAS: ruta de un archivo donde se guarda cada aviso recibido, tal cual
+    # WhatsApp con tecnicos que publican su WhatsApp en su propio sitio. Todo apagado por defecto: con WHATSAPP_PROVIDER=fake nunca sale un mensaje.
+    # WasenderAPI NO es la API oficial de Meta: usar una linea aparte (no el WhatsApp principal) y volumen bajo.
+    whatsapp_enabled: bool = False  # interruptor general; apagado, todos los tecnicos se llaman
+    whatsapp_provider: str = "fake"  # fake | wasender
+    whatsapp_allowlist: str = ""  # PRUEBAS: numeros E.164 permitidos, separados por coma. Vacio = todos (produccion)
+    wasender_api_key: str = Field("", validation_alias=AliasChoices("wasender_api_key", "wasender_api"))  # llave de la sesion de WasenderAPI (Bearer); en el .env se llama WASENDER_API
+    wasender_base_url: str = "https://www.wasenderapi.com"
+    whatsapp_reply_wait_min: int = 15  # sin respuesta en este tiempo, se llama
+    whatsapp_queue_max_min: int = 120  # un primer mensaje que no pudo salir en este tiempo se cancela y se llama
+    whatsapp_daily_start: int = 5  # primeros mensajes a desconocidos por dia, al empezar con una linea nueva
+    whatsapp_daily_max: int = 30  # tope diario despues del calentamiento
+    whatsapp_ramp_days: int = 14  # dias que tarda en subir del inicio al tope
+    whatsapp_gap_min_s: int = 20  # pausa minima entre dos primeros mensajes
+    whatsapp_gap_max_s: int = 70
+    whatsapp_require_check: bool = True  # solo escribir a numeros que WhatsApp confirma que existen
+    whatsapp_site_ttl_days: int = 90  # cada cuanto se vuelve a revisar el sitio de un tecnico
 
     @property
     def sqlalchemy_url(self) -> str:

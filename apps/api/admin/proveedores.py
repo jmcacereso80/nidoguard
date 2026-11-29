@@ -5,6 +5,7 @@ Uso:
   python -m admin.proveedores listar [--ciudad "Ciudad de México"]
   python -m admin.proveedores no-llamar --telefono +5255...
   python -m admin.proveedores prueba --telefono "55 1234 5678" [--nombre "Técnico de prueba"]   (un técnico falso con TU número, en tu dirección)
+  python -m admin.proveedores prueba --telefono "55 1234 5678" --whatsapp   (igual, pero ese numero tambien es su WhatsApp publicado: se le escribe por WhatsApp)
   python -m admin.proveedores quitar-prueba
 Nunca imprime llaves. Los telefonos solo se muestran aqui, nunca en la API de personas usuarias.
 """
@@ -22,7 +23,7 @@ def main():
     b.add_argument("--especialidad", required=True, choices=sorted(SPECIALTIES)); b.add_argument("--forzar", action="store_true")
     l = sub.add_parser("listar"); l.add_argument("--ciudad")
     n = sub.add_parser("no-llamar"); n.add_argument("--telefono", required=True)
-    t = sub.add_parser("prueba"); t.add_argument("--telefono", required=True); t.add_argument("--nombre", default="Técnico de prueba")
+    t = sub.add_parser("prueba"); t.add_argument("--telefono", required=True); t.add_argument("--nombre", default="Técnico de prueba"); t.add_argument("--whatsapp", action="store_true")
     sub.add_parser("quitar-prueba")
     a = ap.parse_args()
     with SessionLocal() as db:
@@ -45,9 +46,15 @@ def main():
             p = db.scalar(select(ServiceProvider).where(ServiceProvider.source_id == f"prueba:{phone}")) or ServiceProvider(source="prueba", source_id=f"prueba:{phone}")
             p.name, p.phone_e164, p.city, p.colony, p.address = a.nombre, phone, prop.city, prop.colony, prop.address
             p.lat, p.lng, p.specialties, p.rating, p.reviews, p.status, p.do_not_call = prop.lat, prop.lng, sorted(SPECIALTIES), 5.0, 1, "activo", False
+            if a.whatsapp:  # el numero es tambien su WhatsApp "publicado" (en la prueba no hay sitio: queda anotado como prueba)
+                from datetime import datetime, timezone
+                p.whatsapp_e164, p.whatsapp_source_url, p.whatsapp_checked_at = phone, "prueba-piloto", datetime.now(timezone.utc)
+            else:
+                p.whatsapp_e164, p.whatsapp_source_url, p.whatsapp_checked_at = None, None, None
             db.add(p)
             db.commit()
-            print(f"Técnico de prueba listo en {prop.city}. Pon su número en CALLS_ALLOWLIST para que solo a él se llame.")
+            print(f"Técnico de prueba listo en {prop.city} ({'por WhatsApp, con llamada de respaldo' if a.whatsapp else 'solo por llamada'}). "
+                  "Pon su número en CALLS_ALLOWLIST y, si es de WhatsApp, también en WHATSAPP_ALLOWLIST.")
         elif a.cmd == "quitar-prueba":
             n = 0
             for p in db.scalars(select(ServiceProvider).where(ServiceProvider.source == "prueba")):

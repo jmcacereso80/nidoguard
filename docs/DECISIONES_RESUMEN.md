@@ -111,3 +111,16 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Los webhooks de terceros siguen un patron: `/webhooks/<proveedor>`, autenticados con la firma que manda el proveedor en una cabecera (Retell: HMAC; WasenderAPI: `X-Webhook-Signature`). Sin firma valida responde 404. Nunca va un secreto en la ruta: queda en los registros de acceso. En el servidor: `https://api.nidoguard.com/webhooks/whatsapp`.
 - WasenderAPI manda `X-Webhook-Signature` con el Webhook Secret del panel (comparacion directa, no HMAC); probado de punta a punta (2026-11-29). El numero del remitente viene en `data.messages.key.cleanedSenderPn`; `remoteJid` es un identificador interno (LID), no el telefono. La ruta con token se quito.
 - Etapa actual: el webhook solo recibe, lee y registra (sin el texto). La forma real del aviso de WasenderAPI se verifica con una captura (WHATSAPP_CAPTURE_FILE, solo pruebas).
+
+## WhatsApp con técnicos (2026-11-29)
+- Solo MVP/piloto con WasenderAPI (no oficial); producción: API oficial de Meta. Apagado por defecto (`WHATSAPP_ENABLED=false`, proveedor `fake`).
+- Regla de canal: se escribe por WhatsApp solo si el propio sitio del técnico publica su WhatsApp; si no, se llama. Hay una sola meta de cotizaciones; la persona no ve el canal.
+- Permiso del usuario: "llame o escriba por WhatsApp de mi parte" (CONSENT_VERSION v2).
+- Cola `whatsapp_messages` con pausa global entre mensajes, tope por minuto, rampa diaria para desconocidos, horario de llamadas, reintento si el proveedor pide esperar y lista de permitidos. Si el canal cae (3 fallos en 30 min), todo pasa a llamadas y se avisa por correo.
+- Sin respuesta en `WHATSAPP_REPLY_WAIT_MIN` minutos, o si el mensaje no sale, se llama (nueva llamada por teléfono). BAJA marca `do_not_call` y cancela lo pendiente.
+- Al juntar la meta, las conversaciones que esperan se cierran con un mensaje de cortesía (una vez).
+- Primer mensaje solo con la zona; dirección y datos de la visita salen cuando el técnico confirma.
+- Piloto: `python -m admin.proveedores prueba --telefono <numero> --whatsapp` (técnico de prueba por WhatsApp) y sin `--whatsapp` (por llamada); poner los números en `CALLS_ALLOWLIST` y `WHATSAPP_ALLOWLIST`.
+- Se corrigió el orden de marcado: "Técnico 10" ya no se marca antes que "Técnico 2".
+- Pendiente: agente de conversación con Claude (hoy se lee con el mismo extractor de las llamadas), estadísticas y puntaje por técnico, descubrimiento de números a escala.
+

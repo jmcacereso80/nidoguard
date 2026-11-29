@@ -33,5 +33,6 @@ SAMPLES: dict[str, dict] = {
     "resumen_diario": {"dia": _T.date().isoformat(), "filas": [["Solicitudes nuevas", 4], ["Cotizaciones recibidas", 9], ["Llamadas", 31], ["Costo de llamadas", "US$6.40"]],
                        "avisos": ["2 líneas de fabricante por verificar"]},
     "tope_gasto": {"gastado": 15.2, "tope": 15.0},
+    "whatsapp_caido": {"fallos": 3, "minutos": 30},
     "prueba": {},
 }

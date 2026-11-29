@@ -82,7 +82,9 @@ def test_limpia_telefonos_y_correos():
 
 def estados(db, rid):
     db.expire_all()
-    return [c.status for c in db.scalars(select(ServiceCall).where(ServiceCall.request_id == uuid.UUID(rid)).order_by(ServiceCall.created_at, ServiceCall.label))]
+    filas = list(db.scalars(select(ServiceCall).where(ServiceCall.request_id == uuid.UUID(rid)).order_by(ServiceCall.created_at)))
+    filas.sort(key=lambda c: (c.created_at, int("".join(ch for ch in (c.label or "") if ch.isdigit()) or 0)))  # "Técnico 10" despues de "Técnico 9"
+    return [c.status for c in filas]
 
 
 def test_con_llamadas_apagadas_no_sale_nada(real, db, monkeypatch):

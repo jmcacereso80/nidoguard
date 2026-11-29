@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import (Space, User, AssetEvent, CareTask, Consent, EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider,
                       ServiceQuote, ServiceRequest, Warranty)
-from . import call_results, email_triggers, safety, service_contacts, visit_pass
+from . import call_results, email_triggers, safety, service_contacts, visit_pass, whatsapp_finder, whatsapp_flow
 from .manufacturers import candidate_line, verified_line
 from .providers import SPECIALTIES, candidates, ensure_directory, get_source, specialty_for, to_e164_mx
 from .scope import ScopeWriter
@@ -23,7 +23,7 @@ from .service_mode import service_mode
 from .voice import CallContext, VoiceCaller
 
 TZ = ZoneInfo("America/Mexico_City")
-CONSENT_VERSION = "v1"
+CONSENT_VERSION = "v2"  # v2: "llamar o escribir por WhatsApp de tu parte"
 OPEN = ("borrador", "buscando", "lista", "sin_respuesta", "sin_cita", "agendada")
 MAX_CALLS = 12
 
@@ -122,7 +122,7 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
     if req.safety_alert and not req.safety_acknowledged:
         raise HTTPException(409, "Antes de seguir, confirma que estás a salvo.")
     if not consent:
-        raise HTTPException(422, "Necesitamos tu permiso para llamar de tu parte.")
+        raise HTTPException(422, "Necesitamos tu permiso para llamar o escribir por WhatsApp de tu parte.")
     if not (req.scope_text or "").strip():
         raise HTTPException(422, "Falta decir qué vamos a cotizar.")
     if req.route == "fabricante":
@@ -148,8 +148,11 @@ def _queue_calls(db: Session, req: ServiceRequest, voice: VoiceCaller, spec: str
     total = db.scalar(select(func.count()).select_from(ServiceCall).where(ServiceCall.request_id == req.id)) or 0
     nuevos = [(p, d) for p, d in candidates(db, spec, req.lat, req.lng, req.radius_km, limit=MAX_CALLS) if p.id not in ya]
     nuevos = nuevos[: max(0, MAX_CALLS - total)]
+    if whatsapp_flow.usable():  # revisa los sitios de estos tecnicos: solo con WhatsApp publicado se les escribe por ahi
+        whatsapp_finder.enrich(db, [p for p, _ in nuevos])
     for i, (p, d) in enumerate(nuevos):
-        call = ServiceCall(request_id=req.id, provider_id=p.id, purpose="cotizar", label=f"Técnico {total + i + 1}", distance_km=round(d, 1))
+        call = ServiceCall(request_id=req.id, provider_id=p.id, purpose="cotizar", label=f"Técnico {total + i + 1}", distance_km=round(d, 1),
+                           channel=whatsapp_flow.pick_channel(db, p, req.id))
         db.add(call)
         voice.place(db, call, CallContext(kind="cotizar", service=req.scope_text, equipment=req.equipment_label or "equipo",
                                           symptom=req.symptom, urgency=req.urgency,
