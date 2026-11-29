@@ -77,7 +77,6 @@ class Settings(BaseSettings):
     api_url: str = "https://api.nidoguard.com"  # para el enlace de baja de los correos
 
     # WhatsApp (WasenderAPI). El webhook va en /webhooks/whatsapp/<token>; sin token responde 404.
-    whatsapp_webhook_token: str = ""  # transicion: secreto en la ruta. Se quita cuando la firma por cabecera ya funciona
     whatsapp_webhook_secret: str = Field("", validation_alias=AliasChoices("whatsapp_webhook_secret", "whatsapp_webhook_token_given"))  # el "Webhook Secret" que da WasenderAPI; llega en la cabecera X-Webhook-Signature
     whatsapp_capture_file: str = ""  # SOLO PRUEBAS: ruta de un archivo donde se guarda cada aviso recibido, tal cual
 
