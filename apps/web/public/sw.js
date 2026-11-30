@@ -1,6 +1,6 @@
 // Service worker: la app se instala como PWA y el pase de visita (/v/...) se puede recargar sin señal.
 // Es pequeño a propósito; Serwist lo reemplazará con el resto del cache de la app.
-const CACHE = "nidoguard-v1";
+const CACHE = "nidoguard-v2"; // v2: siempre pide la version mas reciente; la copia guardada solo sirve sin señal
 const PASE = /^\/v\/[^/]+\/?$/;
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -18,14 +18,7 @@ self.addEventListener("fetch", (e) => {
   if (!esPase && !esEstatico) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    if (esEstatico) { // los archivos de la app no cambian: primero el guardado
-      const hit = await cache.match(req);
-      if (hit) return hit;
-      const res = await fetch(req);
-      if (res.ok) cache.put(req, res.clone());
-      return res;
-    }
-    try { // el pase: primero la red; si no hay señal, la última copia
+    try { // siempre primero la red: la version mas reciente. Si no hay señal, la ultima copia guardada.
       const res = await fetch(req);
       if (res.ok) cache.put(req, res.clone());
       return res;
