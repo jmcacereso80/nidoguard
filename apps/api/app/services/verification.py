@@ -63,13 +63,13 @@ def trust(db: Session, provider_id) -> dict:
 # ------------------------------------------------------------------ textos
 def link_text(url: str) -> str:
     return ("Hola, soy el asistente de NidoGuard. Para confirmar la visita de una familia necesitamos verificar tu identidad: son 2 minutos, "
-            f"solo con tu INE y una selfie, y se hace una sola vez. Entra aquí: {url}\n{BAJA}")
+            f"con tu INE, pasaporte o licencia de conducir y una selfie, y se hace una sola vez. Entra aquí: {url}\n{BAJA}")
 
 
 def share_url_for(v: ProviderVerification) -> str | None:
     if not v.link or v.state != "esperando_contacto":
         return None
-    msg = ("Hola, soy cliente de NidoGuard. Para confirmar mi visita necesitan verificar tu identidad: son 2 minutos, solo con tu INE y una selfie, "
+    msg = ("Hola, soy cliente de NidoGuard. Para confirmar mi visita necesitan verificar tu identidad: son 2 minutos, con tu INE, pasaporte o licencia de conducir y una selfie, "
            f"y se hace una sola vez. Entra aquí: {v.link}")
     return "https://wa.me/?text=" + urllib.parse.quote(msg)
 

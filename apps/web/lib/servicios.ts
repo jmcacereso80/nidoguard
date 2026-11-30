@@ -203,7 +203,7 @@ export function passWhatsApp(url: string): string {
 }
 
 // ---------------------------------------------------------------- Confianza en el técnico
-export const PRIMERA_VEZ = "Este técnico trabaja por primera vez con NidoGuard. Antes de confirmar tu visita tiene que verificar su identidad, con su INE y una selfie. Puede tardar unos minutos y te avisamos.";
+export const PRIMERA_VEZ = "Este técnico trabaja por primera vez con NidoGuard. Antes de confirmar tu visita tiene que verificar su identidad, con una identificación oficial (INE, pasaporte o licencia) y una selfie. Puede tardar unos minutos y te avisamos.";
 
 /** Lo que se ve junto a una cotización: sello de identidad verificada o aviso de primera vez. Sin nada si la verificación está apagada. */
 export function quoteTrust(q: Pick<Quote, "verified" | "first_time">): { text: string; tone: "green" | "cobre"; icon: string } | null {
