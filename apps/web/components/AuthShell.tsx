@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
+import { TecladoSeguro } from "./TecladoSeguro";
 
 /** Marco de las pantallas de entrada: logotipo, lema y el formulario de Clerk sobre vidrio. */
 export function AuthShell({ children, back }: { children: React.ReactNode; back?: boolean }) {
@@ -14,6 +15,7 @@ export function AuthShell({ children, back }: { children: React.ReactNode; back?
         <p className="text-sm font-semibold text-muted">Mejor vida. Más valor.</p>
       </div>
       {children}
+      <TecladoSeguro />
     </main>
   );
 }

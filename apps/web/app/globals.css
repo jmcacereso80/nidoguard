@@ -68,3 +68,6 @@ body::before {
 
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--ng-navy); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Al subir un campo por el teclado, que quede debajo de la barra del navegador. */
+input, textarea, select { scroll-margin-top: 112px; }
