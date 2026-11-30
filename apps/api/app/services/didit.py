@@ -42,10 +42,16 @@ class FakeDidit:
 class RealDidit:
     name = "didit"
 
+    def get_decision(self, session_id: str) -> dict:
+        s = get_settings()
+        r = httpx.get(s.didit_base_url.rstrip("/") + f"/v3/session/{session_id}/decision/", headers={"x-api-key": s.didit_api_key}, timeout=20)
+        r.raise_for_status()
+        return r.json()
+
     def create_session(self, vendor_data):
         s = get_settings()
         r = httpx.post(s.didit_base_url.rstrip("/") + "/v3/session/", headers={"x-api-key": s.didit_api_key, "Content-Type": "application/json"},
-                       json={"workflow_id": s.didit_workflow_id, "vendor_data": vendor_data}, timeout=20)
+                       json={"workflow_id": s.didit_workflow_id, "vendor_data": vendor_data, "language": "es"}, timeout=20)
         r.raise_for_status()
         d = r.json()
         sid, url = d.get("session_id"), d.get("url") or d.get("verification_url")
@@ -54,9 +60,24 @@ class RealDidit:
         return DiditSession(id=str(sid), url=str(url))
 
 
-def get_didit() -> DiditClient:
+class NotConfigured(RuntimeError):
+    """DIDIT_PROVIDER=didit pero faltan variables. El mensaje trae solo los nombres, nunca los valores."""
+
+
+def missing_config() -> list[str]:
     s = get_settings()
-    return RealDidit() if s.didit_provider == "didit" and s.didit_api_key and s.didit_workflow_id else FakeDidit()
+    return [n for n, v in (("DIDIT_API_KEY", s.didit_api_key), ("DIDIT_WORKFLOW_ID", s.didit_workflow_id)) if not v]
+
+
+def get_didit() -> DiditClient:
+    """Con DIDIT_PROVIDER=didit y faltando algo, falla en voz alta: nunca se cae en silencio al proveedor falso."""
+    s = get_settings()
+    if s.didit_provider != "didit":
+        return FakeDidit()
+    falta = missing_config()
+    if falta:
+        raise NotConfigured("Faltan variables de Didit: " + ", ".join(falta))
+    return RealDidit()
 
 
 # ------------------------------------------------------------------ firma del aviso (webhook)

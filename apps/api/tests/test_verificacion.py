@@ -245,3 +245,34 @@ def test_con_proveedor_falso_y_aprobacion_automatica_el_flujo_completo_sigue(vf,
     monkeypatch.setattr(get_settings(), "didit_fake_auto_approve", True)
     r, vista = pedir_visita(c, db, tokens, monkeypatch)
     assert vista["appointment"]["status"] == "confirmada"
+
+
+# ------------------------------------------------------------------ configuracion
+def test_la_llave_de_pruebas_se_lee_con_su_nombre_del_env(monkeypatch):
+    from app.config import Settings
+    monkeypatch.setenv("DIDIT_API_KEY_SANDBOX", "llave-x")
+    monkeypatch.setenv("DIDIT_WORKFLOW_ID", "flujo-x")
+    st = Settings()
+    assert st.didit_api_key == "llave-x" and st.didit_workflow_id == "flujo-x"
+
+
+def test_con_didit_real_y_faltando_variables_falla_en_voz_alta_sin_valores(vf, db, monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "didit_provider", "didit")
+    monkeypatch.setattr(s, "didit_api_key", "una-llave-secreta")
+    monkeypatch.setattr(s, "didit_workflow_id", "")
+    with pytest.raises(didit.NotConfigured) as e:
+        didit.get_didit()
+    assert "DIDIT_WORKFLOW_ID" in str(e.value) and "una-llave-secreta" not in str(e.value)
+
+
+def test_si_didit_no_responde_la_visita_sigue_esperando_sin_caerse(vf, db, monkeypatch):
+    c, tokens = vf
+    monkeypatch.setattr(get_settings(), "didit_provider", "didit")  # sin llaves: no puede crear la sesion
+    monkeypatch.setattr(get_settings(), "didit_api_key", "")
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    ap = vista["appointment"]
+    assert ap["status"] == "por_confirmar" and ap["verification"]["waiting"] is True
+    v = fila(db, ap["id"])
+    assert v.session_id is None and v.link is None and v.state == "esperando_contacto"
+    assert ap["verification"]["share_url"] is None  # no hay enlace que compartir

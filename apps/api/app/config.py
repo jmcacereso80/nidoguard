@@ -98,9 +98,9 @@ class Settings(BaseSettings):
     # Verificacion de identidad del tecnico (Didit). Apagada por defecto: sin ella el flujo sigue como antes.
     verification_required: bool = False  # si esta encendida, un tecnico sin verificar no recibe la direccion hasta verificarse
     didit_provider: str = "fake"  # fake | didit
-    didit_api_key: str = ""
-    didit_workflow_id: str = ""
-    didit_webhook_secret: str = ""  # el "secret_shared_key" del webhook en la consola de Didit
+    didit_api_key: str = Field("", validation_alias=AliasChoices("didit_api_key", "didit_api_key_sandbox"))  # en el .env de pruebas se llama DIDIT_API_KEY_SANDBOX
+    didit_workflow_id: str = Field("", validation_alias=AliasChoices("didit_workflow_id", "didit_workflow_id_sandbox"))
+    didit_webhook_secret: str = Field("", validation_alias=AliasChoices("didit_webhook_secret", "didit_webhook_secret_sandbox"))  # el "secret_shared_key" del webhook en la consola de Didit
     didit_base_url: str = "https://verification.didit.me"
     didit_valid_months: int = 12  # cuanto dura el sello antes de pedir otra verificacion
     didit_fake_auto_approve: bool = True  # SOLO con el proveedor falso: aprueba al instante para poder probar el flujo completo

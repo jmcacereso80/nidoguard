@@ -4,6 +4,7 @@ Regla: cuando el tecnico acepta la visita y NO tiene un sello vigente, la direcc
 (WhatsApp o mensaje de texto) a un numero que el nos dio o desde el que nos contesto; al aprobar, la visita queda confirmada y se comparte la direccion.
 El sello es del tecnico (no de un numero): dura `didit_valid_months` y se renueva. Solo se guarda el resultado y el nombre de pila.
 Apagado por defecto (`verification_required`): sin eso el flujo es el de siempre."""
+import logging
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 
@@ -16,6 +17,7 @@ from . import didit, whatsapp
 from .providers import to_e164_mx
 from .whatsapp_texts import BAJA
 
+log = logging.getLogger("nidoguard.verification")
 PENDING = ("esperando_contacto", "enviada", "en_proceso", "en_revision")
 FINAL_STATES = ("aprobada", "rechazada", "vencida")
 
@@ -116,7 +118,11 @@ def set_contact(db: Session, v: ProviderVerification, number: str, source: str =
 def send(db: Session, v: ProviderVerification, p: ServiceProvider, call=None) -> None:
     """Crea la sesion en Didit (una vez) y manda el enlace. Si no hay forma de mandarlo, queda esperando contacto y la persona puede compartirlo."""
     if not v.session_id:
-        sess = didit.get_didit().create_session(str(v.id))
+        try:
+            sess = didit.get_didit().create_session(str(v.id))
+        except Exception as e:  # sin sesion no hay enlace: la visita sigue esperando y se ve en el registro por que
+            log.error("didit: no se pudo crear la sesion (%s)", type(e).__name__ + (f": {e}" if isinstance(e, didit.NotConfigured) else ""))
+            return
         v.session_id, v.link = sess.id, sess.url
     sent = False
     if v.channel == "sms" and get_settings().sms_provider == "fake":
