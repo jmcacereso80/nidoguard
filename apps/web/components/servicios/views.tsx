@@ -88,14 +88,18 @@ export function Confirmar({ r, act, busy, err }: P) {
       ) : (
         <Callout icon="pin">Para buscar técnicos cercanos necesitamos la dirección de tu hogar. <Link href={`/hogar/direccion?volver=/servicios/${r.id}`} className="font-extrabold underline">Agregar mi dirección</Link></Callout>
       )}
-      <Label>Cuántas cotizaciones quieres</Label>
-      <div role="radiogroup" aria-label="Cuántas cotizaciones quieres" className="grid grid-cols-3 gap-2">
-        {COTIZACIONES.map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={meta === n} onClick={() => setMeta(n)}
-            className={`g flex min-h-14 flex-col items-center justify-center rounded-[22px] px-2 py-2 text-[18px] font-extrabold ${meta === n ? "ring-2 ring-navy" : "opacity-80"}`}>
-            {n}<span className="text-[11.5px] font-semibold text-muted">{COTIZACIONES_NOTA[n]}</span>
-          </button>
-        ))}
+      <Label>Elige cuántas cotizaciones quieres</Label>
+      <div role="radiogroup" aria-label="Cuántas cotizaciones quieres" className="grid min-w-0 grid-cols-3 gap-2">
+        {COTIZACIONES.map((n) => {
+          const sel = meta === n;
+          return (
+            <button key={n} type="button" role="radio" aria-checked={sel} onClick={() => setMeta(n)}
+              className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center rounded-[22px] px-2 py-2 text-[20px] font-extrabold transition ${sel ? "gd" : "g text-navy"}`}>
+              {sel && <span aria-hidden className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-white text-[12px] font-extrabold text-navy">✓</span>}
+              {n}<span className={`text-[11.5px] font-semibold ${sel ? "text-white/85" : "text-muted"}`}>{COTIZACIONES_NOTA[n]}</span>
+            </button>
+          );
+        })}
       </div>
       <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Con más cotizaciones comparas mejor, pero tarda un poco más.</p>
       <Steps items={[["phone", "Un asistente virtual llama o escribe a técnicos cercanos por ti."], ["list", `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
