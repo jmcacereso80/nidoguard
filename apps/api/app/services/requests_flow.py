@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import (Space, User, AssetEvent, CareTask, Consent, EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider,
                       ServiceQuote, ServiceRequest, Warranty)
-from . import call_results, email_triggers, safety, service_contacts, visit_pass, whatsapp_finder, whatsapp_flow
+from . import provider_ranking, call_results, email_triggers, safety, service_contacts, visit_pass, whatsapp_finder, whatsapp_flow
 from .manufacturers import candidate_line, verified_line
 from .providers import SPECIALTIES, candidates, ensure_directory, get_source, specialty_for, to_e164_mx
 from .scope import ScopeWriter
@@ -25,7 +25,7 @@ from .voice import CallContext, VoiceCaller
 TZ = ZoneInfo("America/Mexico_City")
 CONSENT_VERSION = "v2"  # v2: "llamar o escribir por WhatsApp de tu parte"
 OPEN = ("borrador", "buscando", "lista", "sin_respuesta", "sin_cita", "agendada")
-MAX_CALLS = 12
+ENRICH_MAX = 40  # a cuantos tecnicos se les revisa el sitio por solicitud para saber si tienen WhatsApp
 
 
 def utcnow() -> datetime:
@@ -116,7 +116,7 @@ def _consent(db: Session, user, org, req, type_: str):
     db.add(Consent(user_id=user.id, organization_id=org.id, request_id=req.id, type=type_, text_version=CONSENT_VERSION))
 
 
-def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: VoiceCaller, phone: str | None = None) -> ServiceRequest:
+def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: VoiceCaller, phone: str | None = None, target_quotes: int | None = None) -> ServiceRequest:
     if req.status != "borrador":
         raise HTTPException(409, "Esta solicitud ya está en marcha.")
     if req.safety_alert and not req.safety_acknowledged:
@@ -127,6 +127,10 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
         raise HTTPException(422, "Falta decir qué vamos a cotizar.")
     if req.route == "fabricante":
         return _start_manufacturer(db, req, user, org, voice, phone)
+    if target_quotes is not None:
+        if target_quotes not in provider_ranking.TARGETS:
+            raise HTTPException(422, "Elige 3, 5 o 10 cotizaciones.")
+        req.target_quotes = target_quotes
     prop = db.get(Property, req.property_id) if req.property_id else None
     if not prop or prop.lat is None or prop.lng is None:
         raise HTTPException(422, "Agrega la dirección de tu hogar para buscar técnicos cercanos.")
@@ -143,13 +147,15 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
 
 
 def _queue_calls(db: Session, req: ServiceRequest, voice: VoiceCaller, spec: str) -> int:
-    """Agrega llamadas a los técnicos aún no llamados en esta solicitud (hasta MAX_CALLS en total)."""
+    """Forma la fila de técnicos de esta solicitud: los que tienen WhatsApp primero y luego por cercanía, Google, sitio web y WhatsApp.
+    La fila es mas larga que la meta, porque muchos no contestan: quien no responde se salta y se sigue con el siguiente."""
     ya = set(db.scalars(select(ServiceCall.provider_id).where(ServiceCall.request_id == req.id)))
     total = db.scalar(select(func.count()).select_from(ServiceCall).where(ServiceCall.request_id == req.id)) or 0
-    nuevos = [(p, d) for p, d in candidates(db, spec, req.lat, req.lng, req.radius_km, limit=MAX_CALLS) if p.id not in ya]
-    nuevos = nuevos[: max(0, MAX_CALLS - total)]
-    if whatsapp_flow.usable():  # revisa los sitios de estos tecnicos: solo con WhatsApp publicado se les escribe por ahi
-        whatsapp_finder.enrich(db, [p for p, _ in nuevos])
+    cand = [(p, d) for p, d in candidates(db, spec, req.lat, req.lng, req.radius_km, limit=200) if p.id not in ya]
+    if whatsapp_flow.usable():  # revisa los sitios de los mas probables: solo con WhatsApp publicado se les escribe por ahi
+        whatsapp_finder.enrich(db, [p for p, _ in cand[:ENRICH_MAX]])
+    ranked = provider_ranking.rank(cand, req.radius_km, lambda p: whatsapp_flow.pick_channel(db, p, req.id) == "whatsapp")
+    nuevos = [(r.provider, r.distance_km) for r in ranked][: max(0, provider_ranking.queue_size(req.target_quotes) - total)]
     for i, (p, d) in enumerate(nuevos):
         call = ServiceCall(request_id=req.id, provider_id=p.id, purpose="cotizar", label=f"Técnico {total + i + 1}", distance_km=round(d, 1),
                            channel=whatsapp_flow.pick_channel(db, p, req.id))

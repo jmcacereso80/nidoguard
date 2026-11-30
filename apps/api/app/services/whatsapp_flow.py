@@ -252,6 +252,13 @@ def step(db: Session, voice: VoiceCaller, now: datetime | None = None) -> dict:
         elif c.reply_by > now:
             continue
         reqs[c.request_id] = True
+        sin_aviso = c.reply_by is not None and c.reply_by <= now and (c.purpose == "cotizar")
+        if sin_aviso:
+            # No contesto a tiempo: se salta y se sigue con el siguiente de la fila. Si la fila se acaba y faltan cotizaciones,
+            # se le vuelve a intentar por llamada (ultimo recurso, ver call_results._retries).
+            c.status, c.reply_by, c.scheduled_for = "sin_respuesta", None, now
+            out["saltados"] = out.get("saltados", 0) + 1
+            continue
         fallback(db, c)
         out["a_llamada"] += 1
     for rid in reqs:

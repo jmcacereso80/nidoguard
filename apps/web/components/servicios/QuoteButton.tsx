@@ -20,7 +20,7 @@ export function QuoteButton({ taskId, compact = false }: { taskId: string; compa
         <p className="text-[13px] leading-snug text-[#5E3B12]"><b>Conviene que lo haga un técnico.</b>{compact ? "" : " Hay partes que es fácil dañar si no se tiene experiencia."}</p>
       </div>
       <button type="button" disabled={m.isPending} onClick={() => m.mutate()} className="btn btn-copper !min-h-11 w-full !text-[14px]"><Icon name="phone" size={17} stroke={2.2} />{m.isPending ? "Un momento…" : "Obtener cotización"}</button>
-      {!compact && <p className="text-center text-[12px] text-muted">Llamamos a técnicos cercanos por ti y te mostramos hasta 5 cotizaciones.</p>}
+      {!compact && <p className="text-center text-[12px] text-muted">Llamamos o escribimos a técnicos cercanos por ti y te mostramos las cotizaciones que elijas: 3, 5 o 10.</p>}
       <ErrorNote text={m.isError ? (m.error as Error).message : null} />
     </div>
   );

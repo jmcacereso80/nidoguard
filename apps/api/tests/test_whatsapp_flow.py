@@ -87,7 +87,8 @@ def test_tecnico_con_whatsapp_recibe_mensaje_y_no_llamada(wa, db):
     r = buscar(c, db, tokens)
     wsp = por_whatsapp(db, r["id"])
     assert len(wsp) == 2 and all(x.status == "llamando" for x in wsp)
-    assert len(enviados) == 1  # de los 3 de la primera oleada, 2 son por WhatsApp y 1 por llamada
+    assert [x.label for x in wsp] == ["Técnico 1", "Técnico 2"]  # los de WhatsApp van primero en la fila
+    assert len(enviados) == 3  # meta de 5: 2 conversaciones por WhatsApp y 3 llamadas a la vez
     pasos(db)
     assert len(whatsapp.FakeWhatsApp.SENT) == 2
     to, texto = whatsapp.FakeWhatsApp.SENT[0]
@@ -114,17 +115,42 @@ def test_respuesta_con_precio_crea_la_cotizacion_y_es_idempotente(wa, db):
     assert "Teléfono" not in str(vista) and numero not in str(vista)
 
 
-def test_sin_respuesta_a_tiempo_pasa_a_llamada(wa, db):
+def test_sin_respuesta_a_tiempo_se_salta_y_sigue_el_siguiente_de_la_fila(wa, db):
     c, tokens, enviados, marcados = wa
     r = buscar(c, db, tokens)
     pasos(db, 2)
+    tel = [x for x in llamadas(db, r["id"]) if x.channel == "telefono" and x.status == "llamando"]
+    tel[0].status = "completada"  # una de las 3 llamadas ya termino: queda un lugar libre para el siguiente de la fila
+    db.commit()
     antes = len(enviados)
     whatsapp_flow.step(db, get_voice(), ahora(get_settings().whatsapp_reply_wait_min + 10))
     db.expire_all()
     todas = llamadas(db, r["id"])
-    assert [x.status for x in todas if x.channel == "whatsapp"].count("sin_respuesta") == 2
-    assert len([x for x in todas if x.channel == "telefono"]) >= 3 + 2  # la oleada original mas las 2 llamadas de respaldo
-    assert len(enviados) > antes  # y las llamadas de respaldo salieron
+    wsp = [x for x in todas if x.channel == "whatsapp"]
+    assert [x.status for x in wsp].count("sin_respuesta") == 2
+    mismos = {x.provider_id for x in wsp}
+    assert not [x for x in todas if x.channel == "telefono" and x.provider_id in mismos]  # a los que no contestaron NO se les llama: se descartan
+    assert len(enviados) == antes + 1  # y se marco al siguiente de la fila en el lugar que quedo libre
+
+
+def test_si_la_fila_se_acaba_se_les_llama_como_ultimo_recurso(wa, db):
+    from app.services import call_results
+    c, tokens, enviados, marcados = wa
+    r = buscar(c, db, tokens)
+    pasos(db, 2)
+    whatsapp_flow.step(db, get_voice(), ahora(get_settings().whatsapp_reply_wait_min + 10))
+    db.expire_all()
+    req = db.get(ServiceRequest, uuid.UUID(r["id"]))
+    call_results._retries(db, req, ahora(60))
+    assert [x for x in llamadas(db, r["id"]) if x.channel == "telefono" and x.status == "en_cola" and x.attempt == 2] == []  # aun hay tecnicos nuevos por probar
+    for x in llamadas(db, r["id"]):
+        if x.status == "en_cola":
+            x.status = "omitida"  # la fila se acabo
+    db.flush()
+    call_results._retries(db, req, ahora(60))
+    db.flush()
+    ultimo = [x for x in llamadas(db, r["id"]) if x.channel == "telefono" and x.attempt == 2]
+    assert {x.provider_id for x in ultimo} >= {x.provider_id for x in por_whatsapp(db, r["id"])}
 
 
 def test_si_el_canal_cae_se_llama(wa, db):

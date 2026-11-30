@@ -131,3 +131,12 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Para pruebas, `APP_URL` debe ser un dominio público de pruebas (app-dev.nidoguard.com), no el de producción que aún no existe.
 - Pendiente: código corto de 6 dígitos como alternativa sin QR; Serwist completo.
 
+## Cuántas cotizaciones y a quién se le marca (2026-11-29)
+- La persona elige 3, 5 o 10 cotizaciones (por defecto 5). Después se les pondrá tarifa.
+- Criterios de selección (cada uno hasta 25 de 100): cercanía (gradual), perfil de Google en los mapas con teléfono, página web y WhatsApp publicado en su propio sitio. El que cumple los 4 es el mejor.
+- Los que tienen WhatsApp van PRIMERO (menos riesgoso que llamar en frío); dentro de cada grupo, por puntos; historial de contestar y calificación solo desempatan. Código: `services/provider_ranking.py`.
+- Fila: 12 técnicos para meta 3, 20 para 5 y 40 para 10. Se habla con los necesarios para llegar a la meta (WhatsApp hasta 10 a la vez, llamadas hasta 3).
+- Quien no contesta (llamada sin respuesta o WhatsApp sin respuesta en `WHATSAPP_REPLY_WAIT_MIN`) se descarta y se sigue con el siguiente de la fila. Solo si la fila se acaba y faltan cotizaciones se les vuelve a intentar, por llamada (último recurso).
+- Si el WhatsApp ni siquiera puede salir (canal caído), ese técnico sí pasa a llamada de inmediato: no es que no contestara.
+- Pendiente: estadísticas por técnico y canal que alimenten el puntaje; tarifas por cantidad de cotizaciones.
+

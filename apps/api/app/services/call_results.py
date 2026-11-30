@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import (EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider, ServiceQuote, ServiceRequest, User)
-from . import call_policy, email_triggers, emails, spoken
+from . import call_policy, email_triggers, emails, provider_ranking, spoken
 from .manufacturers import verified_line
 from .quote_extractor import AppointmentDraft, Extractor, ManufacturerDraft, QuoteDraft, clean_excerpt, scrub
 from .voice import CallContext, VoiceCaller
@@ -150,19 +150,23 @@ def _dial_search(db, req, voice, now):
         for c in db.scalars(select(ServiceCall).where(ServiceCall.request_id == req.id, ServiceCall.status == "en_cola")):
             c.status = "cancelada"
         return
-    wave = max(1, min(get_settings().calls_wave, MAX_WAVE))
+    wave_tel = max(1, min(get_settings().calls_wave, MAX_WAVE))
+    wave_wa = max(wave_tel, min(10, req.target_quotes))  # escribir por WhatsApp es barato y de poco riesgo: se puede hablar con mas a la vez
     calls = list(db.scalars(select(ServiceCall).where(ServiceCall.request_id == req.id, ServiceCall.purpose.in_(("cotizar", "fabricante")))
                             .order_by(ServiceCall.created_at)))
     calls.sort(key=lambda c: (c.created_at, _label_number(c.label)))  # "Técnico 10" va despues de "Técnico 9", no antes de "Técnico 2"
     quotes = db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req.id)) or 0
     activas = sum(1 for c in calls if c.status == "llamando")
+    por_canal = {"whatsapp": sum(1 for c in calls if c.status == "llamando" and c.channel == "whatsapp")}
+    por_canal["telefono"] = activas - por_canal["whatsapp"]
     for c in calls:
         if c.status != "en_cola":
             continue
         if req.route == "tecnico" and quotes + activas >= req.target_quotes:
-            break
-        if activas >= wave:
-            break
+            break  # con los que ya hablan y los que ya cotizaron alcanza: el resto de la fila espera
+        canal = "whatsapp" if c.channel == "whatsapp" else "telefono"
+        if por_canal[canal] >= (wave_wa if canal == "whatsapp" else wave_tel):
+            continue
         ctx, phone = _ctx(db, req, c)
         p = db.get(ServiceProvider, c.provider_id) if c.provider_id else None
         if p and (p.do_not_call):
@@ -170,6 +174,7 @@ def _dial_search(db, req, voice, now):
             continue
         if _dial(db, c, ctx, phone, voice):
             activas += 1
+            por_canal[canal] += 1
         if c.status == "omitida" and c.purpose == "fabricante":
             break
 
@@ -222,14 +227,17 @@ def settle(db: Session, req: ServiceRequest, voice: VoiceCaller) -> None:
 
 
 def _retries(db: Session, req: ServiceRequest, now: datetime) -> None:
-    """Segundo intento a quien no contesto, despues de un rato y solo si todavia hace falta."""
+    """Ultimo recurso: quien no contesto se salta y se sigue con el siguiente de la fila. Solo cuando la fila ya se acabo y
+    todavia faltan cotizaciones se vuelve a intentar con ellos (despues de un rato), por llamada."""
     if req.status != "buscando" or req.route != "tecnico":
         return
+    if db.scalar(select(ServiceCall.id).where(ServiceCall.request_id == req.id, ServiceCall.status == "en_cola").limit(1)):
+        return  # todavia hay tecnicos nuevos por probar
     total = db.scalar(select(func.count()).select_from(ServiceCall).where(
         ServiceCall.request_id == req.id, ServiceCall.status.in_(("llamando", "completada", "sin_respuesta", "rechazo", "error")))) or 0  # las ya marcadas
     quotes = db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req.id)) or 0
     for c in list(db.scalars(select(ServiceCall).where(ServiceCall.request_id == req.id, ServiceCall.status == "sin_respuesta", ServiceCall.purpose == "cotizar"))):
-        if not _retry_pending(c, now) or c.scheduled_for > now or total >= 12 or quotes >= req.target_quotes:
+        if not _retry_pending(c, now) or c.scheduled_for > now or total >= provider_ranking.queue_size(req.target_quotes) or quotes >= req.target_quotes:
             continue
         c.scheduled_for = None  # ya se programo el reintento
         db.add(ServiceCall(request_id=req.id, provider_id=c.provider_id, purpose="cotizar", label=c.label, distance_km=c.distance_km,
