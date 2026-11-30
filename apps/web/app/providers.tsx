@@ -22,7 +22,15 @@ function revisarVersion() {
 export default function Providers({ children }: { children: React.ReactNode }) {
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000 } } }));
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
+    if ("serviceWorker" in navigator) {
+      // Si ya habia un service worker y uno nuevo toma el control, recargamos una vez para cargar todo de la version nueva.
+      const teniaControl = !!navigator.serviceWorker.controller;
+      let recargando = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (teniaControl && !recargando) { recargando = true; window.location.reload(); }
+      });
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
+    }
     revisarVersion();
     const alVolver = () => { if (document.visibilityState === "visible") revisarVersion(); };
     document.addEventListener("visibilitychange", alVolver);
