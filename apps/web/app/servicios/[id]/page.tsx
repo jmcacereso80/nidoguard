@@ -7,7 +7,7 @@ import { ServiceRequest } from "@/lib/servicios";
 
 function meta(r: ServiceRequest, verCotizaciones: boolean): { title: string; sub?: string } {
   if (r.status === "borrador") return r.safety && !r.safety.acknowledged ? { title: "Antes de seguir", sub: "Tu seguridad primero" }
-    : r.route === "fabricante" ? { title: "Servicio con el fabricante", sub: r.equipment_label ?? undefined } : { title: "Esto vamos a cotizar", sub: "Revísalo antes de llamar" };
+    : { title: "Pedir servicio", sub: r.equipment_label ?? undefined };
   if (r.status === "buscando") return r.route === "fabricante" ? { title: "Llamando al fabricante", sub: r.equipment_label ?? undefined }
     : verCotizaciones ? { title: "Tus cotizaciones", sub: `${r.quote_count} hasta ahora` } : { title: "Buscando cotizaciones", sub: r.equipment_label ?? undefined };
   if (r.status === "lista") return { title: "Tus cotizaciones", sub: `${r.quote_count} técnicos cotizaron` };
