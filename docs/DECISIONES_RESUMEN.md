@@ -124,3 +124,10 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Se corrigió el orden de marcado: "Técnico 10" ya no se marca antes que "Técnico 2".
 - Pendiente: agente de conversación con Claude (hoy se lee con el mismo extractor de las llamadas), estadísticas y puntaje por técnico, descubrimiento de números a escala.
 
+## Pase de visita sin señal (2026-11-29)
+- El pase se abre con señal ANTES de llegar (el mensaje y la pantalla lo piden). Al abrirlo la pantalla queda guardada en el teléfono (service worker + copia local) y se puede recargar sin señal.
+- "Iniciar trabajo" sin señal guarda la hora del toque y la envía sola al volver la conexión (`started_at`, nunca futura ni anterior a la apertura; si tarda más de 2 min se anota `sin_conexion`).
+- La persona puede iniciar la visita a mano ("Ya llegó el técnico") si el técnico no pudo abrir el pase; queda anotado como inicio manual.
+- Para pruebas, `APP_URL` debe ser un dominio público de pruebas (app-dev.nidoguard.com), no el de producción que aún no existe.
+- Pendiente: código corto de 6 dígitos como alternativa sin QR; Serwist completo.
+

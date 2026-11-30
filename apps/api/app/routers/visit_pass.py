@@ -1,5 +1,7 @@
 """Pase de visita para el tecnico. Sin sesion: el token (que solo se abre una vez) es la llave. Siempre POST, nunca GET:
 las vistas previas de WhatsApp y los robots solo hacen GET y no deben gastar el enlace."""
+from datetime import datetime
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -14,6 +16,10 @@ class KeyIn(BaseModel):
     key: str = ""
 
 
+class StartIn(KeyIn):
+    started_at: datetime | None = None  # la hora en que el tecnico toco "Iniciar", si lo hizo sin senal
+
+
 @router.post("/visit-pass/{token}/claim")
 def claim(token: str, db: Session = Depends(get_db)):
     return {"key": V.claim(db, token)}
@@ -25,5 +31,5 @@ def view(token: str, body: KeyIn, db: Session = Depends(get_db)):
 
 
 @router.post("/visit-pass/{token}/start")
-def start(token: str, body: KeyIn, db: Session = Depends(get_db)):
-    return V.start(db, token, body.key)
+def start(token: str, body: StartIn, db: Session = Depends(get_db)):
+    return V.start(db, token, body.key, tapped_at=body.started_at)

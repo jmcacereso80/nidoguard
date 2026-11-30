@@ -10,46 +10,97 @@ type Vista = {
   starts_at: string | null; ends_at: string | null; iniciada: string | null; servicios_previos: { servicio: string | null; fecha: string }[];
 };
 
+/** Sin señal: la petición ni siquiera sale. Se distingue de un "no" del servidor para poder seguir con lo que ya se guardó. */
+class SinSenal extends Error {}
+
 async function post<T>(path: string, body?: object): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  let res: Response;
+  try { res = await fetch(`${API_URL}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }); }
+  catch { throw new SinSenal("Sin señal"); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "No pudimos abrir la visita. Inténtalo de nuevo.");
   return data as T;
 }
 
+function leer(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
+function guardar(k: string, v: string | null) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin almacenamiento: solo funciona con señal */ } }
+
 /** Pase de visita: sin sesión. El enlace se abre una vez; el navegador guarda la clave para poder recargar. Abrir = botón (POST), nunca solo cargar la página. */
 export default function Pase({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const llave = `ng-pase-${token}`;
+  const vistaKey = `ng-pase-vista-${token}`; // lo último que vimos, para poder recargar sin señal
+  const inicioKey = `ng-pase-inicio-${token}`; // hora en que tocó "Iniciar" sin señal, pendiente de avisar
   const [v, setV] = useState<Vista | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [pendiente, setPendiente] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [listo, setListo] = useState(false); // ya revisamos si este teléfono tenía la clave
 
+  const mostrar = useCallback((x: Vista) => { setV(x); setOffline(false); guardar(vistaKey, JSON.stringify(x)); }, [vistaKey]);
+
   const ver = useCallback(async (key: string) => {
-    try { setV(await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/view`, { key })); setErr(null); }
-    catch (e) { setErr(e instanceof Error ? e.message : "Error"); }
-  }, [token]);
+    try { mostrar(await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/view`, { key })); setErr(null); }
+    catch (e) {
+      if (e instanceof SinSenal) {
+        const guardada = leer(vistaKey);
+        if (guardada) { try { setV(JSON.parse(guardada) as Vista); setOffline(true); setErr(null); return; } catch { /* la copia no sirve */ } }
+        setErr("No hay señal y esta visita aún no estaba guardada en tu teléfono. Busca señal o Wi-Fi un momento para abrirla.");
+      } else setErr(e instanceof Error ? e.message : "Error");
+    }
+  }, [token, vistaKey, mostrar]);
+
+  /** Avisa el inicio que se tocó sin señal. Si sigue sin señal, se queda guardado y se reintenta solo. */
+  const sincronizar = useCallback(async () => {
+    const hora = leer(inicioKey);
+    const key = leer(llave);
+    if (!hora || !key) return;
+    try {
+      mostrar(await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/start`, { key, started_at: hora }));
+      guardar(inicioKey, null); setPendiente(null); setErr(null);
+    } catch (e) { if (!(e instanceof SinSenal)) { guardar(inicioKey, null); setPendiente(null); setErr(e instanceof Error ? e.message : "Error"); } }
+  }, [inicioKey, llave, token, mostrar]);
 
   useEffect(() => {
-    let key: string | null = null;
-    try { key = localStorage.getItem(llave); } catch { /* sin almacenamiento: tendrá que abrirlo de nuevo */ }
-    if (key) ver(key).finally(() => setListo(true)); else setListo(true);
-  }, [llave, ver]);
+    const key = leer(llave);
+    const hora = leer(inicioKey);
+    if (hora) {
+      setPendiente(hora);
+      const guardada = leer(vistaKey);
+      if (guardada) { try { setV({ ...(JSON.parse(guardada) as Vista), iniciada: hora }); } catch { /* sigue abajo */ } }
+    }
+    if (key) (hora ? sincronizar() : ver(key)).finally(() => setListo(true)); else setListo(true);
+  }, [llave, inicioKey, vistaKey, ver, sincronizar]);
+
+  useEffect(() => {
+    if (!pendiente) return;
+    const t = setInterval(sincronizar, 15000);
+    const alVolver = () => { if (document.visibilityState === "visible") sincronizar(); };
+    window.addEventListener("online", sincronizar);
+    document.addEventListener("visibilitychange", alVolver);
+    return () => { clearInterval(t); window.removeEventListener("online", sincronizar); document.removeEventListener("visibilitychange", alVolver); };
+  }, [pendiente, sincronizar]);
 
   async function abrir() {
     setBusy(true); setErr(null);
     try {
       const { key } = await post<{ key: string }>(`/visit-pass/${encodeURIComponent(token)}/claim`);
-      try { localStorage.setItem(llave, key); } catch { /* se queda en memoria */ }
+      guardar(llave, key);
       await ver(key);
     } catch (e) { setErr(e instanceof Error ? e.message : "Error"); }
     finally { setBusy(false); }
   }
   async function iniciar() {
     setBusy(true); setErr(null);
-    try { setV(await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/start`, { key: localStorage.getItem(llave) ?? "" })); }
-    catch (e) { setErr(e instanceof Error ? e.message : "Error"); }
+    const toque = new Date().toISOString();
+    try { mostrar(await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/start`, { key: leer(llave) ?? "", started_at: toque })); }
+    catch (e) {
+      if (e instanceof SinSenal && v) {
+        // Sin señal: la hora del toque queda guardada y se avisa sola cuando vuelva la conexión.
+        guardar(inicioKey, toque); setPendiente(toque); setV({ ...v, iniciada: toque });
+      } else setErr(e instanceof Error ? e.message : "Error");
+    }
     finally { setBusy(false); }
   }
 
@@ -59,6 +110,7 @@ export default function Pase({ params }: { params: Promise<{ token: string }> })
       <Card>
         <p className="text-[15px] font-extrabold text-ink">Te mandaron una visita a domicilio.</p>
         <p className="mt-1 text-[13.5px] leading-snug text-muted">Al abrirla ves el equipo y el fallo para empezar el trabajo. Solo se puede abrir una vez, en este teléfono.</p>
+        <p className="mt-2 text-[13px] leading-snug text-muted"><b>Ábrela ahora, con señal o Wi-Fi, antes de llegar.</b> Se queda guardada en tu teléfono y después funciona aunque no haya señal.</p>
         <button type="button" className="btn mt-4 w-full" disabled={busy} onClick={abrir}>{busy ? "Abriendo…" : "Ver la visita"}</button>
         <ErrorNote text={err} />
       </Card>
@@ -67,6 +119,11 @@ export default function Pase({ params }: { params: Promise<{ token: string }> })
   const equipo = [v.marca, v.modelo].filter(Boolean).join(" ");
   return (
     <Shell title={v.equipo}>
+      {(offline || pendiente) && (
+        <p role="status" className="mb-3 rounded-2xl bg-white/70 px-3 py-2 text-[13px] leading-snug text-ink">
+          {pendiente ? "Sin señal: guardamos la hora en que iniciaste y la enviaremos en cuanto haya conexión. Puedes trabajar con calma." : "Sin señal: te mostramos lo último que guardamos en tu teléfono."}
+        </p>
+      )}
       <Card>
         {equipo && <p className="text-[15px] font-extrabold text-ink">{equipo}</p>}
         {v.starts_at && <p className="mt-0.5 text-[13px] text-muted">{longDay(v.starts_at)}, {hourRange(v.starts_at, v.ends_at)}</p>}

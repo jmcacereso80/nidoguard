@@ -537,6 +537,58 @@ def test_iniciar_trabajo_queda_registrado_y_un_enlace_nuevo_anula_el_anterior(re
     assert db.scalar(select(func.count()).select_from(AssetEvent).where(AssetEvent.type == "visita_iniciada")) == 1
 
 
+def test_iniciar_sin_senal_cuenta_la_hora_del_toque(real, db):
+    from datetime import datetime, timedelta, timezone
+    c, tokens, enviados = real
+    rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)
+    token = p["url"].rsplit("/", 1)[1]
+    k = c.post(f"/visit-pass/{token}/claim").json()["key"]
+    from app.models import VisitPass
+    vp = db.scalar(select(VisitPass).where(VisitPass.appointment_id == uuid.UUID(ap["id"])).order_by(VisitPass.created_at.desc()))
+    vp.claimed_at = datetime.now(timezone.utc) - timedelta(hours=1)  # abrio el pase hace una hora, con senal
+    db.commit()
+    toque = datetime.now(timezone.utc) - timedelta(minutes=25)  # el tecnico toco hace 25 min, sin senal
+    r = c.post(f"/visit-pass/{token}/start", json={"key": k, "started_at": toque.isoformat()})
+    assert r.status_code == 200
+    a = c.get(f"/service-requests/{rid}").json()["appointment"]
+    assert abs((datetime.fromisoformat(a["started_at"]) - toque).total_seconds()) < 2
+    ev = db.scalar(select(AssetEvent).where(AssetEvent.type == "visita_iniciada").order_by(AssetEvent.created_at.desc()))
+    assert ev.payload.get("sin_conexion") is True
+    otra = datetime.now(timezone.utc) - timedelta(minutes=5)
+    c.post(f"/visit-pass/{token}/start", json={"key": k, "started_at": otra.isoformat()})  # repetir no cambia la hora
+    assert c.get(f"/service-requests/{rid}").json()["appointment"]["started_at"] == a["started_at"]
+
+
+def test_la_hora_del_toque_no_puede_ser_futura_ni_anterior_a_abrir_el_pase(real, db):
+    from datetime import datetime, timedelta, timezone
+    c, tokens, enviados = real
+    rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)
+    token = p["url"].rsplit("/", 1)[1]
+    k = c.post(f"/visit-pass/{token}/claim").json()["key"]
+    futuro = datetime.now(timezone.utc) + timedelta(hours=3)
+    c.post(f"/visit-pass/{token}/start", json={"key": k, "started_at": futuro.isoformat()})
+    ini = datetime.fromisoformat(c.get(f"/service-requests/{rid}").json()["appointment"]["started_at"])
+    assert ini <= datetime.now(timezone.utc) + timedelta(seconds=2)  # se usa la hora del servidor, no la inventada
+
+
+def test_la_persona_puede_iniciar_la_visita_a_mano(real, db):
+    c, tokens, enviados = real
+    rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)
+    r = c.post(f"/appointments/{ap['id']}/start-manual")
+    assert r.status_code == 200
+    a = c.get(f"/service-requests/{rid}").json()["appointment"]
+    assert a["started_at"] and a["pass_state"] == "iniciada"
+    ev = db.scalar(select(AssetEvent).where(AssetEvent.type == "visita_iniciada").order_by(AssetEvent.created_at.desc()))
+    assert ev.payload.get("manual") is True
+    assert c.post(f"/appointments/{ap['id']}/start-manual").status_code == 409  # ya estaba iniciada
+
+
+def test_no_se_inicia_a_mano_una_visita_sin_confirmar(real, db):
+    c, tokens, enviados = real
+    rid, s = agendada(c, db, tokens, enviados, Ext(appt=AppointmentDraft(outcome="sin_resultado")))
+    assert c.post(f"/appointments/{s['appointment']['id']}/start-manual").status_code == 409
+
+
 def test_el_pase_deja_de_servir_si_se_cancela_la_cita_o_caduca(real, db):
     c, tokens, enviados = real
     rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)

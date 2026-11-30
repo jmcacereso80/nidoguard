@@ -88,6 +88,7 @@ test("el pase de visita se comparte como una URL", async () => {
   const url = "https://app.nidoguard.com/v/abc_DEF-123";
   assert.ok(passText(url).endsWith(url));
   assert.ok(passText(url).includes("solo se puede abrir una vez"));
+  assert.ok(passText(url).includes("antes de llegar"));
   assert.ok(passWhatsApp(url).startsWith("https://wa.me/?text="));
   assert.ok(decodeURIComponent(passWhatsApp(url)).includes(url));
 });

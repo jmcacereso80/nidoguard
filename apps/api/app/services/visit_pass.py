@@ -103,13 +103,46 @@ def view(db: Session, token: str, key: str, now: datetime | None = None) -> dict
             "iniciada": ap.started_at.isoformat() if ap.started_at else None, "servicios_previos": previas}
 
 
-def start(db: Session, token: str, key: str, now: datetime | None = None) -> dict:
+def _when_tapped(p: VisitPass, tapped: datetime | None, now: datetime) -> tuple[datetime, bool]:
+    """Sin senal el tecnico toca "Iniciar" y el telefono avisa despues: cuenta la hora del toque. Nunca en el futuro ni antes de que abriera el pase."""
+    if tapped is None:
+        return now, False
+    t = _utc(tapped)
+    if t > now:
+        return now, False
+    if p.claimed_at and t < _utc(p.claimed_at):
+        return now, False
+    return t, (now - t) > timedelta(minutes=2)
+
+
+def start(db: Session, token: str, key: str, now: datetime | None = None, tapped_at: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     p, ap = _authorized(db, token, key, now)
     if not ap.started_at:
-        ap.started_at = p.started_at = now
+        when, offline = _when_tapped(p, tapped_at, now)
+        ap.started_at = p.started_at = when
         req = db.get(ServiceRequest, ap.request_id)
         if req.asset_id:
-            db.add(AssetEvent(asset_id=req.asset_id, organization_id=req.organization_id, type="visita_iniciada", payload={"solicitud": str(req.id)}))
+            payload = {"solicitud": str(req.id)}
+            if offline:
+                payload["sin_conexion"] = True  # el telefono aviso despues: se anota que la hora es la del toque
+            db.add(AssetEvent(asset_id=req.asset_id, organization_id=req.organization_id, type="visita_iniciada", payload=payload))
         db.commit()
     return view(db, token, key, now)
+
+
+def manual_start(db: Session, ap: ServiceAppointment, now: datetime | None = None) -> None:
+    """La persona avisa que el tecnico ya llego (sin senal, o sin abrir el pase). Se anota como inicio manual."""
+    now = now or datetime.now(timezone.utc)
+    if ap.status != "confirmada" or ap.provider_kind != "tecnico" or ap.location_type != "domicilio":
+        raise HTTPException(409, "Solo una visita a domicilio confirmada se puede iniciar.")
+    if ap.started_at:
+        raise HTTPException(409, "Esta visita ya se inició.")
+    ap.started_at = now
+    p = db.scalar(select(VisitPass).where(VisitPass.appointment_id == ap.id, VisitPass.revoked_at.is_(None)).order_by(VisitPass.created_at.desc()))
+    if p:
+        p.started_at = now
+    req = db.get(ServiceRequest, ap.request_id)
+    if req.asset_id:
+        db.add(AssetEvent(asset_id=req.asset_id, organization_id=req.organization_id, type="visita_iniciada", payload={"solicitud": str(req.id), "manual": True}))
+    db.commit()

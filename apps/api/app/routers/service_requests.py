@@ -248,6 +248,15 @@ def create_visit_pass(appointment_id: uuid.UUID, org: Organization = Depends(cur
     return visit_pass.create(db, _appointment(db, org, appointment_id))
 
 
+@router.post("/appointments/{appointment_id}/start-manual")
+def start_visit_manually(appointment_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """La persona avisa que el tecnico ya llego, por si el tecnico no tiene senal para abrir el pase."""
+    from ..services import visit_pass
+    ap = _appointment(db, org, appointment_id)
+    visit_pass.manual_start(db, ap)
+    return F.request_out(db, db.get(ServiceRequest, ap.request_id))
+
+
 @router.post("/appointments/{appointment_id}/cancel")
 def cancel_appointment(appointment_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db), voice: VoiceCaller = Depends(get_voice)):
     ap = _appointment(db, org, appointment_id)

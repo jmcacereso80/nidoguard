@@ -18,6 +18,13 @@ export function PaseDeVisita({ appointmentId, state, startedAt, tecnico, onChang
   const [copiado, setCopiado] = useState(false);
   const nombre = tecnico ?? "El técnico";
 
+  async function llego() {
+    setBusy(true); setErr(null);
+    try { await api(`/appointments/${appointmentId}/start-manual`, { method: "POST" }); onChanged?.(); }
+    catch (e) { setErr(e instanceof Error ? e.message : "No pudimos iniciar la visita. Inténtalo de nuevo."); }
+    finally { setBusy(false); }
+  }
+
   async function crear() {
     setBusy(true); setErr(null);
     try { setPase(await api<Pase>(`/appointments/${appointmentId}/visit-pass`, { method: "POST" })); onChanged?.(); }
@@ -47,7 +54,7 @@ export function PaseDeVisita({ appointmentId, state, startedAt, tecnico, onChang
   return (
     <div className="g mt-4 rounded-[26px] p-4">
       <p className="text-[15px] font-extrabold">Pase de visita</p>
-      <p className="mt-1 text-[13px] leading-snug text-muted">Mándale este enlace al técnico. Al abrirlo ve el equipo y el fallo, sin tu dirección ni tu teléfono, y toca "Iniciar trabajo". Solo lo puede abrir una persona, una vez.</p>
+      <p className="mt-1 text-[13px] leading-snug text-muted">Mándale este enlace al técnico. Al abrirlo ve el equipo y el fallo, sin tu dirección ni tu teléfono, y toca "Iniciar trabajo". Solo lo puede abrir una persona, una vez. Pídele que lo abra antes de llegar, con señal: así le funciona aunque en tu casa no haya.</p>
       {state === "abierto" && !pase && <p className="mt-2 text-[13px] font-bold">{nombre} ya abrió el enlace en su teléfono.</p>}
       {!pase ? (
         <button type="button" className="btn mt-3 w-full" disabled={busy} onClick={crear}>
@@ -66,6 +73,10 @@ export function PaseDeVisita({ appointmentId, state, startedAt, tecnico, onChang
           <button type="button" className="mt-2 w-full text-center text-[13px] font-bold text-navy underline" disabled={busy} onClick={crear}>Crear un enlace nuevo</button>
         </div>
       )}
+      <div className="mt-3 border-t border-navy/10 pt-3">
+        <p className="text-[12.5px] leading-snug text-muted">¿El técnico no tiene señal o no pudo abrir el enlace?</p>
+        <button type="button" className="mt-1 w-full text-center text-[13px] font-bold text-navy underline" disabled={busy} onClick={llego}>Ya llegó el técnico, iniciar la visita</button>
+      </div>
       <ErrorNote text={err} />
     </div>
   );
