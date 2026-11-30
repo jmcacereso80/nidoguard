@@ -211,6 +211,18 @@ def handle_event(db: Session, event: dict) -> str:
     return new
 
 
+def revoke(db: Session, p: ServiceProvider) -> int:
+    """Quita el sello a un tecnico y deja sus verificaciones en espera como vencidas (para repetir el proceso normal en pruebas).
+    No cambia visitas ya confirmadas. Devuelve cuantas verificaciones cerro."""
+    p.verified_at = p.verified_until = p.verified_first_name = None
+    n = 0
+    for v in db.scalars(select(ProviderVerification).where(ProviderVerification.provider_id == p.id, ProviderVerification.state.in_(PENDING + ("aprobada",)))):
+        v.state, v.link = "vencida", None
+        n += 1
+    db.flush()
+    return n
+
+
 def expire_stale(db: Session, now: datetime | None = None) -> int:
     """Si el tecnico no se verifico a tiempo, la visita se cancela y la persona puede elegir otra cotizacion."""
     now = now or _now()

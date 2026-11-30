@@ -276,3 +276,20 @@ def test_si_didit_no_responde_la_visita_sigue_esperando_sin_caerse(vf, db, monke
     v = fila(db, ap["id"])
     assert v.session_id is None and v.link is None and v.state == "esperando_contacto"
     assert ap["verification"]["share_url"] is None  # no hay enlace que compartir
+
+
+def test_quitar_el_sello_deja_al_tecnico_como_nuevo_para_repetir_la_prueba(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    assert aviso(c, v).json()["result"] == "aprobada"
+    db.expire_all()
+    p = db.get(ServiceProvider, v.provider_id)
+    assert verification.is_valid(p)
+    assert verification.revoke(db, p) >= 1
+    db.commit()
+    db.expire_all()
+    p = db.get(ServiceProvider, v.provider_id)
+    assert not verification.is_valid(p) and p.verified_first_name is None
+    assert verification.trust(db, p.id)["verified"] is False
+    assert fila(db, vista["appointment"]["id"]).state == "vencida"

@@ -7,6 +7,8 @@ Uso:
   python -m admin.proveedores prueba --telefono "55 1234 5678" [--nombre "Técnico de prueba"]   (un técnico falso con TU número, en tu dirección)
   python -m admin.proveedores prueba --telefono "55 1234 5678" --whatsapp   (igual, pero ese numero tambien es su WhatsApp publicado: se le escribe por WhatsApp)
   python -m admin.proveedores quitar-prueba
+  python -m admin.proveedores sello --telefono "55 1234 5678"          (¿tiene sello de identidad? ¿hasta cuándo?)
+  python -m admin.proveedores quitar-sello --telefono "55 1234 5678"   (le quita el sello para repetir la verificación en una prueba)
 Nunca imprime llaves. Los telefonos solo se muestran aqui, nunca en la API de personas usuarias.
 """
 import argparse
@@ -25,6 +27,8 @@ def main():
     n = sub.add_parser("no-llamar"); n.add_argument("--telefono", required=True)
     t = sub.add_parser("prueba"); t.add_argument("--telefono", required=True); t.add_argument("--nombre", default="Técnico de prueba"); t.add_argument("--whatsapp", action="store_true")
     sub.add_parser("quitar-prueba")
+    for nombre in ("sello", "quitar-sello"):
+        x = sub.add_parser(nombre); x.add_argument("--telefono", required=True)
     a = ap.parse_args()
     with SessionLocal() as db:
         if a.cmd == "buscar":
@@ -61,6 +65,20 @@ def main():
                 p.status, p.do_not_call, n = "descartado", True, n + 1
             db.commit()
             print(f"Desactivados: {n}")
+        elif a.cmd in ("sello", "quitar-sello"):
+            from app.services import verification
+            from app.services.providers import to_e164_mx
+            phone = to_e164_mx(a.telefono)
+            provs = list(db.scalars(select(ServiceProvider).where(ServiceProvider.phone_e164 == phone))) if phone else []
+            if not provs:
+                raise SystemExit("No encontré un técnico con ese teléfono.")
+            for p in provs:
+                estado = f"sello vigente hasta {p.verified_until:%Y-%m-%d}" if verification.is_valid(p) else "sin sello vigente"
+                print(f"{p.name} ({p.source}): {estado}")
+                if a.cmd == "quitar-sello":
+                    n = verification.revoke(db, p)
+                    print(f"  -> sello quitado; verificaciones cerradas: {n}. La próxima visita con este técnico pedirá verificarse de nuevo.")
+            db.commit()
         else:
             p = db.scalar(select(ServiceProvider).where(ServiceProvider.phone_e164 == a.telefono))
             if not p:
