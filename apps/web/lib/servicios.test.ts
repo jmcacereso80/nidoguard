@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { priceLabel, priceNote, shortDay, slotChip, sortQuotes, statusChip, shouldPoll, progressOf, callText, distanceLabel, warrantyLabel, invoiceLabel, longDay, hourRange } from "./servicios.ts";
+import { priceLabel, priceNote, shortDay, slotChip, sortQuotes, statusChip, shouldPoll, progressOf, callText, distanceLabel, warrantyLabel, invoiceLabel, longDay, hourRange, quoteTrust, verificationNote, PRIMERA_VEZ } from "./servicios.ts";
 import type { Quote } from "./servicios.ts";
 
 const q = (o: Partial<Quote>): Quote => ({ id: "x", label: "Técnico 1", rating: 4.5, reviews: 10, distance_km: 3, scope_quoted: "x", includes: [], excludes: [], price_min: 500, price_max: 500,
-  price_type: "fijo", visit_fee: 0, availability: [{ date: "2026-11-28", window: "tarde" }], warranty_days: 30, invoice: true, payment_methods: [], matches: "igual", summary: null, excerpt: null, tags: [], ...o });
+  price_type: "fijo", visit_fee: 0, availability: [{ date: "2026-11-28", window: "tarde" }], warranty_days: 30, invoice: true, payment_methods: [], matches: "igual", summary: null, excerpt: null, tags: [], verified: false, first_time: false, ...o });
 
 test("precio: fijo, rango y sin precio", () => {
   assert.equal(priceLabel({ price_min: 550, price_max: 550, price_type: "fijo" }), "$550");
@@ -91,4 +91,29 @@ test("el pase de visita se comparte como una URL", async () => {
   assert.ok(passText(url).includes("antes de llegar"));
   assert.ok(passWhatsApp(url).startsWith("https://wa.me/?text="));
   assert.ok(decodeURIComponent(passWhatsApp(url)).includes(url));
+});
+
+test("confianza: sello, primera vez y nada cuando la verificación está apagada", () => {
+  assert.deepEqual(quoteTrust({ verified: true, first_time: false }), { text: "Identidad verificada", tone: "green", icon: "check" });
+  assert.equal(quoteTrust({ verified: false, first_time: true })?.text, "Primera vez en NidoGuard");
+  assert.equal(quoteTrust({ verified: false, first_time: false }), null);
+  assert.match(PRIMERA_VEZ, /verificar su identidad/);
+  assert.doesNotMatch(PRIMERA_VEZ, /antecedentes|confiable/i); // solo identidad: no prometemos más
+});
+
+test("mientras el técnico se verifica: qué se le dice a la persona", () => {
+  const v = (o: object) => ({ state: "enviada", waiting: true, needs_contact: false, share_url: null, ...o });
+  assert.equal(verificationNote(null), null);
+  assert.equal(verificationNote(v({ waiting: false })), null);
+  assert.match(verificationNote(v({}))!, /le mandamos al técnico un enlace/i);
+  assert.match(verificationNote(v({ needs_contact: true, state: "esperando_contacto" }))!, /mandárselo tú/);
+  assert.match(verificationNote(v({ state: "en_proceso" }))!, /está haciendo su verificación/);
+  assert.match(verificationNote(v({ state: "en_revision" }))!, /revisando/);
+});
+
+test("estado en la lista: espera de verificación", () => {
+  const ap = { status: "por_confirmar", kind: "tecnico", verification: { state: "enviada", waiting: true, needs_contact: false, share_url: null } };
+  const r = { status: "agendada", route: "tecnico", quote_count: 3, appointment: ap } as never;
+  assert.equal(statusChip(r).text, "Esperando que el técnico verifique su identidad");
+  assert.equal(statusChip({ ...(r as object), appointment: { ...ap, verification: null } } as never).text, "Esperando confirmación del técnico");
 });

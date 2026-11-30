@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import (Space, User, AssetEvent, CareTask, Consent, EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider,
                       ServiceQuote, ServiceRequest, Warranty)
-from . import provider_ranking, call_results, email_triggers, safety, service_contacts, visit_pass, whatsapp_finder, whatsapp_flow
+from . import provider_ranking, call_results, email_triggers, safety, service_contacts, verification, visit_pass, whatsapp_finder, whatsapp_flow
 from .manufacturers import candidate_line, verified_line
 from .providers import SPECIALTIES, candidates, ensure_directory, get_source, specialty_for, to_e164_mx
 from .scope import ScopeWriter
@@ -348,6 +348,9 @@ def _confirm_fake_appointment(db, req, ap, now):
     hora = 16 if slot.get("window") == "tarde" else 10
     ap.starts_at = datetime.combine(d, datetime.min.time(), TZ).replace(hour=hora)
     ap.ends_at = ap.starts_at + timedelta(hours=2)
+    prov = db.get(ServiceProvider, ap.provider_id) if ap.provider_id else None
+    if verification.hold(db, req, ap, None, prov.phone_e164 if prov else None):  # con verificacion encendida, la direccion espera al sello
+        return
     ap.status, ap.address_shared_at = "confirmada", now
 
 
@@ -431,8 +434,9 @@ def _tags(quotes: list[ServiceQuote]) -> dict[uuid.UUID, list[str]]:
     return out
 
 
-def quote_out(q: ServiceQuote, tags: list[str] | None = None) -> dict:
-    return {"id": str(q.id), "label": q.label, "rating": q.rating, "reviews": q.reviews, "distance_km": q.distance_km,
+def quote_out(q: ServiceQuote, tags: list[str] | None = None, trust: dict | None = None) -> dict:
+    trust = trust or {}
+    return {"verified": bool(trust.get("verified")), "first_time": bool(trust.get("first_time")), "id": str(q.id), "label": q.label, "rating": q.rating, "reviews": q.reviews, "distance_km": q.distance_km,
             "scope_quoted": q.scope_quoted, "includes": q.includes, "excludes": q.excludes,
             "price_min": q.price_min, "price_max": q.price_max, "price_type": q.price_type, "visit_fee": q.visit_fee,
             "availability": q.availability, "warranty_days": q.warranty_days, "invoice": q.invoice,
@@ -446,6 +450,7 @@ def appointment_out(db: Session, ap: ServiceAppointment) -> dict:
            "requested_slot": ap.requested_slot, "proposed_slot": ap.proposed_slot, "proposal_round": ap.proposal_round, "registered_by_user": ap.registered_by_user, "contact_shared": ap.share_phone, "final_cost": ap.final_cost,
            "technician_name": None, "technician_phone": None, "access_notes": ap.access_notes,
            "my_rating": ap.service_rating, "my_rating_comment": ap.rating_comment, "agreed": None,
+           "verification": verification.out(db, ap),
            "started_at": ap.started_at.isoformat() if ap.started_at else None, "pass_state": visit_pass.state(db, ap) if ap.status == "confirmada" and ap.provider_kind == "tecnico" else None}
     if ap.quote_id:
         q = db.get(ServiceQuote, ap.quote_id)
@@ -521,7 +526,7 @@ def request_out(db: Session, req: ServiceRequest, detail: bool = True) -> dict:
     }
     if detail:
         tags = _tags(quotes)
-        out["quotes"] = [quote_out(q, tags[q.id]) for q in quotes]
+        out["quotes"] = [quote_out(q, tags[q.id], verification.trust(db, q.provider_id)) for q in quotes]
         out["calls"] = [{"label": c.label, "distance_km": c.distance_km, "status": c.status,
                          "price_min": by_call[c.id].price_min if c.id in by_call else None,
                          "price_max": by_call[c.id].price_max if c.id in by_call else None} for c in calls]

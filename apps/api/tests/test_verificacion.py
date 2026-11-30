@@ -1,0 +1,247 @@
+"""Verificacion de identidad del tecnico (Didit): la direccion espera al sello, el aviso va firmado y todo con el proveedor falso."""
+import json
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy import delete, select, update
+
+from app.config import get_settings
+from app.models import ProviderVerification, ServiceAppointment, ServiceProvider, ServiceQuote, WhatsappMessage
+from app.services import didit, verification, whatsapp
+from app.services import requests_flow as F
+from tests.test_servicios import buscar, caso  # noqa: F401
+
+SECRETO = "secreto-didit-de-prueba"
+
+
+@pytest.fixture()
+def vf(caso, db, monkeypatch):  # noqa: F811
+    c, tokens = caso
+    db.execute(delete(ProviderVerification))  # la base se comparte entre pruebas: cada una empieza sin sellos ni verificaciones
+    db.execute(update(ServiceProvider).values(verified_at=None, verified_until=None, verified_first_name=None))
+    db.execute(delete(WhatsappMessage))
+    db.execute(update(ServiceAppointment).where(ServiceAppointment.status == "realizada").values(status="cancelada"))  # que nadie parezca tener visitas hechas
+    db.commit()
+    s = get_settings()
+    for k, v in dict(verification_required=True, didit_provider="fake", didit_fake_auto_approve=False, didit_webhook_secret=SECRETO,
+                     whatsapp_enabled=False, sms_provider="none").items():
+        monkeypatch.setattr(s, k, v)
+    return c, tokens
+
+
+def buscar_lento(c, db, tokens, monkeypatch):
+    """La busqueda termina al instante; despues la visita tarda en confirmarse (hasta que la prueba adelanta el reloj)."""
+    r = buscar(c, db, tokens)
+    monkeypatch.setattr(get_settings(), "fake_voice_step_seconds", 3600)
+    return r
+
+
+def firmar(payload: dict, ts: int | None = None, secreto: str = SECRETO) -> tuple[bytes, dict]:
+    raw = json.dumps(payload).encode()
+    ts = ts or int(datetime.now(timezone.utc).timestamp())
+    return raw, {"X-Timestamp": str(ts), "X-Signature-V2": didit._hmac(secreto, didit.canonical(payload)), "Content-Type": "application/json"}
+
+
+def aviso(c, v, status="Approved", event_id=None, nombre="María Fernanda", **extra):
+    p = {"event_id": event_id or uuid.uuid4().hex, "webhook_type": "status.updated", "session_id": v.session_id, "status": status,
+         "vendor_data": str(v.id), "decision": {"id_verifications": [{"first_name": nombre, "last_name": "Pérez"}]}, **extra}
+    raw, h = firmar(p)
+    return c.post("/webhooks/didit", content=raw, headers=h)
+
+
+def pedir_visita(c, db, tokens, monkeypatch, r=None):
+    r = r or buscar_lento(c, db, tokens, monkeypatch)
+    qid = r["quotes"][0]["id"]
+    s = c.post(f"/service-requests/{r['id']}/schedule", json={"quote_id": qid, "slot_index": 0, "consent": True}).json()
+    monkeypatch.setattr(F, "utcnow", lambda: datetime.now(timezone.utc) + timedelta(days=1))
+    return r, c.get(f"/service-requests/{r['id']}").json()
+
+
+def fila(db, ap_id):
+    db.expire_all()
+    return db.scalar(select(ProviderVerification).where(ProviderVerification.appointment_id == uuid.UUID(ap_id)).order_by(ProviderVerification.created_at.desc()))
+
+
+# ------------------------------------------------------------------ firma
+def test_firma_v2_y_firma_simple():
+    p = {"b": 1.0, "a": {"z": "ñ", "y": [2.0, "x"]}, "event_id": "e1"}
+    raw, h = firmar(p)
+    ahora = datetime.now(timezone.utc)
+    assert didit.verify_signature(raw, {k.lower(): v for k, v in h.items()}, SECRETO, ahora)
+    simple = {"x-timestamp": h["X-Timestamp"], "x-signature": didit._hmac(SECRETO, raw)}
+    assert didit.verify_signature(raw, simple, SECRETO, ahora)
+    anterior = {"x-timestamp": h["X-Timestamp"], "x-signature-v2-previous": h["X-Signature-V2"]}
+    assert didit.verify_signature(raw, anterior, SECRETO, ahora)  # tras rotar el secreto, la firma anterior vale 24 h
+
+
+def test_firma_rechaza_lo_que_no_es():
+    p = {"event_id": "e1"}
+    raw, h = firmar(p)
+    low = {k.lower(): v for k, v in h.items()}
+    ahora = datetime.now(timezone.utc)
+    assert not didit.verify_signature(raw, low, "otro-secreto", ahora)
+    assert not didit.verify_signature(raw, low, "", ahora)  # sin secreto configurado nunca se acepta
+    assert didit.verify_signature(raw + b" ", low, SECRETO, ahora)  # la firma canonica tolera espacios y reacomodos del cuerpo
+    assert not didit.verify_signature(raw.replace(b"e1", b"e2"), low, SECRETO, ahora)  # pero no un valor cambiado
+    assert not didit.verify_signature(raw, {**low, "x-timestamp": str(int(ahora.timestamp()) - 3600)}, SECRETO, ahora)  # vieja
+    assert not didit.verify_signature(raw, {"x-timestamp": low["x-timestamp"]}, SECRETO, ahora)  # sin firma
+    assert not didit.verify_signature(raw, {**low, "x-timestamp": "abc"}, SECRETO, ahora)
+
+
+def test_webhook_sin_firma_o_con_firma_mala_da_401(vf):
+    c, tokens = vf
+    assert c.post("/webhooks/didit", json={"event_id": "x"}).status_code == 401
+    raw, h = firmar({"event_id": "x"}, secreto="otro")
+    assert c.post("/webhooks/didit", content=raw, headers=h).status_code == 401
+
+
+# ------------------------------------------------------------------ flujo
+def test_tecnico_sin_sello_recibe_la_visita_en_espera_y_no_la_direccion(vf, db, monkeypatch):
+    c, tokens = vf
+    r = buscar_lento(c, db, tokens, monkeypatch)
+    assert all(q["first_time"] and not q["verified"] for q in r["quotes"])  # la persona ve que es un tecnico nuevo
+    r2, vista = pedir_visita(c, db, tokens, monkeypatch, r)
+    ap = vista["appointment"]
+    assert ap["status"] == "por_confirmar" and ap["technician_name"] is None
+    assert ap["verification"]["waiting"] is True
+    v = fila(db, ap["id"])
+    assert v.provider_id and v.contact_source == "llamada" and v.session_id and v.link  # el numero que marcamos; hay enlace para compartir
+    assert v.state == "esperando_contacto"  # WhatsApp apagado: no salio, la persona puede mandarlo ella
+    assert ap["verification"]["needs_contact"] and "wa.me" in ap["verification"]["share_url"]
+    assert db.get(ServiceProvider, v.provider_id).verified_until is None
+
+
+def test_al_aprobar_se_confirma_la_visita_y_el_tecnico_queda_verificado(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    res = aviso(c, v)
+    assert res.status_code == 200 and res.json()["result"] == "aprobada"
+    ap = c.get(f"/service-requests/{r['id']}").json()["appointment"]
+    assert ap["status"] == "confirmada" and ap["technician_name"] == "Técnico 1" or ap["technician_name"]
+    db.expire_all()
+    p = db.get(ServiceProvider, v.provider_id)
+    assert verification.is_valid(p) and p.verified_first_name == "María"  # solo el nombre de pila: nunca el apellido
+    assert fila(db, vista["appointment"]["id"]).link is None  # el enlace ya no sirve
+    assert "Pérez" not in json.dumps(c.get(f"/service-requests/{r['id']}").json())
+
+
+def test_aviso_repetido_no_cambia_nada(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    assert aviso(c, v, event_id="e-1").json()["result"] == "aprobada"
+    assert aviso(c, v, event_id="e-1").json()["result"] == "repetido"
+    assert aviso(c, v, status="In Progress").json()["result"] == "ignorado"  # un aviso viejo no quita el sello
+
+
+def test_rechazada_cancela_la_visita_y_se_ofrece_otra_cotizacion(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    assert aviso(c, v, status="Declined").json()["result"] == "rechazada"
+    s = c.get(f"/service-requests/{r['id']}").json()
+    assert s["status"] == "lista" and s["appointment"] is None
+    assert len(s["quotes"]) == r["quote_count"] - 1  # esa cotizacion se descarta
+    db.expire_all()
+    assert not verification.is_valid(db.get(ServiceProvider, v.provider_id))
+
+
+def test_en_proceso_y_en_revision_dejan_la_visita_esperando(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    for status, esperado in (("In Progress", "en_proceso"), ("In Review", "en_revision")):
+        assert aviso(c, v, status=status).json()["result"] == esperado
+        assert c.get(f"/service-requests/{r['id']}").json()["appointment"]["verification"]["waiting"] is True
+
+
+def test_sesion_ajena_o_desconocida_no_hace_nada(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    p = {"event_id": "z", "session_id": "no-existe", "status": "Approved", "vendor_data": str(v.id)}
+    raw, h = firmar(p)
+    assert c.post("/webhooks/didit", content=raw, headers=h).json()["result"] == "desconocida"
+    p = {"event_id": "z2", "session_id": v.session_id, "status": "Approved", "vendor_data": str(uuid.uuid4())}
+    raw, h = firmar(p)
+    assert c.post("/webhooks/didit", content=raw, headers=h).json()["result"] == "desconocida"  # la sesion no es de esta verificacion
+    assert c.get(f"/service-requests/{r['id']}").json()["appointment"]["status"] == "por_confirmar"
+
+
+def test_tecnico_con_sello_vigente_no_espera(vf, db, monkeypatch):
+    c, tokens = vf
+    r = buscar_lento(c, db, tokens, monkeypatch)
+    qid = r["quotes"][0]["id"]
+    q = db.get(ServiceQuote, uuid.UUID(qid))
+    p = db.get(ServiceProvider, q.provider_id)
+    p.verified_at, p.verified_until = datetime.now(timezone.utc), datetime.now(timezone.utc) + timedelta(days=100)
+    db.commit()
+    assert c.get(f"/service-requests/{r['id']}").json()["quotes"][0]["verified"] is True
+    c.post(f"/service-requests/{r['id']}/schedule", json={"quote_id": qid, "slot_index": 0, "consent": True})
+    monkeypatch.setattr(F, "utcnow", lambda: datetime.now(timezone.utc) + timedelta(days=1))
+    ap = c.get(f"/service-requests/{r['id']}").json()["appointment"]
+    assert ap["status"] == "confirmada" and ap["verification"] is None
+
+
+def test_sello_vencido_se_vuelve_a_pedir(vf, db, monkeypatch):
+    c, tokens = vf
+    r = buscar_lento(c, db, tokens, monkeypatch)
+    q = db.get(ServiceQuote, uuid.UUID(r["quotes"][0]["id"]))
+    p = db.get(ServiceProvider, q.provider_id)
+    p.verified_until = datetime.now(timezone.utc) - timedelta(days=1)
+    db.commit()
+    assert c.get(f"/service-requests/{r['id']}").json()["quotes"][0]["verified"] is False
+
+
+def test_apagado_el_flujo_es_el_de_siempre(vf, db, monkeypatch):
+    c, tokens = vf
+    monkeypatch.setattr(get_settings(), "verification_required", False)
+    r = buscar_lento(c, db, tokens, monkeypatch)
+    assert all(not q["first_time"] and not q["verified"] for q in r["quotes"])
+    r2, vista = pedir_visita(c, db, tokens, monkeypatch, r)
+    assert vista["appointment"]["status"] == "confirmada" and vista["appointment"]["verification"] is None
+
+
+def test_si_no_se_verifica_a_tiempo_se_cancela_y_se_ofrece_otra(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    assert verification.expire_stale(db, datetime.now(timezone.utc) + timedelta(hours=1)) == 0
+    assert verification.expire_stale(db, datetime.now(timezone.utc) + timedelta(hours=get_settings().verification_wait_hours + 1)) >= 1
+    db.commit()
+    assert c.get(f"/service-requests/{r['id']}").json()["status"] == "lista"
+    assert fila(db, vista["appointment"]["id"]).state == "vencida"
+
+
+# ------------------------------------------------------------------ como llega el enlace
+def test_numero_dado_en_la_llamada_recibe_el_enlace_por_whatsapp(vf, db, monkeypatch):
+    c, tokens = vf
+    s = get_settings()
+    for k, val in dict(whatsapp_enabled=True, whatsapp_provider="fake", whatsapp_allowlist="", whatsapp_gap_min_s=0, whatsapp_gap_max_s=0).items():
+        monkeypatch.setattr(s, k, val)
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    assert v.state == "enviada" and v.channel == "whatsapp"  # el numero que ya teniamos del tecnico
+    m = db.scalar(select(WhatsappMessage).where(WhatsappMessage.kind == "verificacion", WhatsappMessage.phone_e164 == v.contact_e164).order_by(WhatsappMessage.created_at.desc()))
+    assert m is not None and "BAJA" in m.body and v.session_id in m.body and m.cold is True  # a un numero que dio en llamada es primer mensaje
+    assert "Gabriel Mancera" not in m.body  # el mensaje nunca lleva la direccion de la familia
+
+
+def test_set_contact_valida_el_numero_y_manda_el_enlace(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    assert verification.set_contact(db, v, "no es un numero") is False
+    assert verification.set_contact(db, v, "55 4444 3333", channel="sms") is True
+    db.expire_all()
+    v = fila(db, vista["appointment"]["id"])
+    assert v.contact_e164 == "+525544443333" and v.channel == "sms" and v.contact_at is not None
+
+
+def test_con_proveedor_falso_y_aprobacion_automatica_el_flujo_completo_sigue(vf, db, monkeypatch):
+    c, tokens = vf
+    monkeypatch.setattr(get_settings(), "didit_fake_auto_approve", True)
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    assert vista["appointment"]["status"] == "confirmada"

@@ -13,13 +13,16 @@ export type Quote = {
   price_min: number | null; price_max: number | null; price_type: PriceType | null; visit_fee: number | null;
   availability: Slot[]; warranty_days: number | null; invoice: boolean | null; payment_methods: string[];
   matches: "igual" | "parcial" | "distinto" | null; summary: string | null; excerpt: string | null; tags: ("mas_barata" | "mas_pronto" | "mas_cerca")[];
+  verified: boolean; first_time: boolean;
 };
+/** Verificación de identidad del técnico: la dirección se comparte hasta que la aprueba. */
+export type Verification = { state: string; waiting: boolean; needs_contact: boolean; share_url: string | null };
 export type CallRow = { label: string; distance_km: number | null; status: string; price_min: number | null; price_max: number | null };
 export type Appointment = {
   id: string; kind: "tecnico" | "fabricante"; status: "por_confirmar" | "confirmada" | "por_reprogramar" | "cancelada" | "realizada";
   location_type: "domicilio" | "centro"; center_name: string | null; center_address: string | null; folio: string | null; bring: string[];
   starts_at: string | null; ends_at: string | null; requested_slot: Slot | null; registered_by_user: boolean; final_cost: number | null;
-  technician_name: string | null; technician_phone: string | null; started_at: string | null; pass_state: "sin_abrir" | "abierto" | "iniciada" | null; access_notes: string | null; my_rating: number | null; my_rating_comment: string | null; contact_shared: boolean; proposed_slot: { date: string; start_hour: number | null; end_hour: number | null } | null; proposal_round: number;
+  technician_name: string | null; technician_phone: string | null; started_at: string | null; pass_state: "sin_abrir" | "abierto" | "iniciada" | null; access_notes: string | null; verification: Verification | null; my_rating: number | null; my_rating_comment: string | null; contact_shared: boolean; proposed_slot: { date: string; start_hour: number | null; end_hour: number | null } | null; proposal_round: number;
   agreed: { label: string; scope: string | null; price_min: number | null; price_max: number | null; price_type: PriceType | null; visit_fee: number | null;
             warranty_days: number | null; invoice: boolean | null; rating: number | null; reviews: number | null; slots: Slot[] } | null;
 };
@@ -97,6 +100,7 @@ export function statusChip(r: Pick<ServiceRequest, "status" | "route" | "quote_c
     case "sin_respuesta": return { text: "Sin cotizaciones todavía", tone: "cobre", icon: "clock" };
     case "sin_cita": return { text: "Agéndala tú", tone: "cobre", icon: "phone" };
     case "agendada": {
+      if (ap?.status === "por_confirmar" && ap.verification?.waiting) return { text: "Esperando que el técnico verifique su identidad", tone: "blue", icon: "clock" };
       if (ap?.status === "por_confirmar") return { text: "Esperando confirmación del técnico", tone: "blue", icon: "clock" };
       const d = ap?.starts_at ? longDay(ap.starts_at).split(" ").slice(0, 3).join(" ") : "";
       return { text: ap?.kind === "fabricante" ? `Cita con el fabricante${d ? ` · ${d}` : ""}` : `Visita confirmada${d ? ` · ${d}` : ""}`, tone: "green", icon: ap?.kind === "fabricante" ? "building" : "calendar" };
@@ -196,4 +200,23 @@ export function passText(url: string): string {
 }
 export function passWhatsApp(url: string): string {
   return `https://wa.me/?text=${encodeURIComponent(passText(url))}`;
+}
+
+// ---------------------------------------------------------------- Confianza en el técnico
+export const PRIMERA_VEZ = "Este técnico trabaja por primera vez con NidoGuard. Antes de confirmar tu visita tiene que verificar su identidad, con su INE y una selfie. Puede tardar unos minutos y te avisamos.";
+
+/** Lo que se ve junto a una cotización: sello de identidad verificada o aviso de primera vez. Sin nada si la verificación está apagada. */
+export function quoteTrust(q: Pick<Quote, "verified" | "first_time">): { text: string; tone: "green" | "cobre"; icon: string } | null {
+  if (q.verified) return { text: "Identidad verificada", tone: "green", icon: "check" };
+  if (q.first_time) return { text: "Primera vez en NidoGuard", tone: "cobre", icon: "info" };
+  return null;
+}
+
+/** Qué le decimos a la persona mientras el técnico se verifica (null si no hay nada que esperar). */
+export function verificationNote(v: Verification | null | undefined): string | null {
+  if (!v || !v.waiting) return null;
+  if (v.needs_contact) return "Todavía no tenemos un número del técnico para mandarle el enlace de verificación. Puedes mandárselo tú desde tu WhatsApp.";
+  if (v.state === "en_revision") return "Estamos revisando la verificación del técnico. Te avisamos en cuanto quede.";
+  if (v.state === "en_proceso") return "El técnico está haciendo su verificación. Te avisamos en cuanto termine.";
+  return "Le mandamos al técnico un enlace para verificar su identidad. Cuando termine, se confirma tu visita y le damos tu dirección.";
 }

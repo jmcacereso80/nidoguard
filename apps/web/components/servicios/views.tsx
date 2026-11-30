@@ -13,8 +13,8 @@ import {
   Actions, Callout, Chip, ConsentCheck, Hero, Hr, KV, Label, NoCobro, Note, Steps, Summary, TextLink, Timeline,
 } from "./ui";
 import {
-  NO_COBRO_FABRICANTE, Quote, ServiceRequest, Sort, TAG_LABEL, URGENCY_LABEL, calendarEvent, callText, distanceLabel, hourRange, invoiceLabel, longDay,
-  mapsLink, money, priceLabel, priceNote, progressOf, slotChip, sortQuotes, warrantyLabel, shortDay,
+  NO_COBRO_FABRICANTE, PRIMERA_VEZ, Quote, ServiceRequest, Sort, TAG_LABEL, URGENCY_LABEL, calendarEvent, callText, distanceLabel, hourRange, invoiceLabel, longDay,
+  mapsLink, money, priceLabel, priceNote, progressOf, quoteTrust, slotChip, sortQuotes, verificationNote, warrantyLabel, shortDay,
 } from "@/lib/servicios";
 
 export type Act = (path: string, body?: unknown) => Promise<unknown>;
@@ -246,7 +246,7 @@ export function QuoteCard({ q, rid }: { q: Quote; rid: string }) {
         <div className="text-right">{q.availability[0] && <p className="text-[13px] font-extrabold">{shortDay(q.availability[0].date)}</p>}
           <div className="mt-1 flex flex-wrap justify-end gap-1">{q.tags.map((t) => <Chip key={t} tone={t === "mas_barata" ? "green" : "blue"}>{TAG_LABEL[t]}</Chip>)}</div></div>
       </div>
-      <div className="mt-2.5 flex flex-wrap gap-1.5"><Chip tone="gray">{warrantyLabel(q.warranty_days)}</Chip><Chip tone="gray">{invoiceLabel(q.invoice)}</Chip></div>
+      <div className="mt-2.5 flex flex-wrap gap-1.5">{(() => { const t = quoteTrust(q); return t && <Chip tone={t.tone} icon={t.icon}>{t.text}</Chip>; })()}<Chip tone="gray">{warrantyLabel(q.warranty_days)}</Chip><Chip tone="gray">{invoiceLabel(q.invoice)}</Chip></div>
     </Link>
   );
 }
@@ -305,6 +305,8 @@ export function QuoteDetail({ q, scope, rid }: { q: Quote; scope: string | null;
             <p className="mt-2 text-[14px] leading-relaxed">{q.summary}</p></>)}
         </div>
       </>)}
+      {q.first_time && <div className="mt-3"><Callout icon="info">{PRIMERA_VEZ}</Callout></div>}
+      {q.verified && <div className="mt-3"><Callout icon="check"><b>Identidad verificada.</b> Este técnico ya verificó su identidad con NidoGuard.</Callout></div>}
       <div className="mt-3"><NoCobro /></div>
       <Note>Cotización por teléfono. El precio puede cambiar cuando el técnico revise tu equipo.</Note>
       <Actions><Link href={`/servicios/${rid}/agendar?q=${q.id}`} className="btn"><Icon name="calendar" size={19} stroke={2.2} />Elegir y agendar</Link>
@@ -339,7 +341,11 @@ export function Visita(p: P) {
     <div>
       {confirmada
         ? <Hero kicker="Tu visita quedó para el" title={longDay(ap.starts_at!)} sub={hourRange(ap.starts_at!, ap.ends_at)} />
-        : <Hero icon="clock" kicker="Pedimos tu visita para el" title={slot ? longDay(`${slot.date}T12:00:00-06:00`) : "la fecha que elegiste"} sub="Esperando que el técnico confirme" />}
+        : <Hero icon="clock" kicker="Pedimos tu visita para el" title={slot ? longDay(`${slot.date}T12:00:00-06:00`) : "la fecha que elegiste"} sub={ap.verification?.waiting ? "Esperando que el técnico verifique su identidad" : "Esperando que el técnico confirme"} />}
+      {!confirmada && verificationNote(ap.verification) && (
+        <div className="mt-4"><Callout icon="clock">{verificationNote(ap.verification)}</Callout>
+          {ap.verification?.share_url && <a href={ap.verification.share_url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-2 w-full"><Icon name="phone" size={19} />Mandarle el enlace por WhatsApp</a>}</div>
+      )}
       {a && (
         <div className="g mt-4 rounded-[26px] p-4">
           <div className="flex items-center gap-3"><span className="icon-tile"><Icon name="user" size={20} /></span>
@@ -375,7 +381,7 @@ export function Visita(p: P) {
         </div>
       )}
       <Label>Seguimiento</Label>
-      <Timeline rows={[{ state: "ok", text: "Visita pedida" }, { state: confirmada ? "ok" : "now", text: confirmada ? "Confirmada con el técnico" : "Esperando confirmación del técnico" }, { state: "wait", text: "Recordatorio el día anterior" }]} />
+      <Timeline rows={[{ state: "ok", text: "Visita pedida" }, { state: confirmada ? "ok" : "now", text: confirmada ? "Confirmada con el técnico" : ap.verification?.waiting ? "Esperando que el técnico verifique su identidad" : "Esperando confirmación del técnico" }, { state: "wait", text: "Recordatorio el día anterior" }]} />
       {confirmada && calendarEvent(r) && <div className="mt-4"><AgregarCalendario evento={calendarEvent(r)!} archivo="visita-nidoguard.ics" /></div>}
       <div className="mt-3"><NoCobro /></div>
       <Note>Tu dirección exacta se le dio al técnico cuando confirmó. Cuando termine el servicio, lo guardamos en el Historial de tu equipo.</Note>

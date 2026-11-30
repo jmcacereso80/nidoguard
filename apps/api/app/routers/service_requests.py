@@ -221,7 +221,7 @@ def get_quote(request_id: uuid.UUID, quote_id: uuid.UUID, org: Organization = De
     if not q:
         raise HTTPException(404, "No encontramos esa cotización.")
     quotes = list(db.scalars(select(ServiceQuote).where(ServiceQuote.request_id == r.id)))
-    return {"quote": F.quote_out(q, F._tags(quotes)[q.id]), "scope_text": r.scope_text, "equipment_label": r.equipment_label}
+    return {"quote": F.quote_out(q, F._tags(quotes)[q.id], F.verification.trust(db, q.provider_id)), "scope_text": r.scope_text, "equipment_label": r.equipment_label}
 
 
 @router.post("/service-requests/{request_id}/schedule")

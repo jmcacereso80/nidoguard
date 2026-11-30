@@ -346,6 +346,9 @@ class ServiceProvider(Base):
     answered: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     quotes_given: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     last_called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # cuando aprobo su verificacion de identidad
+    verified_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # el sello vence: hay que repetirla
+    verified_first_name: Mapped[str | None] = mapped_column(String(60))  # solo el nombre de pila; nunca el documento ni la foto
     scraped_at: Mapped[datetime] = now()
 
 
@@ -579,7 +582,7 @@ class WhatsappMessage(Base):
     phone_e164: Mapped[str] = mapped_column(String(20), index=True)
     provider_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("service_providers.id", ondelete="SET NULL"))
     call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("service_calls.id", ondelete="SET NULL"), index=True)
-    kind: Mapped[str] = mapped_column(String(14))  # cotizar | aclarar | gracias | agendar | direccion | recordatorio | cancelar | baja | entrante
+    kind: Mapped[str] = mapped_column(String(14))  # cotizar | aclarar | gracias | agendar | direccion | recordatorio | cancelar | baja | entrante | verificacion
     body: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(10), index=True)  # en_cola | enviado | fallido | omitido | recibido
     reason: Mapped[str | None] = mapped_column(String(200))
@@ -588,4 +591,24 @@ class WhatsappMessage(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = now()
+
+
+class ProviderVerification(Base):
+    """Verificacion de identidad de un tecnico antes de darle la direccion. Guarda solo el resultado: ni fotos ni documentos.
+    state: esperando_contacto | enviada | en_proceso | en_revision | aprobada | rechazada | vencida"""
+    __tablename__ = "provider_verifications"
+    id: Mapped[uuid.UUID] = pk()
+    provider_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("service_providers.id", ondelete="CASCADE"), index=True)
+    appointment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("service_appointments.id", ondelete="SET NULL"), index=True)
+    state: Mapped[str] = mapped_column(String(18), default="esperando_contacto")
+    channel: Mapped[str | None] = mapped_column(String(10))  # whatsapp | sms: por donde se le mando el enlace
+    contact_e164: Mapped[str | None] = mapped_column(String(20))  # el numero que el tecnico dio (o al que nos contesto) para recibir el enlace
+    contact_source: Mapped[str | None] = mapped_column(String(10))  # whatsapp | llamada | cliente
+    contact_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # cuando acepto recibirlo
+    session_id: Mapped[str | None] = mapped_column(String(80), index=True)
+    link: Mapped[str | None] = mapped_column(String(500))  # enlace de un solo uso; se borra al terminar
+    last_event_id: Mapped[str | None] = mapped_column(String(80))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = now()

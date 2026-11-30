@@ -95,6 +95,17 @@ class Settings(BaseSettings):
     whatsapp_gap_max_s: int = 70
     whatsapp_require_check: bool = True  # solo escribir a numeros que WhatsApp confirma que existen
     whatsapp_site_ttl_days: int = 90  # cada cuanto se vuelve a revisar el sitio de un tecnico
+    # Verificacion de identidad del tecnico (Didit). Apagada por defecto: sin ella el flujo sigue como antes.
+    verification_required: bool = False  # si esta encendida, un tecnico sin verificar no recibe la direccion hasta verificarse
+    didit_provider: str = "fake"  # fake | didit
+    didit_api_key: str = ""
+    didit_workflow_id: str = ""
+    didit_webhook_secret: str = ""  # el "secret_shared_key" del webhook en la consola de Didit
+    didit_base_url: str = "https://verification.didit.me"
+    didit_valid_months: int = 12  # cuanto dura el sello antes de pedir otra verificacion
+    didit_fake_auto_approve: bool = True  # SOLO con el proveedor falso: aprueba al instante para poder probar el flujo completo
+    verification_wait_hours: int = 48  # si el tecnico no se verifica en este tiempo, se ofrece la siguiente cotizacion
+    sms_provider: str = "none"  # none | fake (el envio real por mensaje de texto aun no esta contratado)
 
     @property
     def sqlalchemy_url(self) -> str:

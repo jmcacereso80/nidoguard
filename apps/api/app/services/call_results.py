@@ -264,6 +264,8 @@ def tick(db: Session, voice: VoiceCaller) -> dict:
         settle(db, req, voice)
         n["busquedas"] += req.status == "buscando"
     n["recordatorios"] = send_reminders(db, voice, now)
+    from . import verification
+    n["verificaciones_vencidas"] = verification.expire_stale(db, now)
     if _is_real(voice):
         _dial_cancellations(db, voice, now)
     db.commit()
@@ -351,11 +353,14 @@ def apply_appointment(db: Session, req: ServiceRequest, call: ServiceCall, ap: S
         if d is None:
             return
         ap.starts_at, ap.ends_at = _hours(d, draft.start_hour if ok_day else None, draft.end_hour if ok_day else None, ap.requested_slot)
-        ap.status, ap.address_shared_at = "confirmada", _now()
         who = (scrub(draft.person_name) or "").strip().split(" ")[0][:60] if draft.person_name else ""
         if who:
             ap.visit_person = who
         ap.proposed_slot = None
+        from . import verification
+        if verification.hold(db, req, ap, call, draft.verify_contact):  # sin sello vigente: la direccion espera a que se verifique
+            return
+        ap.status, ap.address_shared_at = "confirmada", _now()
     elif draft.outcome == "propone_otra" and ok_day and ap.proposal_round < MAX_ROUNDS:
         ap.proposed_slot = {"date": day.isoformat(), "start_hour": draft.start_hour, "end_hour": draft.end_hour}
         ap.proposal_round += 1

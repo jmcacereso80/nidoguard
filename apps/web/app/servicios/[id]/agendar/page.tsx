@@ -5,11 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Shell, ErrorNote } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
-import { Actions, ConsentCheck, Hr, Label, NoCobro, Summary, TextLink } from "@/components/servicios/ui";
+import { Actions, Callout, ConsentCheck, Hr, Label, NoCobro, Summary, TextLink } from "@/components/servicios/ui";
 import { useRequestAction } from "@/components/servicios/hooks";
 import { useMe } from "@/components/useHome";
 import { useApi } from "@/lib/api";
-import { Quote, priceLabel, shortDay, slotWindowLong } from "@/lib/servicios";
+import { PRIMERA_VEZ, Quote, priceLabel, shortDay, slotWindowLong } from "@/lib/servicios";
 
 function Compartido({ icon, text, ok }: { icon: string; text: string; ok: boolean }) {
   return <div className="flex items-center gap-3 py-2.5"><span className={ok ? "text-navy" : "text-muted"}><Icon name={icon} size={20} /></span>
@@ -28,6 +28,7 @@ function Form({ id }: { id: string }) {
     <Shell title="Agendar visita" subtitle={d ? `${d.quote.label} · ${priceLabel(d.quote)}` : undefined} back={`/servicios/${id}/cotizacion/${qid}`} nav="servicios">
       {d && (<>
         <Summary title={d.quote.scope_quoted ?? ""} sub={d.equipment_label} />
+        {d.quote.first_time && <div className="mt-3"><Callout icon="info">{PRIMERA_VEZ}</Callout></div>}
         <Label>Elige cuándo</Label>
         <div role="radiogroup" aria-label="Horario" className="flex flex-col gap-2">
           {d.quote.availability.map((s, i) => (

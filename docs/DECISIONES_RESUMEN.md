@@ -140,3 +140,14 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Si el WhatsApp ni siquiera puede salir (canal caído), ese técnico sí pasa a llamada de inmediato: no es que no contestara.
 - Pendiente: estadísticas por técnico y canal que alimenten el puntaje; tarifas por cantidad de cotizaciones.
 
+
+## Verificación de identidad del técnico (2026-11-30)
+- Decisión: la dirección de la persona no se comparte hasta que el técnico tenga un sello de identidad vigente. Proveedor: Didit (INE + selfie con prueba de vida, por un enlace; el técnico no instala nada). Apagado por defecto (`VERIFICATION_REQUIRED=false`); con el proveedor `fake` el flujo se prueba completo sin gastar verificaciones.
+- Cuándo: la primera vez que se usa un técnico (o con el sello vencido). Se le pide al técnico un número de WhatsApp o celular para mandarle el enlace: si ya nos contesta por WhatsApp, ese mismo número; si fue por llamada, el que dicte (el extractor lo registra en `verify_contact`); si no hay forma, la persona puede mandárselo desde su WhatsApp ("Mandarle el enlace por WhatsApp").
+- Flujo: el técnico acepta la visita → queda "por confirmar" y en espera de verificación (`provider_verifications`) → al aprobar se confirma la visita y se comparte la dirección. Si lo rechazan o no se verifica en `VERIFICATION_WAIT_HOURS` (48), se cancela y se ofrece otra cotización.
+- A la persona se le avisa antes de elegir: "Primera vez en NidoGuard" (con la explicación) o "Identidad verificada". Mientras espera ve "Esperando que el técnico verifique su identidad".
+- El sello es del técnico, no del número de teléfono; dura `DIDIT_VALID_MONTHS` (12). Se guarda solo el resultado, la fecha y el nombre de pila; nunca fotos ni documento ni apellidos. El texto dice "Identidad verificada": no es revisión de antecedentes y no se promete más.
+- Aviso de Didit: `POST /webhooks/didit`, firma HMAC (X-Signature-V2 o X-Signature, secreto `DIDIT_WEBHOOK_SECRET`), tolerancia de 5 minutos, idempotente por `event_id`; un aviso viejo no quita un sello ya dado.
+- Variables nuevas (solo nombres): `VERIFICATION_REQUIRED`, `DIDIT_PROVIDER` (fake | didit), `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID`, `DIDIT_WEBHOOK_SECRET`, `DIDIT_BASE_URL`, `DIDIT_VALID_MONTHS`, `DIDIT_FAKE_AUTO_APPROVE`, `VERIFICATION_WAIT_HOURS`.
+- Sin confirmar con una prueba real: que Didit acepte la INE de México, el cuerpo exacto de la sesión (`workflow_id`, `vendor_data`) y los nombres de campos de la respuesta.
+- Pendiente: mensaje de texto (SMS) real (hoy no hay proveedor); que el asistente de voz pida el número en la llamada (hay que agregarlo a su guion en Retell); plantilla aprobada de Meta para el mensaje cuando pasemos a la API oficial de WhatsApp.
