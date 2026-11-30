@@ -46,5 +46,9 @@ const config: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_INTERNAL_URL}/:path*` }];
   },
+  async headers() {
+    // El service worker nunca se guarda en cache: asi el telefono detecta una version nueva en cuanto entra.
+    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }];
+  },
 };
 export default config;

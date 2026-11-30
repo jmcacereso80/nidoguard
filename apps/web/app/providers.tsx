@@ -22,7 +22,7 @@ function revisarVersion() {
 export default function Providers({ children }: { children: React.ReactNode }) {
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000 } } }));
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
     revisarVersion();
     const alVolver = () => { if (document.visibilityState === "visible") revisarVersion(); };
     document.addEventListener("visibilitychange", alVolver);
