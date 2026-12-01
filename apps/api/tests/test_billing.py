@@ -155,3 +155,14 @@ def test_whatsapp_de_cotizar_pregunta_revision_garantia_factura_y_pagos():
     for seed in ("a", "b", "c"):
         m = t.cotizar(seed, zone="Del Valle", service="Revisar cafetera", equipment="Cafetera", symptom=None, extra={}).lower()
         assert all(x in m for x in ("revisión", "garantía", "factura", "formas de pago", "baja"))
+
+
+def test_solo_se_mandan_los_correos_clave(monkeypatch):
+    monkeypatch.setattr(get_settings(), "emails_enabled", True)
+    monkeypatch.setattr(get_settings(), "email_templates_on", get_settings().model_fields["email_templates_on"].default)
+    from app.services import email_templates as T
+    on = {"bienvenida", "cotizaciones_listas", "visita_confirmada", "recordatorio_visita", "comprobante", "garantia_por_vencer", "resumen_cuidado"}
+    assert {k for k in T.CATEGORY if T.CATEGORY[k] != "interno" and T.is_on(k)} == on
+    assert T.is_on("whatsapp_caido")  # los avisos internos para el equipo no se tocan
+    for k in ("solicitud_recibida", "recarga_lista", "plan_activo", "kit_activado", "limite_plan", "sin_cotizaciones", "visita_rechazada", "post_visita"):
+        assert not T.is_on(k)

@@ -21,6 +21,13 @@ CATEGORY = {
     "etiquetas_compra": "comercial", "etiquetas_envio": "comercial", "etiquetas_listas": "comercial", "limite_plan": "comercial", "comprobante": "comercial",
     "resumen_diario": "interno", "tope_gasto": "interno", "whatsapp_caido": "interno", "prueba": "interno",
 }
+def is_on(template: str) -> bool:
+    """Solo se mandan los correos de la lista EMAIL_TEMPLATES_ON (los internos para el equipo siempre). "*" los permite todos (pruebas)."""
+    from ..config import get_settings
+    on = {x.strip() for x in get_settings().email_templates_on.split(",") if x.strip()}
+    return "*" in on or template in on or CATEGORY.get(template) == "interno"
+
+
 OPTIONAL = ("recordatorios", "comercial")  # las unicas que la persona puede apagar
 
 
@@ -250,8 +257,8 @@ def garantia_tienda(c: dict) -> Page:
 def bienvenida(c: dict) -> Page:
     return Page("Te damos la bienvenida a NidoGuard", "Tres pasos para empezar.", "Te damos la bienvenida",
                 ["Aquí vas a tener cada equipo de tu casa identificado, con su manual, su garantía y lo que necesita para durar más."],
-                ("Abrir NidoGuard", "/inicio"), bullets=["<b>Crea tu hogar</b> y agrega tu dirección.", "<b>Registra un equipo:</b> toma una foto de su placa y nosotros leemos marca, modelo y serie.",
-                                                         "<b>Activa tu kit</b> cuando lo tengas para identificar tus equipos con etiquetas."])
+                ("Abrir NidoGuard", "/inicio"), bullets=["<b>Crea tu hogar</b> y agrega tu dirección.", "<b>Registra un equipo:</b> toma una foto de la etiqueta del fabricante y nosotros leemos marca, modelo y serie.",
+                                                         "<b>Pide cotizaciones</b> cuando algo falle o toque mantenimiento: nosotros buscamos al técnico."])
 
 
 def kit_activado(c: dict) -> Page:

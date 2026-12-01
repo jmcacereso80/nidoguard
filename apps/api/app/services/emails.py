@@ -45,6 +45,8 @@ def queue(db: Session, template: str, key: str, *, user_id=None, to_email: str |
         return None
     if template not in T.CATEGORY:
         raise KeyError(template)
+    if not T.is_on(template):  # se queda como aviso en la app; no se registra ni se manda
+        return None
     if not user_id and not to_email:
         return None
     if _exists(db, key):
