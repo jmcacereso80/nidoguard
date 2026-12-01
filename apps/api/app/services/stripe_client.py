@@ -64,7 +64,7 @@ class RealStripe:
 
     def _call(self, method: str, path: str, data: dict | None = None, params: dict | None = None) -> dict:
         try:
-            r = httpx.request(method, f"{API}{path}", auth=(self._key, ""), data=flatten(data) if data else None,
+            r = httpx.request(method, f"{API}{path}", auth=(self._key, ""), data=dict(flatten(data)) if data else None,
                               params=flatten(params) if params else None, timeout=20)
         except httpx.HTTPError:
             raise HTTPException(502, "No pudimos conectar con el cobro. Inténtalo en unos minutos.")

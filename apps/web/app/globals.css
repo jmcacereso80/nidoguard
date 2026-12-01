@@ -5,6 +5,7 @@
 @theme inline {
   --font-sans: "Manrope Variable", system-ui, sans-serif;
   --color-navy: var(--ng-navy);
+  --ng-dark-gradient: linear-gradient(145deg, #2A5878 0%, #183B56 100%);
   --color-sky: var(--ng-sky);
   --color-copper: var(--ng-copper);
   --color-ivory: var(--ng-ivory);

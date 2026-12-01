@@ -89,3 +89,10 @@ def verificacion_apagada(monkeypatch):
     """Las pruebas no dependen del VERIFICATION_REQUIRED del .env de quien las corre; las de verificacion la encienden ellas mismas."""
     from app.config import get_settings
     monkeypatch.setattr(get_settings(), "verification_required", False)
+
+
+@pytest.fixture(autouse=True)
+def cobros_de_prueba(monkeypatch):
+    """Las pruebas usan el cobro de prueba aunque el .env apunte a Stripe real."""
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "stripe_provider", "fake")
