@@ -160,7 +160,7 @@ def handle_inbound(db: Session, inc: Incoming, extractor: Extractor, voice: Voic
         db.commit()
         return "sin_conversacion"
     req = db.get(ServiceRequest, c.request_id)
-    if req.status not in (("buscando", "lista") if c.purpose == "cotizar" else ("agendada",)):
+    if req.status not in (("buscando", "lista", "sin_respuesta") if c.purpose == "cotizar" else ("agendada",)):  # una cotizacion tardia tambien se lee
         db.commit()
         return "solicitud_cerrada"
     whatsapp._log_line(c, "Tecnico", inc.text)
