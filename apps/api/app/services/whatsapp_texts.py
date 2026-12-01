@@ -24,19 +24,10 @@ def _equipo(equipment: str, extra: dict) -> str:
     return equipment + (f" ({' '.join(x for x in (marca, modelo) if x)})" if marca or modelo else "")
 
 
-def espera(h: int | None) -> str:
-    if not h:
-        return ""
-    if h >= 24 and h % 24 == 0:
-        d = h // 24
-        return f" La familia espera su respuesta por {d} {'día' if d == 1 else 'días'}."
-    return f" La familia espera su respuesta por {h} {'hora' if h == 1 else 'horas'}."
-
-
-def cotizar(seed: str, *, zone: str, service: str, equipment: str, symptom: str | None, extra: dict, wait_hours: int | None = None) -> str:
+def cotizar(seed: str, *, zone: str, service: str, equipment: str, symptom: str | None, extra: dict) -> str:
     detalle = f" Detalle: {scrub(symptom)[:160]}." if symptom else ""
     cuerpo = f"Una familia en {zona(zone)} necesita: {service.rstrip('.')}. Equipo: {_equipo(equipment, extra)}.{detalle}"
-    pedir = "¿Puede cotizarlo? Indíquenos el precio (o un rango), qué incluye y qué días y horarios podría ir." + espera(wait_hours)
+    pedir = "¿Puede cotizarlo? Indíquenos el precio (o un rango), qué incluye y qué días y horarios podría ir."
     return _v(seed, [
         f"Hola, buen día. Le escribe el asistente de NidoGuard: vimos en su sitio que atienden por WhatsApp. {cuerpo} {pedir} {BAJA}",
         f"Hola, buen día. Soy el asistente de NidoGuard y le escribo a este WhatsApp porque aparece en su sitio como medio de contacto. {cuerpo} {pedir} {BAJA}",

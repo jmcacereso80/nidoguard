@@ -121,7 +121,7 @@ export function Confirmar({ r, act, busy, err }: P) {
           );
         })}
       </div>
-      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Les decimos a los técnicos que esperas su cotización hasta {esperaLabel(espera)}. Pasado ese tiempo cerramos la búsqueda con las que hayan llegado, y los créditos de las que falten vuelven a tu saldo.</p>
+      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Si pasan {esperaLabel(espera)} cerramos la búsqueda con las cotizaciones que hayan llegado, y los créditos de las que falten vuelven a tu saldo.</p>
       <CostoCreditos meta={meta} saldo={saldo} />
       <Steps items={[["phone", "Un asistente virtual llama o escribe a técnicos cercanos por ti."], ["list", `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
       <div className="mt-4"><NoCobro /></div>

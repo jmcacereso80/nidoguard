@@ -117,14 +117,3 @@ def test_correos_de_usuario_sin_costos_de_llamadas():
         texto = json.dumps(page.__dict__, default=str).lower()
         assert not any(p in texto for p in prohibidas), (k, texto)
 
-
-# ------------------------------------------------------------------ tiempo maximo de espera
-def test_espera_en_horas_se_guarda_se_valida_y_llega_al_tecnico():
-    from app.services import retell, whatsapp_texts as t
-    from app.services.voice import CallContext
-    ctx = CallContext(kind="cotizar", service="Revisar aire", equipment="Aire", symptom=None, urgency="semana", zone="Del Valle", wait_hours=4)
-    v = retell.dynamic_variables(ctx)
-    assert v["horas_espera"] == "4" and "4 horas" in v["tiempo_limite"]
-    assert "2 días" in retell.spoken_wait(48) and "1 hora." in retell.spoken_wait(1)
-    assert "4 horas" in t.cotizar("s", zone="Del Valle", service="Revisar aire", equipment="Aire", symptom=None, extra={}, wait_hours=4)
-    assert "espera" not in t.cotizar("s", zone="Del Valle", service="Revisar aire", equipment="Aire", symptom=None, extra={})

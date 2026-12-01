@@ -19,7 +19,6 @@ class CallContext:
     urgency: str
     zone: str  # colonia y ciudad, nunca la direccion exacta
     business_name: str | None = None  # solo para saludar al contestar
-    wait_hours: int | None = None  # en cuantas horas necesitamos su cotizacion
     extra: dict = field(default_factory=dict)  # fabricante: marca, modelo, serie, fecha de compra, datos del titular
 
 

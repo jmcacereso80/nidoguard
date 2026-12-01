@@ -176,7 +176,7 @@ def _queue_calls(db: Session, req: ServiceRequest, voice: VoiceCaller, spec: str
         voice.place(db, call, CallContext(kind="cotizar", service=req.scope_text, equipment=req.equipment_label or "equipo",
                                           symptom=req.symptom, urgency=req.urgency,
                                           zone=", ".join(x for x in [req.zone_colony, req.zone_city] if x),
-                                          business_name=p.name, wait_hours=wait_hours_of(req), extra={"slot": total + i}))
+                                          business_name=p.name, extra={"slot": total + i}))
     return len(nuevos)
 
 

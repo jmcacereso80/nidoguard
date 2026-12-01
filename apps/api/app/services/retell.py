@@ -48,21 +48,10 @@ def allowed(phone: str | None) -> tuple[bool, str]:
     return True, ""
 
 
-def spoken_wait(h: int) -> str:
-    """"Necesitan su cotización en las próximas 4 horas." Con 24 o más horas se dice en días."""
-    if h >= 24 and h % 24 == 0:
-        d = h // 24
-        return f"La familia espera su cotización por {d} {'día' if d == 1 else 'días'}."
-    return f"La familia espera su cotización por {h} {'hora' if h == 1 else 'horas'}."
-
-
 def dynamic_variables(ctx: CallContext) -> dict[str, str]:
     """Retell solo acepta texto. Nunca va la direccion exacta a un tecnico: solo la zona."""
     v = {"tipo": ctx.kind, "equipo": ctx.equipment, "trabajo": ctx.service or "", "sintoma": ctx.symptom or "",
          "urgencia": ctx.urgency or "", "zona": ctx.zone, "negocio": ctx.business_name or ""}
-    if ctx.kind == "cotizar" and ctx.wait_hours:  # el agente de cotizar dice {{tiempo_limite}}: cuanto espera la familia
-        v["horas_espera"] = str(ctx.wait_hours)
-        v["tiempo_limite"] = spoken_wait(ctx.wait_hours)
     if ctx.kind in ("cotizar", "agendar", "recordatorio"):  # el agente siempre ve estos dos datos; si faltan, lo dice y no inventa
         v["marca"], v["modelo"] = "sin dato", "sin dato"
     franja = str(ctx.extra.get("franja_elegida") or "la fecha acordada")
