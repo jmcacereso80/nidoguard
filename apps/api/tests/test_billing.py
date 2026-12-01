@@ -148,3 +148,10 @@ def _quote_row(db, req):
     db.add(ServiceProvider(id=pid, source="maps", source_id=str(pid), name="Tecnico", phone_e164="+525500000000", specialties=[], brands=[]))
     db.flush()
     return {"id": uuid.uuid4(), "request_id": req.id, "provider_id": pid, "label": "Técnico 1"}
+
+
+def test_whatsapp_de_cotizar_pregunta_revision_garantia_factura_y_pagos():
+    from app.services import whatsapp_texts as t
+    for seed in ("a", "b", "c"):
+        m = t.cotizar(seed, zone="Del Valle", service="Revisar cafetera", equipment="Cafetera", symptom=None, extra={}).lower()
+        assert all(x in m for x in ("revisión", "garantía", "factura", "formas de pago", "baja"))

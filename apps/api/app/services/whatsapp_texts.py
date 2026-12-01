@@ -27,11 +27,17 @@ def _equipo(equipment: str, extra: dict) -> str:
 def cotizar(seed: str, *, zone: str, service: str, equipment: str, symptom: str | None, extra: dict) -> str:
     detalle = f" Detalle: {scrub(symptom)[:160]}." if symptom else ""
     cuerpo = f"Una familia en {zona(zone)} necesita: {service.rstrip('.')}. Equipo: {_equipo(equipment, extra)}.{detalle}"
-    pedir = "¿Puede cotizarlo? Indíquenos el precio (o un rango), qué incluye y qué días y horarios podría ir."
+    pedir = ("¿Puede cotizarlo? Por favor indíquenos:\n"
+             "1. Precio (o un rango) y qué incluye.\n"
+             "2. Si cobra la revisión o la visita, y cuánto.\n"
+             "3. Si da garantía y de cuántos días.\n"
+             "4. Si da factura.\n"
+             "5. Qué formas de pago acepta.\n"
+             "6. Qué días y horarios podría ir.")
     return _v(seed, [
-        f"Hola, buen día. Le escribe el asistente de NidoGuard: vimos en su sitio que atienden por WhatsApp. {cuerpo} {pedir} {BAJA}",
-        f"Hola, buen día. Soy el asistente de NidoGuard y le escribo a este WhatsApp porque aparece en su sitio como medio de contacto. {cuerpo} {pedir} {BAJA}",
-        f"Buen día. Del asistente de NidoGuard: su sitio indica que atienden por WhatsApp, por eso le escribimos. {cuerpo} {pedir} {BAJA}",
+        f"Hola, buen día. Le escribe el asistente de NidoGuard: vimos en su sitio que atienden por WhatsApp. {cuerpo}\n\n{pedir}\n\n{BAJA}",
+        f"Hola, buen día. Soy el asistente de NidoGuard y le escribo a este WhatsApp porque aparece en su sitio como medio de contacto. {cuerpo}\n\n{pedir}\n\n{BAJA}",
+        f"Buen día. Del asistente de NidoGuard: su sitio indica que atienden por WhatsApp, por eso le escribimos. {cuerpo}\n\n{pedir}\n\n{BAJA}",
     ])
 
 
