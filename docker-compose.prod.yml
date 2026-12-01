@@ -1,0 +1,35 @@
+# Produccion: API + web + tunel de Cloudflare. La base es gestionada (DigitalOcean) y los archivos van a R2.
+# Uso: ver deploy/README.md. Las variables viven en /etc/nidoguard/.env (nunca en el repositorio).
+name: nidoguard
+services:
+  api:
+    build: { context: ., dockerfile: deploy/Dockerfile.api }
+    image: nidoguard-api:${GIT_SHA:-actual}
+    env_file: /etc/nidoguard/.env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=4)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+    deploy: { resources: { limits: { memory: 1g } } }
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+      args:
+        CLERK_API_KEY: ${CLERK_API_KEY}
+        GIT_SHA: ${GIT_SHA:-actual}
+    image: nidoguard-web:${GIT_SHA:-actual}
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    depends_on: { api: { condition: service_healthy } }
+    restart: unless-stopped
+    deploy: { resources: { limits: { memory: 1g } } }
+  tunel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on: [web, api]
+    restart: unless-stopped

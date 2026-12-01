@@ -26,8 +26,9 @@ loadRootEnv();
 process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ??= process.env.CLERK_API_KEY ?? "";
 
 // Version visible en pantalla: el commit con el que se arranco la web (git rev-parse).
-let appVersion = "sin git";
+let appVersion = process.env.GIT_SHA?.slice(0, 7) || "sin git";  // en produccion llega como GIT_SHA (la imagen no lleva .git)
 try {
+  if (process.env.GIT_SHA) throw new Error("usar GIT_SHA");
   appVersion = execSync("git rev-parse --short HEAD", { cwd: path.resolve(__dirname, "../..") }).toString().trim();
 } catch {}
 
@@ -40,8 +41,8 @@ const config: NextConfig = {
   allowedDevOrigins: ["dev.nidoguard.com"],
   env: {
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
-    NEXT_PUBLIC_APP_VERSION: `dev ${appVersion}`,
-    APP_VERSION: `dev ${appVersion}`,  // la ruta /version la devuelve para detectar versiones nuevas
+    NEXT_PUBLIC_APP_VERSION: process.env.GIT_SHA ? appVersion : `dev ${appVersion}`,
+    APP_VERSION: process.env.GIT_SHA ? appVersion : `dev ${appVersion}`,  // la ruta /version la devuelve para detectar versiones nuevas
   },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_INTERNAL_URL}/:path*` }];
