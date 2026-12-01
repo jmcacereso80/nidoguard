@@ -21,7 +21,7 @@ export function CostoCreditos({ meta, saldo }: { meta: number; saldo: Summary | 
         <span className="mt-px text-[#8F5A1F]"><Icon name="wallet" size={19} stroke={2.2} /></span>
         <div className="min-w-0 flex-1 text-[13.5px] leading-snug">
           <p className="font-extrabold">{c.mensaje}</p>
-          <p className="mt-0.5 text-muted">Cada cotización que recibes usa 1 crédito. Si un técnico no contesta o no cotiza, el crédito vuelve a tu saldo.</p>
+          <p className="mt-0.5 text-muted">Cada cotización que recibes usa 1 crédito, y con eso también queda cubierto agendar la visita. Si un técnico no contesta o no cotiza, el crédito vuelve a tu saldo.</p>
           <p className="mt-1 font-bold">Tu saldo: {creditos(saldo.balance.total)}{c.faltan === 0 ? ` · te quedarían ${creditos(saldo.balance.total - meta)}` : ""}</p>
           {c.faltan > 0 && <Link href="/saldo/recargar" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[#183B56] px-4 text-[14px] font-extrabold text-white">Recargar {creditos(c.recargaSugerida)} · {pesos(c.recargaSugerida * saldo.credit_price)}</Link>}
         </div>
