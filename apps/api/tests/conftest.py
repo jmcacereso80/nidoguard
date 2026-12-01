@@ -82,3 +82,10 @@ def no_background_care(monkeypatch):
     """Las pruebas nunca preparan cuidados con Claude al confirmar un equipo; cada prueba lo activa si lo necesita."""
     from app.services import care
     monkeypatch.setattr(care, "prepare_in_background", lambda *a, **k: None)
+
+
+@pytest.fixture(autouse=True)
+def verificacion_apagada(monkeypatch):
+    """Las pruebas no dependen del VERIFICATION_REQUIRED del .env de quien las corre; las de verificacion la encienden ellas mismas."""
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "verification_required", False)

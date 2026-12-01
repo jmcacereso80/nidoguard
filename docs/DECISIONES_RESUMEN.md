@@ -153,7 +153,8 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Pendiente: mensaje de texto (SMS) real (hoy no hay proveedor); que el asistente de voz pida el número en la llamada (hay que agregarlo a su guion en Retell); plantilla aprobada de Meta para el mensaje cuando pasemos a la API oficial de WhatsApp.
 - Pruebas: con un solo técnico de prueba (tú), `python -m admin.proveedores sello --telefono <n>` muestra si tiene sello y `quitar-sello` se lo quita para repetir el proceso normal (el sello queda como vencido; las visitas ya confirmadas no cambian).
 
+- Webhook de pruebas: wa-dev.nidoguard.com (túnel nidoguard-dev) hacia el Mac; en producción: api.nidoguard.com.
 
 ## Planes y precios v1 (2026-12-01)
 - Free $0 (3 equipos), Plus $249/año o $32/mes (20 equipos, 6 créditos/año), Concierge $795/año o $99/mes (50 equipos, 15 créditos/año). Mensual ≈50% más caro que anual. Crédito extra: Free $35, Plus $32, Concierge $30; recarga mínima 3, máxima 50, sin paquetes. Detalle y pendientes en `docs/PLANES_Y_PRECIOS.md`.
-- Stripe (modo de prueba) ya tiene 3 productos y 7 precios; Checkout probado para recarga y ambos planes. Falta webhook, saldo de créditos en BD y pantallas reales.
+- Stripe (modo de prueba) ya tiene 3 productos y 7 precios; Checkout probado para recarga y ambos planes. Webhook, saldo de créditos en BD y pantallas ya implementados (ver docs/PLANES_Y_PRECIOS.md).

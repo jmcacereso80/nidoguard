@@ -497,7 +497,9 @@ def _confirmada_con_pase(c, db, tokens, enviados):
     return rid, ap, r.json()
 
 
-def test_pase_de_visita_se_abre_una_sola_vez_y_con_su_clave(real, db):
+def test_pase_de_visita_se_abre_una_sola_vez_y_con_su_clave(real, db, monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "app_url", "https://app.nidoguard.com")  # la prueba no depende del APP_URL del .env
     c, tokens, enviados = real
     rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)
     assert p["url"].startswith("https://app.nidoguard.com/v/") and p["qr"].startswith("data:image/png;base64,")
