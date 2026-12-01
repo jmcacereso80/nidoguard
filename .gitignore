@@ -12,3 +12,6 @@ next-env.d.ts
 *.tsbuildinfo
 _eval/
 salida/
+
+# llaves privadas (VAPID y similares)
+*.pem

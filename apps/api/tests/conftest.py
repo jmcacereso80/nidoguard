@@ -114,3 +114,15 @@ def lectura_como_la_pantalla(monkeypatch):
         return original(self, url, *args, **kwargs)
 
     monkeypatch.setattr(TestClient, "get", get_con_segunda_lectura)
+
+
+@pytest.fixture(autouse=True)
+def correos_y_avisos_apagados(monkeypatch):
+    """Las pruebas no mandan correos ni notificaciones reales, aunque el .env de quien las corre tenga todo encendido."""
+    from app.config import get_settings
+    s = get_settings()
+    monkeypatch.setattr(s, "emails_enabled", False)
+    monkeypatch.setattr(s, "emails_allowlist", "")
+    monkeypatch.setattr(s, "email_provider", "fake")
+    monkeypatch.setattr(s, "push_provider", "fake")
+    monkeypatch.setattr(s, "billing_enforced", False)  # el cobro lo encienden las pruebas de cobros
