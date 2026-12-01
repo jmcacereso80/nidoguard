@@ -169,3 +169,5 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Avisan: cotizaciones listas, visita confirmada, recordatorio de visita, garantía por vencer. Salen del mismo registro que los correos (requiere `EMAILS_ENABLED=true`): si hay dispositivo suscrito se avisa por push y el correo se omite; sin dispositivo, el correo sale. La visita confirmada siempre manda correo (lleva el evento de calendario).
 - La tarjeta "¿Te avisamos…?" sale en la pantalla de búsqueda y en Avisos; el permiso se pide solo al tocar el botón. iPhone: solo con la app agregada a la pantalla de inicio (iOS 16.4+).
 - Pendiente: el manifiesto no tiene íconos todavía (`icons: []`); iPhone y Android los necesitan para instalar la app.
+
+- Inicio sin QR (2026-12-01): ya no se muestra "Activar otro kit" ni la leyenda de la etiqueta. "Agregar un equipo" usa cámara/foto. Capu (perrito guardián) abre la solicitud de servicio con "¿Ayuda con un equipo?". "Por revisar" vive en Equipos como dona (por revisar / leyéndose / al día). Las rutas /k/... y el escáner siguen existiendo; solo se quitaron de la pantalla de inicio.

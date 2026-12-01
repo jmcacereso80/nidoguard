@@ -6,7 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Shell } from "@/components/Shell";
 import { Icon, equipmentIcon } from "@/components/Icon";
 import { Asset, Space, useApi } from "@/lib/api";
-import { statusInfo } from "@/lib/assetStatus";
+import { statusInfo, STILL_READING } from "@/lib/assetStatus";
+import { PorRevisarCard } from "@/components/PorRevisarCard";
 
 function Lista() {
   const api = useApi();
@@ -21,6 +22,9 @@ function Lista() {
     (!term || [a.name, a.brand, a.model].some((v) => v?.toLowerCase().includes(term))));
   return (
     <Shell title="Equipos" big nav="equipos" right={<Link href="/escanear" className="btn !min-h-10 !px-4 !text-sm"><Icon name="plus" size={16} stroke={2.4} />Agregar</Link>}>
+      <PorRevisarCard total={(assets.data ?? []).length}
+        attention={(assets.data ?? []).filter((a) => ["por_confirmar", "necesita_foto", "faltan_datos"].includes(a.status)).length}
+        reading={(assets.data ?? []).filter((a) => STILL_READING.includes(a.status)).length} />
       <label className="g mt-4 flex h-[52px] items-center gap-2.5 rounded-[26px] px-4 text-muted">
         <Icon name="search" size={20} />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, marca o modelo" aria-label="Buscar equipos" className="w-full bg-transparent text-[15px] font-semibold text-ink outline-none placeholder:font-medium placeholder:text-muted" />

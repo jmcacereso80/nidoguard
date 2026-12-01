@@ -9,6 +9,7 @@ import { AppVersion } from "@/components/AppVersion";
 import { CreateHome } from "@/components/CreateHome";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
+import { AyudaCapu } from "@/components/AyudaCapu";
 import { useMe } from "@/components/useHome";
 import { Asset, Kit, Space, useApi } from "@/lib/api";
 
@@ -78,33 +79,17 @@ export default function Inicio() {
         <h2 className="text-[32px] font-extrabold leading-[1.1] tracking-[-0.8px]">Cuida lo tuyo.</h2>
         <p className="mt-1.5 text-sm text-muted">Tus equipos, tu inversión, tu tranquilidad.</p>
       </div>
-      <div className="mt-[18px] flex gap-3">
-        <div className="gd flex min-h-[144px] flex-[1.35] flex-col justify-between rounded-[30px] px-5 py-[18px]">
-          <p className="text-sm font-semibold opacity-90">Mis equipos</p>
-          <p className="flex items-baseline gap-2"><span className="text-5xl font-extrabold leading-none tracking-[-1.5px]">{list.length}</span><span className="text-sm font-semibold opacity-90">registrados</span></p>
-          <span className="inline-flex items-center gap-1.5 self-start rounded-xl bg-white/20 px-2.5 py-1 text-xs font-bold"><Icon name="clock" size={13} stroke={2.4} />Valor estimado: muy pronto</span>
-        </div>
-        <Link href="/por-confirmar" className="g flex flex-1 flex-col justify-between rounded-[30px] p-[18px]">
-          <p className="text-sm font-semibold text-muted">Por revisar</p>
-          <p className="text-5xl font-extrabold leading-none tracking-[-1.5px] text-navy">{attention}</p>
-          <p className="text-sm font-semibold text-muted">{reading ? `${reading} leyendo` : "equipos"}</p>
-        </Link>
+      <div className="gd mt-[18px] flex h-[72px] items-center justify-between rounded-[30px] px-5">
+        <p className="flex items-baseline gap-2"><span className="text-[44px] font-extrabold leading-none tracking-[-1.5px]">{list.length}</span><span className="text-[15px] font-bold opacity-95">registrados</span></p>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/20 px-2.5 py-1.5 text-xs font-bold"><Icon name="clock" size={13} stroke={2.4} />Valor: muy pronto</span>
       </div>
+      <AyudaCapu />
       {reading > 0 && (
         <p className="g mt-3 rounded-[22px] px-4 py-3 text-sm text-navy">
           <b>{reading === 1 ? "Un equipo" : `${reading} equipos`}</b> {reading === 1 ? "se está leyendo" : "se están leyendo"}. Cuando termine, aparecerá en <b>Por revisar</b>. Recarga la pantalla para ver el avance.
         </p>
       )}
-      <div className="mt-3 flex flex-col gap-3">
-        {free > 0 && <Link href="/escanear" className="btn btn-copper w-full"><Icon name="scan" size={20} />Agregar un equipo</Link>}
-        {free > 0 && <p className="text-center text-xs text-muted">Escanea la etiqueta que va pegada al equipo, no la hoja del kit.</p>}
-        <Link href="/k/activar" className="btn btn-ghost w-full">{hasKit ? "Activar otro kit" : "Activar tu kit"}</Link>
-      </div>
-      <Link href="/servicios" className="g mt-3 flex items-center gap-3.5 rounded-[28px] py-3.5 pl-4 pr-3.5">
-        <span className="grid h-12 w-12 flex-none place-items-center rounded-full text-ink" style={{ background: "linear-gradient(145deg,#E9C7A3,#C18B58)" }}><Icon name="sparkle" size={24} /></span>
-        <span className="flex-1"><span className="block text-base font-extrabold">¿En qué te puedo ayudar?</span><span className="block text-[13px] text-muted">Estoy aquí para cuidar tus equipos.</span></span>
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-[rgba(24,59,86,.08)] text-navy"><Icon name="chevron" size={18} stroke={2.4} /></span>
-      </Link>
+      <Link href="/escanear" className="btn btn-copper mt-1 w-full"><Icon name="camera" size={20} />Agregar un equipo</Link>
       {attention > 0 && (
         <>
           <div className="mt-6 flex items-baseline justify-between"><h2 className="text-[19px] font-extrabold">Necesitan tu atención</h2></div>
