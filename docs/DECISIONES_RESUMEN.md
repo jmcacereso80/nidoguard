@@ -171,3 +171,5 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Pendiente: el manifiesto no tiene íconos todavía (`icons: []`); iPhone y Android los necesitan para instalar la app.
 
 - Inicio sin QR (2026-12-01): ya no se muestra "Activar otro kit" ni la leyenda de la etiqueta. "Agregar un equipo" usa cámara/foto. Capu (perrito guardián) abre la solicitud de servicio con "¿Ayuda con un equipo?". "Por revisar" vive en Equipos como dona (por revisar / leyéndose / al día). Las rutas /k/... y el escáner siguen existiendo; solo se quitaron de la pantalla de inicio.
+
+- Instalar la app (2026-12-01): ícono oficial IconV1 en `apps/web/public/icons` (192, 512, maskable, apple-touch, favicon) y en el manifiesto. Tarjeta "Instala NidoGuard" en Inicio: en Android/PC usa el botón nativo del navegador; en iPhone (solo Safari) muestra los pasos de Compartir → Agregar a pantalla de inicio. Se oculta si ya está instalada o se descartó hace menos de 14 días. Siempre abre la última versión porque no hay copias guardadas (service worker de retiro) y `Providers` recarga si `/version` cambia.

@@ -10,6 +10,7 @@ import { CreateHome } from "@/components/CreateHome";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { AyudaCapu } from "@/components/AyudaCapu";
+import { InstalarApp } from "@/components/InstalarApp";
 import { useMe } from "@/components/useHome";
 import { Asset, Kit, Space, useApi } from "@/lib/api";
 
@@ -100,6 +101,7 @@ export default function Inicio() {
           </Link>
         </>
       )}
+      <InstalarApp />
       {!!spaces.data?.length && (
         <>
           <h2 className="mt-6 text-[19px] font-extrabold">Mis espacios</h2>
