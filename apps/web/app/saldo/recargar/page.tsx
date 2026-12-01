@@ -36,7 +36,7 @@ export default function Recargar() {
             className={`min-h-12 rounded-[20px] px-3 text-[14px] font-extrabold ${metodo === k ? "bg-[#183B56] text-white" : "g"}`}>{t}</button>
         ))}
       </div>
-      <button onClick={() => pagar.mutate()} disabled={pagar.isPending} className="btn-primary mt-4 flex min-h-12 w-full items-center justify-center rounded-full text-[15px] font-extrabold">
+      <button onClick={() => pagar.mutate()} disabled={pagar.isPending} className="btn mt-4 flex min-h-12 w-full items-center justify-center rounded-full text-[15px] font-extrabold">
         {pagar.isPending ? "Abriendo el pago…" : `Pagar ${pesos(total(n, precio))}`}</button>
       <ErrorNote text={(pagar.error as ApiError | null)?.message ?? null} />
       <Note>Compras {creditos(n)}. Duran 12 meses y si un técnico no contesta, el crédito vuelve a tu saldo.{metodo === "oxxo" ? " Te damos una ficha para pagar en OXXO." : ""}</Note>

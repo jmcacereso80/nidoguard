@@ -42,7 +42,7 @@ export default function Planes() {
                 <li>Créditos extra a {pesos(p.credit_price)} cada uno</li>
               </ul>
               {p.code !== "free" && !es && (
-                <button onClick={() => elegir.mutate(p.code)} disabled={elegir.isPending} className="btn-primary mt-4 flex min-h-12 w-full items-center justify-center rounded-full text-[15px] font-extrabold">
+                <button onClick={() => elegir.mutate(p.code)} disabled={elegir.isPending} className="btn mt-4 flex min-h-12 w-full items-center justify-center rounded-full text-[15px] font-extrabold">
                   {actual?.code === "free" ? `Empezar con ${p.name}` : `Cambiar a ${p.name}`}</button>
               )}
             </section>

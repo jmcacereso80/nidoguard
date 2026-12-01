@@ -19,7 +19,7 @@ export default function Listo() {
         {oxxo ? (<>
           <p className="text-[17px] font-extrabold">Tu ficha está lista</p>
           <p className="text-sm text-muted">Págala en cualquier OXXO. Cuando llegue el pago, tus {creditos(oxxo.quantity)} aparecen en tu saldo. También te la mandamos por correo.</p>
-          <a href={oxxo.voucher_url} className="btn-primary flex min-h-12 items-center rounded-full px-6 text-[15px] font-extrabold">Ver mi ficha</a>
+          <a href={oxxo.voucher_url} className="btn flex min-h-12 items-center rounded-full px-6 text-[15px] font-extrabold">Ver mi ficha</a>
         </>) : (<>
           <p className="text-[17px] font-extrabold">{s ? `Ya tienes ${creditos(s.balance.total)}` : "Confirmando tu pago…"}</p>
           <p className="text-sm text-muted">Si todavía no ves tu saldo, en un momento se actualiza.</p>

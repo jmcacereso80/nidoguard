@@ -23,7 +23,7 @@ export default function Saldo() {
         <p className="text-[44px] font-extrabold leading-none tracking-tight">{s.balance.total}<span className="ml-2 text-[16px] font-bold text-muted">{s.balance.total === 1 ? "crédito" : "créditos"}</span></p>
         <p className="mt-1.5 text-[13px] text-muted">1 crédito = 1 cotización recibida. Si un técnico no contesta, te lo devolvemos.</p>
         {s.balance.vence_primero && s.balance.total > 0 && <p className="mt-1 text-[12.5px] text-muted">Los primeros vencen el {fechaCorta(s.balance.vence_primero)}.</p>}
-        <Link href="/saldo/recargar" className="btn-primary mt-4 flex min-h-12 items-center justify-center rounded-full px-5 text-[15px] font-extrabold">Recargar créditos</Link>
+        <Link href="/saldo/recargar" className="btn mt-4 flex min-h-12 items-center justify-center rounded-full px-5 text-[15px] font-extrabold">Recargar créditos</Link>
         {s.balance.total === 0 && s.balance.regalo === 0 && (
           <button onClick={() => regalo.mutate()} disabled={regalo.isPending} className="mt-2.5 min-h-11 w-full rounded-full text-[14px] font-extrabold text-[#8F5A1F]">Reclamar mis 3 cotizaciones de regalo</button>
         )}
