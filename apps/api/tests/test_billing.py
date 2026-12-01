@@ -166,3 +166,33 @@ def test_solo_se_mandan_los_correos_clave(monkeypatch):
     assert T.is_on("whatsapp_caido")  # los avisos internos para el equipo no se tocan
     for k in ("solicitud_recibida", "recarga_lista", "plan_activo", "kit_activado", "limite_plan", "sin_cotizaciones", "visita_rechazada", "post_visita"):
         assert not T.is_on(k)
+
+
+# ------------------------------------------------------------------ notificaciones push
+def test_push_avisa_y_el_correo_queda_de_respaldo(caso, db, monkeypatch):
+    from app.models import EmailOutbox, User
+    from app.services import emails, push
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "emails_enabled", True)
+    assert c.get("/push/config").json()["enabled"] is True
+    assert c.get("/push/status").json() == {"enabled": True, "subscribed": False, "devices": 0}
+    sub = {"endpoint": "https://push.example.test/abc-def-ghi-jkl-mno", "keys": {"p256dh": "BP" + "x" * 40, "auth": "a" * 12}}
+    assert c.post("/push/subscribe", json=sub).status_code == 201
+    assert c.post("/push/subscribe", json=sub).status_code == 201  # repetir no duplica
+    assert c.get("/push/status").json()["devices"] == 1
+    assert c.post("/push/subscribe", json={**sub, "endpoint": "http://inseguro.test/x" + "y" * 20}).status_code == 422
+    user = db.scalars(select(User).order_by(User.created_at.desc())).first()
+    ctx = {"rid": "r1", "equipo": "Cafetera", "n": 3}
+    # con dispositivo: sale push y el correo se omite
+    row = emails.queue(db, "cotizaciones_listas", "t1", user_id=user.id, context=ctx); db.flush()
+    push._fake.sent.clear()
+    emails.deliver(db, row, object())
+    assert row.status == "omitido" and "notificación" in row.reason
+    assert push._fake.sent and push._fake.sent[0][1]["url"] == "/servicios/r1" and "3 cotizaciones" in push._fake.sent[0][1]["title"]
+    # la visita confirmada si manda correo (lleva el evento de calendario)
+    assert push.notify(db, "visita_confirmada", {"rid": "r1"}, user.id) == 1 and "visita_confirmada" in push.KEEP_EMAIL
+    # sin dispositivo no hay push y el correo sale normal
+    assert c.post("/push/unsubscribe", json={"endpoint": sub["endpoint"]}).status_code == 200
+    assert push.notify(db, "cotizaciones_listas", ctx, user.id) == 0
+    # un correo que no es clave nunca manda push
+    assert push.notify(db, "comprobante", {}, user.id) == 0

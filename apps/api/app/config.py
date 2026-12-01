@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     email_provider: str = "fake"  # fake | smtp
     # Correos que si se mandan al usuario (los demas se quedan como aviso dentro de la app). Cambia la lista sin tocar codigo.
     email_templates_on: str = "bienvenida,cotizaciones_listas,visita_confirmada,recordatorio_visita,comprobante,garantia_por_vencer,resumen_cuidado"
+    # Notificaciones push (Web Push). Las llaves se generan una vez con py-vapid; la privada nunca sale del servidor.
+    push_provider: str = "fake"  # fake | webpush
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = ""  # mailto:...
     emails_enabled: bool = False  # interruptor general; apagado, no se registra ni se envia nada
     emails_allowlist: str = ""  # PRUEBAS: correos permitidos, separados por coma. Vacio = todos (produccion)
     email_from: str = "NidoGuard <hola@nidoguard.com>"

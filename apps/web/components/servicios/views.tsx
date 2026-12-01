@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { ErrorNote } from "@/components/Shell";
 import { useMe } from "@/components/useHome";
+import { PushAsk } from "@/components/PushAsk";
 import { CostoCreditos, useSaldo } from "@/components/servicios/CostoCreditos";
 import { costoSolicitud } from "@/lib/billing";
 import {
@@ -192,6 +193,7 @@ export function Progreso({ r, act, busy, onSee }: P & { onSee: () => void }) {
         <p className="mt-2 text-[12.5px] text-muted">Llevamos {p.done} de {p.total} llamadas. Solo llamamos de lunes a sábado, de 9:00 a 19:00.</p>
         <p className="mt-1 text-[12.5px] text-muted">{r.wait_until ? `Esperamos cotizaciones hasta el ${new Date(r.wait_until).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })}. ` : ""}Si alguna cotización no llega, te devolvemos ese crédito.</p>
       </div>
+      <PushAsk />
       {r.resumes_at && <div className="mt-3"><Callout icon="clock"><b>Seguimos {new Date(r.resumes_at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })}.</b> Ya es fuera de horario de llamadas; te avisamos aquí en cuanto haya cotizaciones.</Callout></div>}
       <Label>Llamadas</Label>
       <div className="g rounded-[26px] px-4 py-1">

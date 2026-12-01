@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Shell, Card, ErrorNote } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
+import { PushAsk, PushToggle } from "@/components/PushAsk";
 import { useApi } from "@/lib/api";
 
 type Prefs = { recordatorios: boolean; comercial: boolean };
@@ -31,6 +32,8 @@ export default function Avisos() {
 
   return (
     <Shell title="Avisos por correo" subtitle="Elige cuáles quieres recibir" back="/hogar">
+      <PushAsk motivo="en este dispositivo" />
+      <div className="mb-2 flex justify-center"><PushToggle /></div>
       <Card>
         <p className="flex items-center gap-2 text-[15px] font-extrabold"><Icon name="lock" size={18} stroke={2.4} />Siempre te los mandamos</p>
         <p className="mt-1 text-[13px] leading-snug text-muted">Las cotizaciones, la confirmación de tus visitas, los recordatorios de tu cita y lo de tu cuenta. Son parte de lo que pediste y no se pueden apagar.</p>

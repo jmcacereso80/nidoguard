@@ -694,3 +694,16 @@ class StripeEvent(Base):
     id: Mapped[str] = mapped_column(String(100), primary_key=True)
     type: Mapped[str] = mapped_column(String(80))
     processed_at: Mapped[datetime] = now()
+
+
+class PushSubscription(Base):
+    """Un dispositivo (navegador o app instalada) de una persona que acepto recibir notificaciones."""
+    __tablename__ = "push_subscriptions"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

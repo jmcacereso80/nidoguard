@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import EmailOutbox, EmailPreference, EmailSuppression, Membership, ServiceAppointment, User
 from . import email_templates as T
+from . import push
 from .email_sender import Attachment, EmailSender, OutMessage, get_sender
 from .people import given_name
 
@@ -171,6 +172,8 @@ def deliver(db: Session, row: EmailOutbox, sender: EmailSender) -> None:
     if not enabled():
         return
     user = db.get(User, row.user_id) if row.user_id else None
+    if user and row.template in push.MESSAGES and push.notify(db, row.template, row.context or {}, user.id) and row.template not in push.KEEP_EMAIL:
+        return _skip(row, "ya se avisó por notificación")  # el correo es el respaldo: solo sale si no hubo a quien avisar por push
     if row.to_email:
         addr = row.to_email.strip().lower()
     elif user:
