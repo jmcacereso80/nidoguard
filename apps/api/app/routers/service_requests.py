@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..db import get_db
+from ..db import SessionLocal, get_db
 from ..models import Organization, ServiceAppointment, ServiceQuote, ServiceRequest, User
 from ..security import current_org, current_user
 from ..services import billing, call_results
@@ -83,6 +83,17 @@ def _req(db: Session, org: Organization, request_id: uuid.UUID, advance: bool = 
     return r
 
 
+def _avanzar_en_segundo_plano(request_id: uuid.UUID, org_id: uuid.UUID) -> None:
+    """Corre despues de responder: la lectura no espera a las llamadas ni a los mensajes. Usa su propia sesion."""
+    with SessionLocal() as db:
+        r = db.scalar(select(ServiceRequest).where(ServiceRequest.id == request_id, ServiceRequest.organization_id == org_id))
+        if r is None:
+            return
+        F.advance_fake(db, r)
+        call_results.settle(db, r, get_voice())
+        db.commit()
+
+
 def _buscar_linea(bg: BackgroundTasks, db: Session, r: ServiceRequest, finder: LineFinder) -> None:
     """Si la solicitud va con el fabricante, busca en segundo plano la linea de servicio de la marca (una vez por marca)."""
     if r.route != "fabricante" or not r.asset_id:
@@ -121,8 +132,10 @@ def list_requests(org: Organization = Depends(current_org), db: Session = Depend
 
 
 @router.get("/service-requests/{request_id}")
-def get_request(request_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
-    return F.request_out(db, _req(db, org, request_id))
+def get_request(request_id: uuid.UUID, bg: BackgroundTasks, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    r = _req(db, org, request_id, advance=False)  # responde al instante con lo que hay
+    bg.add_task(_avanzar_en_segundo_plano, r.id, org.id)
+    return F.request_out(db, r)
 
 
 @router.post("/service-requests/{request_id}/scope")
@@ -217,8 +230,9 @@ def cancel(request_id: uuid.UUID, org: Organization = Depends(current_org), db: 
 
 
 @router.get("/service-requests/{request_id}/quotes/{quote_id}")
-def get_quote(request_id: uuid.UUID, quote_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
-    r = _req(db, org, request_id)
+def get_quote(request_id: uuid.UUID, quote_id: uuid.UUID, bg: BackgroundTasks, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    r = _req(db, org, request_id, advance=False)
+    bg.add_task(_avanzar_en_segundo_plano, r.id, org.id)
     q = db.scalar(select(ServiceQuote).where(ServiceQuote.id == quote_id, ServiceQuote.request_id == r.id))
     if not q:
         raise HTTPException(404, "No encontramos esa cotización.")

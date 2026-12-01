@@ -96,3 +96,20 @@ def cobros_de_prueba(monkeypatch):
     """Las pruebas usan el cobro de prueba aunque el .env apunte a Stripe real."""
     from app.config import get_settings
     monkeypatch.setattr(get_settings(), "stripe_provider", "fake")
+
+
+@pytest.fixture(autouse=True)
+def lectura_como_la_pantalla(monkeypatch):
+    """La app ya no avanza al leer la solicitud: avanza en segundo plano y la pantalla vuelve a pedirla cada pocos segundos.
+    Las pruebas imitan esa segunda consulta: cada lectura de solicitud se hace dos veces y se devuelve la segunda."""
+    import re
+    from starlette.testclient import TestClient
+    original = TestClient.get
+    patron = re.compile(r"^/service-requests/[^/?]+(/quotes/[^/?]+)?/?$")
+
+    def get_con_segunda_lectura(self, url, *args, **kwargs):
+        if isinstance(url, str) and patron.match(url.split("?")[0]):
+            original(self, url, *args, **kwargs)
+        return original(self, url, *args, **kwargs)
+
+    monkeypatch.setattr(TestClient, "get", get_con_segunda_lectura)
