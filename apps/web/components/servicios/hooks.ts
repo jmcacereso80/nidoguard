@@ -17,6 +17,6 @@ export function useRequestAction(id: string) {
   const api = useApi(); const qc = useQueryClient();
   return useMutation({
     mutationFn: (a: { path: string; body?: unknown }) => api<ServiceRequest>(a.path.replace("{id}", id), { method: "POST", body: a.body ? JSON.stringify(a.body) : undefined }),
-    onSuccess: (d) => { qc.setQueryData(["svc", id], d); qc.invalidateQueries({ queryKey: ["svc-list"] }); },
+    onSuccess: (d) => { qc.setQueryData(["svc", id], d); qc.invalidateQueries({ queryKey: ["svc-list"] }); qc.invalidateQueries({ queryKey: ["billing"] }); },
   });
 }

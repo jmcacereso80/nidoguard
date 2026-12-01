@@ -23,3 +23,14 @@ export const MOV_LABEL: Record<string, string> = { ingreso: "Créditos agregados
 export const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
 /** Ahorro anual al elegir pago anual frente a 12 meses. */
 export const ahorroAnual = (p: CatalogPlan) => p.monthly * 12 - p.annual;
+
+/** Lo que cuesta pedir `meta` cotizaciones con el saldo y el plan actuales. Un crédito = una cotización recibida; lo que no llega se devuelve. */
+export function costoSolicitud(s: Pick<Summary, "balance" | "enforced" | "limits">, meta: number) {
+  const faltan = Math.max(0, meta - s.balance.total);
+  const topePlan = s.limits.max_por_solicitud;
+  return {
+    cobra: s.enforced, creditos: meta, faltan, excedePlan: meta > topePlan, topePlan,
+    recargaSugerida: Math.min(CREDIT_MAX, Math.max(CREDIT_MIN, faltan)),
+    mensaje: `Esta búsqueda usa hasta ${creditos(meta)}`,
+  };
+}

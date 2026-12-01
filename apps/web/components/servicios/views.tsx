@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { ErrorNote } from "@/components/Shell";
 import { useMe } from "@/components/useHome";
+import { CostoCreditos, useSaldo } from "@/components/servicios/CostoCreditos";
+import { costoSolicitud } from "@/lib/billing";
 import {
   Actions, Callout, Chip, ConsentCheck, Hero, Hr, KV, Label, NoCobro, Note, Steps, Summary, TextLink, Timeline,
 } from "./ui";
@@ -55,6 +57,9 @@ export function Confirmar({ r, act, busy, err }: P) {
   const falla = r.origin === "libre";
   const puedeFabricante = !!r.asset_id;
   const sitios = (useMe().data?.home?.properties ?? []).filter((p) => p.address?.complete);
+  const saldo = useSaldo().data;
+  const costo = saldo ? costoSolicitud(saldo, meta) : null;
+  const sinCreditos = !!costo && costo.cobra && (costo.faltan > 0 || costo.excedePlan);
   return (
     <div>
       <div className="g mt-3 rounded-[26px] p-4">
@@ -92,22 +97,24 @@ export function Confirmar({ r, act, busy, err }: P) {
       <div role="radiogroup" aria-label="Cuántas cotizaciones quieres" className="grid min-w-0 grid-cols-3 gap-2">
         {COTIZACIONES.map((n) => {
           const sel = meta === n;
+          const sobrePlan = !!saldo?.enforced && n > saldo.limits.max_por_solicitud;
           return (
-            <button key={n} type="button" role="radio" aria-checked={sel} onClick={() => setMeta(n)}
-              className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center rounded-[22px] px-2 py-2 text-[20px] font-extrabold transition ${sel ? "gd" : "g text-navy"}`}>
+            <button key={n} type="button" role="radio" aria-checked={sel} aria-disabled={sobrePlan} disabled={sobrePlan} onClick={() => setMeta(n)}
+              className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center rounded-[22px] px-2 py-2 text-[20px] font-extrabold transition disabled:opacity-45 ${sel ? "gd" : "g text-navy"}`}>
               {sel && <span aria-hidden className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-white text-[12px] font-extrabold text-navy">✓</span>}
               {n}<span className={`text-[11.5px] font-semibold ${sel ? "text-white/85" : "text-muted"}`}>{COTIZACIONES_NOTA[n]}</span>
             </button>
           );
         })}
       </div>
-      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Con más cotizaciones comparas mejor, pero tarda un poco más.</p>
+      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Con más cotizaciones comparas mejor, pero tarda un poco más.{saldo?.enforced && saldo.limits.max_por_solicitud < 10 ? <> Con tu plan {saldo.plan.name} puedes pedir hasta {saldo.limits.max_por_solicitud}. <Link href="/plan" className="font-extrabold underline">Ver planes</Link></> : null}</p>
+      <CostoCreditos meta={meta} saldo={saldo} />
       <Steps items={[["phone", "Un asistente virtual llama o escribe a técnicos cercanos por ti."], ["list", `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
       <div className="mt-4"><NoCobro /></div>
       <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard llame o escriba por WhatsApp de mi parte. Tú verás solo un extracto de lo que dijo el técnico, sin su nombre ni sus datos; no compartimos la grabación ni la conversación.</ConsentCheck>
       <ErrorNote text={err} />
       <Actions>
-        <Btn disabled={busy || !ok || !r.address_complete} onClick={() => act("/service-requests/{id}/start", { consent: ok, target_quotes: meta })}><Icon name="phone" size={19} stroke={2.2} />Buscar cotizaciones</Btn>
+        <Btn disabled={busy || !ok || !r.address_complete || sinCreditos} onClick={() => act("/service-requests/{id}/start", { consent: ok, target_quotes: meta })}><Icon name="phone" size={19} stroke={2.2} />Buscar cotizaciones</Btn>
         {puedeFabricante && <TextLink onClick={() => act("/service-requests/{id}/scope", { route: "fabricante" })}>Prefiero llevarlo al fabricante</TextLink>}
         <ConfirmLink kind="solicitud" onConfirm={() => act("/service-requests/{id}/cancel")}>Cancelar solicitud</ConfirmLink>
       </Actions>
@@ -168,6 +175,7 @@ export function Progreso({ r, act, busy, onSee }: P & { onSee: () => void }) {
         <div role="progressbar" aria-valuemin={0} aria-valuemax={p.target} aria-valuenow={p.got} aria-label="Cotizaciones recibidas" className="mt-3 h-2.5 overflow-hidden rounded-full bg-navy/10">
           <div className="h-full rounded-full" style={{ width: `${p.pct}%`, background: "linear-gradient(90deg,#7399B5,#183B56)" }} /></div>
         <p className="mt-2 text-[12.5px] text-muted">Llevamos {p.done} de {p.total} llamadas. Solo llamamos de lunes a sábado, de 9:00 a 19:00.</p>
+        <p className="mt-1 text-[12.5px] text-muted">Si alguna cotización no llega, te devolvemos ese crédito.</p>
       </div>
       {r.resumes_at && <div className="mt-3"><Callout icon="clock"><b>Seguimos {new Date(r.resumes_at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })}.</b> Ya es fuera de horario de llamadas; te avisamos aquí en cuanto haya cotizaciones.</Callout></div>}
       <Label>Llamadas</Label>
@@ -218,6 +226,7 @@ export function SinRespuesta({ r, act, busy, err }: P) {
         <p className="mt-3 text-[20px] font-extrabold">Hoy nadie cotizó</p>
         <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{calls.length === 0 ? "No encontramos técnicos para este equipo en tu zona." : `Llamamos a ${calls.length} técnicos. ${no} no contestaron${rech ? ` y ${rech} no dan servicio a este equipo` : ""}.`}</p>
       </div>
+      <p className="mx-1 mt-3 text-[13px] leading-snug text-muted">No se te cobró nada: los créditos de esta búsqueda ya volvieron a tu saldo. Si buscas más lejos, se vuelven a usar y, si nadie cotiza, regresan.</p>
       <ErrorNote text={err} />
       <Actions>
         {r.radius_km < 25 && <Btn disabled={busy} onClick={() => act("/service-requests/{id}/expand")}><Icon name="pin" size={19} />Buscar hasta 25 km</Btn>}
