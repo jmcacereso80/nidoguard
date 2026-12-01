@@ -23,7 +23,7 @@ Q-007 métodos de login (hoy: lo que Clerk ofrezca) · Q-010 Prefect Cloud o pro
 Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit reclamado → crea hogar → escanea etiqueta dentro de la app → foto de placa + nombre + ubicación → lectura en segundo plano → "Por confirmar". Con cuenta: sin sesión inicia sesión y regresa; compra otro kit y lo reclama directo; etiqueta disponible de su kit se vincula; etiqueta vinculada abre el expediente; etiqueta ajena no muestra nada privado. En iPhone, Safari y la PWA no comparten sesión: guiar la instalación tras reclamar el kit.
 
 ## Cotizar y agendar servicio (2026-11-26)
-- **NidoGuard no cobra por el servicio.** El pago es directo entre la persona y el técnico.
+- **NidoGuard no cobra por el servicio.** El pago es directo entre la persona y el técnico. (Matiz 2026-12-01: sí se venden las cotizaciones comparadas mediante créditos, no la conexión ni el trabajo; ver Planes y precios v1.)
 - **Cotizaciones anónimas:** al técnico se le da la zona (colonia y ciudad), nunca la dirección ni el nombre de la persona.
 - **Llamadas en oleadas de 3, hasta 5 cotizaciones:** se detiene al llegar a 5.
 - **Todo apagado por defecto:** `CALLS_ENABLED=false`. Solo se marca a `CALLS_ALLOWLIST` mientras se prueba.
@@ -152,3 +152,8 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Confirmado con la llave de pruebas (`DIDIT_API_KEY_SANDBOX`, 2026-11-30): crear sesión (`workflow_id`, `vendor_data`, `language`) responde 201 con `session_id` y `url`. Flujo elegido: "Basic KYC" (INE + prueba de vida + comparación de cara, sin AML). Documentos de México aceptados (según la documentación de Didit, decisión 2026-11-30): credencial INE (las tres generaciones), pasaporte mexicano, licencia de conducir (32 estatales), cédula profesional (solo complementaria), CURP (se contrasta con RENAPO) y FMM (visitantes extranjeros). A la gente se le dice "INE, pasaporte o licencia". Pendiente: confirmar en la consola de Didit que el flujo Basic KYC tenga esos documentos activos, y el aviso real (falta el secreto del webhook).
 - Pendiente: mensaje de texto (SMS) real (hoy no hay proveedor); que el asistente de voz pida el número en la llamada (hay que agregarlo a su guion en Retell); plantilla aprobada de Meta para el mensaje cuando pasemos a la API oficial de WhatsApp.
 - Pruebas: con un solo técnico de prueba (tú), `python -m admin.proveedores sello --telefono <n>` muestra si tiene sello y `quitar-sello` se lo quita para repetir el proceso normal (el sello queda como vencido; las visitas ya confirmadas no cambian).
+
+
+## Planes y precios v1 (2026-12-01)
+- Free $0 (3 equipos), Plus $249/año o $32/mes (20 equipos, 6 créditos/año), Concierge $795/año o $99/mes (50 equipos, 15 créditos/año). Mensual ≈50% más caro que anual. Crédito extra: Free $35, Plus $32, Concierge $30; recarga mínima 3, máxima 50, sin paquetes. Detalle y pendientes en `docs/PLANES_Y_PRECIOS.md`.
+- Stripe (modo de prueba) ya tiene 3 productos y 7 precios; Checkout probado para recarga y ambos planes. Falta webhook, saldo de créditos en BD y pantallas reales.
