@@ -426,6 +426,8 @@ def apply_quote(db: Session, req: ServiceRequest, call: ServiceCall, draft: Quot
         confidence={"precio": round(draft.confidence_price, 2), "alcance": round(draft.confidence_scope, 2)})
     db.add(q)
     p.quotes_given += 1
+    if req.status == "sin_respuesta":  # una cotización que llega tarde reabre la solicitud: no puede quedar como 'nadie cotizó'
+        req.status = "lista"
     return q
 
 
