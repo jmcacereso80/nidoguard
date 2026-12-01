@@ -35,3 +35,12 @@ Todos los precios en MXN con IVA incluido. Stripe en modo de prueba; ofertas cre
 - Registro de seriales (no borrable; marca+modelo+serial; "dar de baja"; traspaso; cuidar LFPDPPP).
 - Si las direcciones dejan de ser límite y solo cuenta el límite de equipos (propuesta en lienzo "Propiedades").
 - Revisión legal: Profeco, LFPDPPP, vigencia de créditos, reembolsos.
+
+## Implementación (fase-planes-precios)
+- API: `app/services/plans.py` (catálogo), `billing.py` (saldo por bloques con vencimiento, apartar/devolver créditos, regalo, avisos de Stripe), `stripe_client.py` (real y falso), `routers/billing.py`.
+- Rutas: `GET /billing/plans`, `GET /billing/summary`, `POST /billing/credits/checkout` (3 a 50, tarjeta u OXXO), `POST /billing/subscription/checkout` (alta o cambio con prorrateo), `POST /billing/subscription/cancel`, `POST /billing/portal`, `POST /billing/gift`, `POST /webhooks/stripe` (firma + un solo procesamiento por id de aviso).
+- Se apartan los créditos de la meta al iniciar o ampliar una solicitud y se devuelven los de cotizaciones que no llegaron (también al cancelar). Solo con `BILLING_ENFORCED=true`; si no, todo sigue gratis.
+- Variables (solo nombres): `STRIPE_PROVIDER` (fake|stripe), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `BILLING_ENFORCED`.
+- Eventos del webhook a activar en Stripe: `checkout.session.completed|expired|async_payment_succeeded|async_payment_failed`, `customer.subscription.created|updated|deleted`, `invoice.paid`, `invoice.payment_failed`.
+- Correos nuevos (sin costos de llamadas ni costos internos): recarga_lista, recarga_oxxo, plan_activo, pago_fallido, creditos_devueltos.
+- Web: `/saldo`, `/saldo/recargar`, `/saldo/listo`, `/plan`; entrada desde Mi casa.

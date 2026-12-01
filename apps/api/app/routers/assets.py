@@ -11,7 +11,7 @@ from ..models import (
     ReadingStatus, SmartTag, Space, Property, TagStatus, User,
 )
 from ..security import current_org, current_user
-from ..services import care as care_service, manuales, readings, service_contacts
+from ..services import billing, care as care_service, manuales, readings, service_contacts
 from ..services.providers import to_e164_mx
 from ..services.storage import ALLOWED_TYPES, MAX_BYTES, Storage, get_storage
 
@@ -70,6 +70,7 @@ def _out(a: EquipmentAsset):
 @router.post("", status_code=201)
 def create_asset(body: AssetIn, user: User = Depends(current_user), org: Organization = Depends(current_org),
                  db: Session = Depends(get_db), storage: Storage = Depends(get_storage)):
+    billing.check_limit(db, org, "equipos")  # el plan manda: Free 3, Plus 20, Concierge 50 (solo con BILLING_ENFORCED)
     tag = db.scalar(select(SmartTag).where(SmartTag.token == body.tag_token.strip().upper()).with_for_update())
     if not tag or tag.organization_id != org.id:
         raise HTTPException(404, "Esta etiqueta no está disponible en tu hogar.")

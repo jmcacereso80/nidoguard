@@ -1,0 +1,341 @@
+"""Planes, creditos y cobros. Una sola regla de oro: el saldo sale de los bloques (`credit_lots`) y cada cambio queda en el libro
+(`credit_movements`). Un credito = una cotizacion recibida. Al pedir cotizaciones se apartan los creditos de la meta y, cuando la
+busqueda termina, se devuelven los que no se usaron (tecnico que no contesto, cancelacion). Todo esto solo aplica con BILLING_ENFORCED=true.
+Los correos de aqui nunca llevan costos de llamadas ni costos internos: solo lo que la persona compro o recibio."""
+import hashlib
+import logging
+from datetime import datetime, timedelta, timezone
+
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from ..config import get_settings
+from ..models import (CreditLot, CreditMovement, EquipmentAsset, Membership, Organization, Property, Purchase, ServiceQuote, ServiceRequest,
+                      StripeEvent, Subscription, User)
+from . import emails, plans
+
+log = logging.getLogger("nidoguard.billing")
+ACTIVE_STATUSES = ("buscando", "lista", "sin_respuesta", "sin_cita")  # solicitudes que cuentan contra el tope de "activas"
+SETTLED = ("lista", "sin_respuesta", "sin_cita", "agendada", "terminada", "cancelada")  # la busqueda ya termino
+SUB_STATES = {"active": "activa", "trialing": "activa", "past_due": "pago_pendiente", "unpaid": "pago_pendiente", "canceled": "cancelada"}
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def enforced() -> bool:
+    return get_settings().billing_enforced
+
+
+def _add_months(d: datetime, months: int) -> datetime:
+    y, m = divmod(d.month - 1 + months, 12)
+    year, month = d.year + y, m + 1
+    day = min(d.day, [31, 29 if year % 4 == 0 and (year % 100 or year % 400 == 0) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1])
+    return d.replace(year=year, month=month, day=day)
+
+
+# ------------------------------------------------------------------ plan
+def subscription_of(db: Session, org) -> Subscription | None:
+    return db.scalar(select(Subscription).where(Subscription.organization_id == org.id))
+
+
+def plan_of(db: Session, org) -> plans.Plan:
+    sub = subscription_of(db, org)
+    return plans.get(sub.plan) if sub and sub.status in ("activa", "pago_pendiente") else plans.get("free")
+
+
+def usage(db: Session, org) -> dict:
+    equipos = db.scalar(select(func.count()).select_from(EquipmentAsset).where(EquipmentAsset.organization_id == org.id)) or 0
+    direcciones = db.scalar(select(func.count()).select_from(Property).where(Property.organization_id == org.id)) or 0
+    activas = db.scalar(select(func.count()).select_from(ServiceRequest).where(ServiceRequest.organization_id == org.id,
+                                                                              ServiceRequest.status.in_(ACTIVE_STATUSES))) or 0
+    return {"equipos": equipos, "direcciones": direcciones, "solicitudes_activas": activas}
+
+
+def check_limit(db: Session, org, what: str) -> None:
+    """what: equipos | direcciones. Solo con BILLING_ENFORCED. Lanza 402 con un mensaje claro y a donde ir."""
+    if not enforced():
+        return
+    p, u = plan_of(db, org), usage(db, org)
+    limite = {"equipos": p.equipment, "direcciones": p.properties}[what]
+    if u[what] >= limite:
+        raise HTTPException(402, {"codigo": "limite_plan", "que": what, "limite": limite,
+                                  "mensaje": f"Tu plan {p.name} incluye {limite} {what}. Para agregar más, cambia de plan."})
+
+
+# ------------------------------------------------------------------ saldo
+def expire_due(db: Session, org_id) -> None:
+    for lot in db.scalars(select(CreditLot).where(CreditLot.organization_id == org_id, CreditLot.remaining > 0, CreditLot.expires_at <= _now())):
+        db.add(CreditMovement(organization_id=org_id, lot_id=lot.id, kind="vencimiento", delta=-lot.remaining, note="Vencieron"))
+        lot.remaining = 0
+
+
+def _live_lots(db: Session, org_id) -> list[CreditLot]:
+    return list(db.scalars(select(CreditLot).where(CreditLot.organization_id == org_id, CreditLot.remaining > 0, CreditLot.expires_at > _now())
+                           .order_by(CreditLot.expires_at, CreditLot.created_at)))
+
+
+def balance(db: Session, org) -> dict:
+    expire_due(db, org.id)
+    lots = _live_lots(db, org.id)
+    por = {"compra": 0, "plan": 0, "regalo": 0, "ajuste": 0}
+    for l in lots:
+        por[l.source] = por.get(l.source, 0) + l.remaining
+    nxt = min((l.expires_at for l in lots), default=None)
+    return {"total": sum(por.values()), "compra": por["compra"], "plan": por["plan"], "regalo": por["regalo"], "ajuste": por["ajuste"],
+            "vence_primero": nxt.isoformat() if nxt else None}
+
+
+def grant(db: Session, org_id, source: str, amount: int, *, purchase=None, subscription=None, note: str | None = None,
+          months: int = plans.CREDIT_VALID_MONTHS) -> CreditLot | None:
+    if amount <= 0:
+        return None
+    lot = CreditLot(organization_id=org_id, source=source, amount=amount, remaining=amount, expires_at=_add_months(_now(), months),
+                    purchase_id=purchase.id if purchase else None, subscription_id=subscription.id if subscription else None, note=note)
+    db.add(lot)
+    db.flush()
+    db.add(CreditMovement(organization_id=org_id, lot_id=lot.id, kind="ingreso", delta=amount, note=note))
+    return lot
+
+
+def _net_used(db: Session, req_id) -> int:
+    """Creditos que hoy cuesta una solicitud: usos menos devoluciones."""
+    return -(db.scalar(select(func.coalesce(func.sum(CreditMovement.delta), 0)).where(CreditMovement.request_id == req_id)) or 0)
+
+
+def _received(db: Session, req_id) -> int:
+    return db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req_id, ServiceQuote.declined.is_(False))) or 0
+
+
+def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
+    """Aparta los creditos de la meta de cotizaciones. Con la ruta del fabricante no se gasta nada."""
+    if not enforced() or req.route != "tecnico":
+        return
+    p = plan_of(db, org)
+    if req.target_quotes > p.max_per_request:
+        raise HTTPException(402, {"codigo": "limite_plan", "que": "cotizaciones_por_solicitud", "limite": p.max_per_request,
+                                  "mensaje": f"Con tu plan {p.name} puedes pedir hasta {p.max_per_request} cotizaciones por solicitud."})
+    activas = db.scalar(select(func.count()).select_from(ServiceRequest).where(
+        ServiceRequest.organization_id == org.id, ServiceRequest.status.in_(ACTIVE_STATUSES), ServiceRequest.id != req.id)) or 0
+    if activas >= p.active_requests:
+        raise HTTPException(402, {"codigo": "limite_plan", "que": "solicitudes_activas", "limite": p.active_requests,
+                                  "mensaje": f"Tu plan {p.name} permite {p.active_requests} solicitudes a la vez. Espera a que termine una."})
+    need = req.target_quotes - _net_used(db, req.id)
+    if need <= 0:
+        return
+    expire_due(db, org.id)
+    lots = _live_lots(db, org.id)
+    saldo = sum(l.remaining for l in lots)
+    if saldo < need:
+        raise HTTPException(402, {"codigo": "creditos_insuficientes", "saldo": saldo, "faltan": need - saldo, "minimo_recarga": plans.CREDIT_MIN,
+                                  "mensaje": f"Te {'falta' if need - saldo == 1 else 'faltan'} {need - saldo} {'crédito' if need - saldo == 1 else 'créditos'} para esta solicitud."})
+    for lot in lots:
+        if need <= 0:
+            break
+        take = min(lot.remaining, need)
+        lot.remaining -= take
+        need -= take
+        db.add(CreditMovement(organization_id=org.id, lot_id=lot.id, request_id=req.id, kind="uso", delta=-take, note="Cotizaciones pedidas"))
+
+
+def settle(db: Session, req: ServiceRequest) -> int:
+    """Cuando la busqueda termina, devuelve los creditos de las cotizaciones que no llegaron. Se puede llamar muchas veces."""
+    if not enforced() or req.route != "tecnico" or req.status not in SETTLED:
+        return 0
+    net = _net_used(db, req.id)
+    refund = net - min(_received(db, req.id), req.target_quotes)
+    if refund <= 0:
+        return 0
+    usos = list(db.scalars(select(CreditMovement).where(CreditMovement.request_id == req.id, CreditMovement.kind == "uso").order_by(CreditMovement.created_at.desc())))
+    back = refund
+    for m in usos:
+        if back <= 0:
+            break
+        give = min(-m.delta, back)
+        lot = db.get(CreditLot, m.lot_id)
+        if lot.expires_at <= _now():  # el bloque ya vencio: la devolucion se guarda 30 dias para que se alcance a usar
+            lot = grant(db, req.organization_id, "ajuste", give, note="Devolución", months=1)
+        else:
+            lot.remaining += give
+            db.add(CreditMovement(organization_id=req.organization_id, lot_id=lot.id, request_id=req.id, kind="devolucion", delta=give, note="Cotizaciones que no llegaron"))
+        back -= give
+    emails.queue(db, "creditos_devueltos", f"devolucion:{req.id}:{net}", user_id=req.created_by,
+                 context={"rid": str(req.id), "equipo": req.equipment_label or "tu equipo", "n": refund})
+    return refund
+
+
+# ------------------------------------------------------------------ regalo
+def claim_gift(db: Session, org, user: User) -> int:
+    """Un regalo de 3 cotizaciones por persona (por telefono)."""
+    if not user.phone_e164:
+        raise HTTPException(422, {"codigo": "falta_telefono", "mensaje": "Agrega tu teléfono para recibir tu regalo."})
+    marca = "regalo:" + hashlib.sha256(user.phone_e164.encode()).hexdigest()[:20]
+    if db.scalar(select(CreditLot.id).where(CreditLot.note == marca)):
+        raise HTTPException(409, {"codigo": "regalo_usado", "mensaje": "Ese teléfono ya recibió su regalo."})
+    grant(db, org.id, "regalo", 3, note=marca)
+    return 3
+
+
+# ------------------------------------------------------------------ compras
+def owner_user_id(db: Session, org_id):
+    return db.scalar(select(Membership.user_id).where(Membership.organization_id == org_id).order_by(Membership.created_at))
+
+
+def _purchase_by(db: Session, **kw) -> Purchase | None:
+    return db.scalar(select(Purchase).filter_by(**kw))
+
+
+def fulfill_credits(db: Session, p: Purchase) -> None:
+    if p.status == "pagada" or p.kind != "creditos":
+        return
+    p.status, p.paid_at = "pagada", _now()
+    db.flush()
+    grant(db, p.organization_id, "compra", p.quantity or 0, purchase=p, note="Recarga")
+    uid = p.created_by or owner_user_id(db, p.organization_id)
+    emails.queue(db, "recarga_lista", f"recarga:{p.id}", user_id=uid, context={"n": p.quantity, "total": balance(db, db.get(Organization, p.organization_id))["total"]})
+    emails.queue(db, "comprobante", f"comprobante:{p.id}", user_id=uid,
+                 context={"concepto": f"Recarga de {p.quantity} créditos", "monto": (p.amount_cents or 0) / 100, "referencia": f"NG-{str(p.id)[:8].upper()}"})
+
+
+def _org_for(db: Session, obj: dict) -> Organization | None:
+    oid = (obj.get("metadata") or {}).get("organization_id")
+    org = db.get(Organization, oid) if oid else None
+    if not org and obj.get("customer"):
+        org = db.scalar(select(Organization).where(Organization.stripe_customer_id == obj["customer"]))
+    return org
+
+
+def on_checkout_session(db: Session, session: dict, stripe, event: str) -> None:
+    p = _purchase_by(db, stripe_session_id=session.get("id"))
+    if session.get("mode") != "payment" or not p:
+        return
+    pi = session.get("payment_intent")
+    if pi:
+        p.stripe_payment_intent = pi
+    if event == "checkout.session.expired":
+        if p.status == "pendiente":
+            p.status = "vencida"
+        return
+    if event == "checkout.session.async_payment_failed":
+        p.status = "fallida"
+        emails.queue(db, "pago_fallido", f"fallo:{p.id}", user_id=p.created_by or owner_user_id(db, p.organization_id), context={"concepto": f"Recarga de {p.quantity} créditos"})
+        return
+    if session.get("payment_status") == "paid":
+        fulfill_credits(db, p)
+    elif p.method == "oxxo" and pi and not p.voucher_url:  # ficha de OXXO: ya se genero, falta que la persona pague
+        d = ((stripe.payment_intent(pi).get("next_action") or {}).get("oxxo_display_details") or {})
+        p.voucher_url = d.get("hosted_voucher_url")
+        if d.get("expires_after"):
+            p.expires_at = datetime.fromtimestamp(int(d["expires_after"]), timezone.utc)
+        emails.queue(db, "recarga_oxxo", f"oxxo:{p.id}", user_id=p.created_by or owner_user_id(db, p.organization_id),
+                     context={"n": p.quantity, "ficha": p.voucher_url, "vence": p.expires_at.isoformat() if p.expires_at else None})
+
+
+# ------------------------------------------------------------------ suscripciones
+def _period(sub: dict) -> tuple[datetime | None, datetime | None]:
+    item = ((sub.get("items") or {}).get("data") or [{}])[0]
+    ini = sub.get("current_period_start") or item.get("current_period_start")
+    fin = sub.get("current_period_end") or item.get("current_period_end")
+    f = lambda t: datetime.fromtimestamp(int(t), timezone.utc) if t else None  # noqa: E731
+    return f(ini), f(fin)
+
+
+def on_subscription(db: Session, s: dict, event: str) -> Subscription | None:
+    org = _org_for(db, s)
+    if not org:
+        log.warning("Suscripcion de Stripe sin hogar conocido")
+        return None
+    item = ((s.get("items") or {}).get("data") or [{}])[0]
+    found = plans.by_lookup((item.get("price") or {}).get("lookup_key"))
+    sub = subscription_of(db, org)
+    status = "cancelada" if event == "customer.subscription.deleted" else SUB_STATES.get(s.get("status"))
+    if status is None:  # incomplete, incomplete_expired, paused: todavia no hay plan
+        return sub
+    if not found and not sub:
+        return None
+    if not sub:
+        sub = Subscription(organization_id=org.id, plan=found[0].code, interval=found[1], status=status)
+        db.add(sub)
+    if found:
+        sub.plan, sub.interval, sub.price_lookup_key = found[0].code, found[1], item["price"]["lookup_key"]
+    sub.status, sub.stripe_subscription_id = status, s.get("id")
+    sub.cancel_at_period_end = bool(s.get("cancel_at_period_end"))
+    sub.current_period_start, sub.current_period_end = _period(s)
+    db.flush()
+    if status == "pago_pendiente":
+        emails.queue(db, "pago_fallido", f"fallo_plan:{sub.id}:{sub.current_period_end}", user_id=owner_user_id(db, org.id),
+                     context={"concepto": f"Tu plan {plans.get(sub.plan).name}"})
+    return sub
+
+
+def on_invoice_paid(db: Session, inv: dict) -> None:
+    sub_id = inv.get("subscription") or (((inv.get("parent") or {}).get("subscription_details") or {}).get("subscription"))
+    sub = db.scalar(select(Subscription).where(Subscription.stripe_subscription_id == sub_id)) if sub_id else None
+    if not sub or not inv.get("id") or _purchase_by(db, stripe_invoice_id=inv["id"]):
+        return
+    reason = inv.get("billing_reason")
+    p = Purchase(organization_id=sub.organization_id, kind="plan", status="pagada", price_lookup_key=sub.price_lookup_key, method="card",
+                 amount_cents=inv.get("amount_paid"), currency=inv.get("currency") or "mxn", stripe_invoice_id=inv["id"], paid_at=_now())
+    db.add(p)
+    db.flush()
+    plan = plans.get(sub.plan)
+    uid = owner_user_id(db, sub.organization_id)
+    if reason in ("subscription_create", "subscription_cycle"):
+        sub.invoices_paid += 1
+        n = plan.credits_per_year if sub.interval == "year" else plans.monthly_grant(plan, sub.invoices_paid)
+        grant(db, sub.organization_id, "plan", n, subscription=sub, note=f"Incluidos en tu plan {plan.name}")
+        if reason == "subscription_create":
+            emails.queue(db, "plan_activo", f"plan:{sub.id}", user_id=uid, context={"plan": plan.name, "intervalo": sub.interval, "n": n,
+                                                                                    "renueva": sub.current_period_end.isoformat() if sub.current_period_end else None})
+    emails.queue(db, "comprobante", f"comprobante:{p.id}", user_id=uid,
+                 context={"concepto": f"Plan {plan.name}, {'anual' if sub.interval == 'year' else 'mensual'}", "monto": (inv.get("amount_paid") or 0) / 100,
+                          "referencia": f"NG-{str(p.id)[:8].upper()}"})
+
+
+# ------------------------------------------------------------------ avisos de Stripe
+def handle_event(db: Session, event: dict, stripe) -> bool:
+    """Procesa un aviso una sola vez. Devuelve False si ya estaba procesado."""
+    eid, typ, obj = event.get("id"), event.get("type", ""), (event.get("data") or {}).get("object") or {}
+    if not eid or db.get(StripeEvent, eid):
+        return False
+    try:
+        db.add(StripeEvent(id=eid, type=typ))
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        return False
+    if typ.startswith("checkout.session."):
+        on_checkout_session(db, obj, stripe, typ)
+    elif typ.startswith("customer.subscription."):
+        on_subscription(db, obj, typ)
+    elif typ == "invoice.paid":
+        on_invoice_paid(db, obj)
+    elif typ == "invoice.payment_failed":
+        sub_id = obj.get("subscription")
+        sub = db.scalar(select(Subscription).where(Subscription.stripe_subscription_id == sub_id)) if sub_id else None
+        if sub and sub.status == "activa":
+            sub.status = "pago_pendiente"
+            emails.queue(db, "pago_fallido", f"fallo_plan:{sub.id}:{eid}", user_id=owner_user_id(db, sub.organization_id), context={"concepto": f"Tu plan {plans.get(sub.plan).name}"})
+    return True
+
+
+# ------------------------------------------------------------------ lo que ve la app
+def summary(db: Session, org) -> dict:
+    sub, p = subscription_of(db, org), plan_of(db, org)
+    u, b = usage(db, org), balance(db, org)
+    movs = db.scalars(select(CreditMovement).where(CreditMovement.organization_id == org.id).order_by(CreditMovement.created_at.desc()).limit(30))
+    pend = db.scalars(select(Purchase).where(Purchase.organization_id == org.id, Purchase.kind == "creditos", Purchase.status == "pendiente",
+                                                Purchase.method == "oxxo", Purchase.voucher_url.is_not(None)).order_by(Purchase.created_at.desc()))
+    return {"plan": {"code": p.code, "name": p.name, "interval": sub.interval if sub and p.code != "free" else None,
+                     "status": sub.status if sub else "activa", "renews_at": sub.current_period_end.isoformat() if sub and sub.current_period_end else None,
+                     "cancel_at_period_end": bool(sub and sub.cancel_at_period_end)},
+            "limits": {"equipos": p.equipment, "direcciones": p.properties, "creditos_por_ano": p.credits_per_year,
+                       "max_por_solicitud": p.max_per_request, "solicitudes_activas": p.active_requests},
+            "usage": u, "credit_price": p.credit_price, "balance": b,
+            "movements": [{"kind": m.kind, "delta": m.delta, "note": m.note, "at": m.created_at.isoformat(),
+                           "request_id": str(m.request_id) if m.request_id else None} for m in movs],
+            "pending_oxxo": [{"quantity": x.quantity, "voucher_url": x.voucher_url, "expires_at": x.expires_at.isoformat() if x.expires_at else None} for x in pend],
+            "enforced": enforced()}

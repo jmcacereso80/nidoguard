@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import (EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider, ServiceQuote, ServiceRequest, User)
-from . import call_policy, email_triggers, emails, provider_ranking, spoken
+from . import billing, call_policy, email_triggers, emails, provider_ranking, spoken
 from .manufacturers import verified_line
 from .quote_extractor import AppointmentDraft, Extractor, ManufacturerDraft, QuoteDraft, clean_excerpt, scrub
 from .voice import CallContext, VoiceCaller
@@ -208,6 +208,7 @@ def finalize(db: Session, req: ServiceRequest) -> None:
         req.status = "lista"
     elif not pendiente:
         req.status = "lista" if n else "sin_respuesta"
+    billing.settle(db, req)  # si no llegaron todas las cotizaciones, los creditos de las que faltaron regresan
 
 
 # ------------------------------------------------------------------ tick (Prefect / cron)
@@ -378,6 +379,7 @@ def _decline(db: Session, req: ServiceRequest, ap: ServiceAppointment) -> None:
     left = db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req.id, ServiceQuote.declined.is_(False))) or 0
     if left == 0:
         req.status = "sin_respuesta"
+    billing.settle(db, req)
     email_triggers.appointment_declined(db, req, ap)
 
 

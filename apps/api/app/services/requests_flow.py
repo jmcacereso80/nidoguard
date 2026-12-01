@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import (Space, User, AssetEvent, CareTask, Consent, EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider,
                       ServiceQuote, ServiceRequest, Warranty)
-from . import provider_ranking, call_results, email_triggers, safety, service_contacts, verification, visit_pass, whatsapp_finder, whatsapp_flow
+from . import billing, provider_ranking, call_results, email_triggers, safety, service_contacts, verification, visit_pass, whatsapp_finder, whatsapp_flow
 from .manufacturers import candidate_line, verified_line
 from .providers import SPECIALTIES, candidates, ensure_directory, get_source, specialty_for, to_e164_mx
 from .scope import ScopeWriter
@@ -135,6 +135,7 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
     if not prop or prop.lat is None or prop.lng is None:
         raise HTTPException(422, "Agrega la dirección de tu hogar para buscar técnicos cercanos.")
     spec = req.specialty if req.specialty in SPECIALTIES else "electrodomesticos"
+    billing.hold_to_target(db, org, req)  # aparta los creditos de la meta; sin saldo suficiente avisa cuantos faltan
     _consent(db, user, org, req, "llamar_en_su_nombre")
     req.zone_city, req.zone_colony, req.lat, req.lng, req.radius_km = prop.city, prop.colony, prop.lat, prop.lng, prop.search_radius_km
     req.status, req.started_at = "buscando", utcnow()
@@ -167,13 +168,20 @@ def _queue_calls(db: Session, req: ServiceRequest, voice: VoiceCaller, spec: str
     return len(nuevos)
 
 
+def org_of(db: Session, req: ServiceRequest):
+    from ..models import Organization
+    return db.get(Organization, req.organization_id)
+
+
 def expand(db: Session, req: ServiceRequest, voice: VoiceCaller) -> ServiceRequest:
     if req.status not in ("sin_respuesta", "lista", "buscando") or req.route != "tecnico":
         raise HTTPException(409, "Esta solicitud no se puede ampliar.")
     req.radius_km = 25
     spec = req.specialty if req.specialty in SPECIALTIES else "electrodomesticos"
     ensure_directory(db, req.zone_city or "Ciudad de México", spec, get_source())
+    billing.hold_to_target(db, org_of(db, req), req)
     if _queue_calls(db, req, voice, spec) == 0:
+        billing.settle(db, req)
         db.commit()
         raise HTTPException(409, "No encontramos más técnicos en esa zona.")
     req.status = "buscando"
@@ -320,6 +328,7 @@ def _advance_quotes(db, req, calls, now):
             if c.status == "en_cola":
                 c.status = "cancelada"
         req.status = "lista" if n_quotes else "sin_respuesta"
+        billing.settle(db, req)
 
 
 def _advance_manufacturer(db, req, calls, now):

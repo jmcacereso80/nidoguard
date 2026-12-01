@@ -16,6 +16,7 @@ CATEGORY = {
     "visita_confirmada": "servicio", "visita_reprogramar": "servicio", "visita_rechazada": "servicio", "cita_fabricante": "servicio",
     "recordatorio_visita": "servicio", "post_visita": "servicio", "garantia_tienda": "servicio",
     "bienvenida": "cuenta", "kit_activado": "cuenta",
+    "recarga_lista": "cuenta", "recarga_oxxo": "cuenta", "plan_activo": "cuenta", "pago_fallido": "cuenta", "creditos_devueltos": "servicio",
     "por_confirmar": "recordatorios", "garantia_por_vencer": "recordatorios", "resumen_cuidado": "recordatorios",
     "etiquetas_compra": "comercial", "etiquetas_envio": "comercial", "etiquetas_listas": "comercial", "limite_plan": "comercial", "comprobante": "comercial",
     "resumen_diario": "interno", "tope_gasto": "interno", "whatsapp_caido": "interno", "prueba": "interno",
@@ -129,7 +130,7 @@ def layout(p: Page, nombre: str | None, baja_url: str | None) -> Rendered:
 
 
 # ------------------------------------------------------------------ servicio
-HONESTO = "Las cotizaciones se dan por teléfono, sin ver el equipo, y pueden cambiar cuando el técnico lo revise. NidoGuard no cobra por este servicio: el pago es directo con el técnico."
+HONESTO = "Las cotizaciones se dan sin ver el equipo y pueden cambiar cuando el técnico lo revise. El servicio se paga directo al técnico."
 
 
 def _equipo(c: dict) -> str:
@@ -321,6 +322,52 @@ def comprobante(c: dict) -> Page:
     return Page("Tu comprobante de NidoGuard", "Guárdalo para tus registros.", "Tu comprobante",
                 [f"Registramos tu pago por <b>{escape(c.get('concepto') or 'tu compra')}</b>."], ("Abrir NidoGuard", "/inicio"),
                 facts=[("Total", pesos(float(c.get("monto") or 0))), ("Referencia", str(c.get("referencia") or ""))])
+
+
+# ------------------------------------------------------------------ planes y creditos
+# Estos correos solo dicen lo que la persona compro o recibio. Nunca costos de llamadas, de mensajes ni de nada interno.
+def _creditos(n) -> str:
+    n = int(n or 0)
+    return f"{n} crédito" if n == 1 else f"{n} créditos"
+
+
+def recarga_lista(c: dict) -> Page:
+    return Page(f"Ya tienes {_creditos(c.get('n'))} más", "Tu saldo está listo para usarse.", "Tu recarga está lista",
+                [f"Sumamos <b>{_creditos(c.get('n'))}</b> a tu saldo. Cada cotización que recibas usa un crédito, y si un técnico no contesta, el crédito vuelve.",
+                 "Tus créditos duran 12 meses."],
+                ("Pedir cotizaciones", "/servicios"), facts=[("Tu saldo ahora", _creditos(c.get("total")))] if c.get("total") is not None else None)
+
+
+def recarga_oxxo(c: dict) -> Page:
+    vence = _dt(c.get("vence"))
+    return Page("Tu ficha para pagar en OXXO", "Págala antes de que venza.", "Paga en OXXO",
+                [f"Generamos tu ficha para recargar <b>{_creditos(c.get('n'))}</b>. Págala en cualquier OXXO y en cuanto llegue el pago, tus créditos aparecen en tu saldo.",
+                 "Si no la pagas a tiempo, se vence y no pasa nada: puedes generar otra."],
+                ("Ver mi ficha", c.get("ficha") or "/saldo"), facts=[("Vence", f"{fecha(c['vence'])}, {_hh(vence)}")] if vence else None)
+
+
+def plan_activo(c: dict) -> Page:
+    cuando = "al año" if c.get("intervalo") == "year" else "al mes"
+    filas = [("Plan", str(c.get("plan") or "")), ("Se paga", cuando)]
+    if c.get("renueva"):
+        filas.append(("Se renueva", fecha(c["renueva"])))
+    if c.get("n"):
+        filas.append(("Créditos incluidos", _creditos(c["n"])))
+    return Page(f"Ya tienes el plan {c.get('plan') or ''}", "Gracias por confiar en NidoGuard.", "Tu plan está activo",
+                ["Ya puedes usar todo lo que incluye tu plan. Te avisamos 30 días antes de cada renovación."],
+                ("Ver mi plan", "/saldo"), facts=filas)
+
+
+def pago_fallido(c: dict) -> Page:
+    return Page("No pudimos cobrar tu pago", "Revisa tu forma de pago.", "No se pudo cobrar",
+                [f"No pudimos procesar el pago de <b>{escape(c.get('concepto') or 'tu compra')}</b>. No se te cobró nada de más.",
+                 "Revisa tu forma de pago o intenta con otra tarjeta."], ("Revisar mi pago", "/saldo"))
+
+
+def creditos_devueltos(c: dict) -> Page:
+    return Page(f"Te devolvimos {_creditos(c.get('n'))}", "Ya están otra vez en tu saldo.", "Te devolvimos tus créditos",
+                [f"Para <b>{_equipo(c)}</b> no llegaron todas las cotizaciones que pediste, así que <b>{_creditos(c.get('n'))}</b> regresaron a tu saldo."],
+                ("Ver mi saldo", "/saldo"))
 
 
 # ------------------------------------------------------------------ interno (para Juan)

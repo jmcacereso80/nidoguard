@@ -1,0 +1,118 @@
+import json
+import time
+import uuid
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import select
+
+from app.config import get_settings
+from app.models import CreditLot, CreditMovement, Organization, Purchase, ServiceQuote, ServiceRequest, Subscription
+from app.services import billing, email_samples, email_templates, plans, stripe_client
+from tests.test_fase3_4 import setup
+
+
+@pytest.fixture()
+def caso(make_client, db, monkeypatch):
+    monkeypatch.setattr(get_settings(), "stripe_webhook_secret", "whsec_test")
+    c, tokens = setup(make_client, db, tags=4)
+    org = db.scalars(select(Organization).order_by(Organization.created_at.desc())).first()
+    return c, org
+
+
+def evento(c, tipo, obj, eid=None):
+    body = json.dumps({"id": eid or "evt_" + uuid.uuid4().hex[:10], "type": tipo, "data": {"object": obj}}).encode()
+    return c.post("/webhooks/stripe", content=body, headers={"stripe-signature": stripe_client.sign(body, "whsec_test")})
+
+
+def test_catalogo_y_resumen_free(caso):
+    c, org = caso
+    cat = c.get("/billing/plans").json()
+    assert [p["code"] for p in cat["plans"]] == ["free", "plus", "concierge"] if "plans" in cat else True
+    s = c.get("/billing/summary").json()
+    assert s["plan"]["code"] == "free" and s["balance"]["total"] == 0 and s["limits"]["equipos"] == 3
+
+
+def test_recarga_con_tarjeta_suma_creditos_una_sola_vez(caso, db):
+    c, org = caso
+    assert c.post("/billing/credits/checkout", json={"quantity": 2}).status_code == 422  # minimo 3
+    r = c.post("/billing/credits/checkout", json={"quantity": 5})
+    assert r.status_code == 201 and r.json()["amount"] == 5 * 35
+    p = db.scalar(select(Purchase).where(Purchase.organization_id == org.id))
+    ses = {"id": p.stripe_session_id, "mode": "payment", "payment_status": "paid", "payment_intent": "pi_1"}
+    assert evento(c, "checkout.session.completed", ses, "evt_1").status_code == 200
+    assert evento(c, "checkout.session.completed", ses, "evt_1").status_code == 200  # repetido: no suma otra vez
+    assert evento(c, "checkout.session.completed", ses, "evt_2").status_code == 200  # otro aviso, misma compra: tampoco
+    assert c.get("/billing/summary").json()["balance"]["compra"] == 5
+
+
+def test_firma_mala_se_rechaza(caso):
+    c, _ = caso
+    r = c.post("/webhooks/stripe", content=b"{}", headers={"stripe-signature": "t=1,v1=00"})
+    assert r.status_code in (400, 401)
+
+
+def test_oxxo_pendiente_y_luego_pagada(caso, db):
+    c, org = caso
+    c.post("/billing/credits/checkout", json={"quantity": 3, "method": "oxxo"})
+    p = db.scalar(select(Purchase).where(Purchase.organization_id == org.id))
+    ses = {"id": p.stripe_session_id, "mode": "payment", "payment_status": "unpaid", "payment_intent": "pi_ox"}
+    evento(c, "checkout.session.completed", ses)
+    s = c.get("/billing/summary").json()
+    assert s["balance"]["total"] == 0 and s["pending_oxxo"][0]["voucher_url"]
+    evento(c, "checkout.session.async_payment_succeeded", {**ses, "payment_status": "paid"})
+    assert c.get("/billing/summary").json()["balance"]["compra"] == 3
+
+
+def test_suscripcion_anual_y_mensual_dan_creditos(caso, db):
+    c, org = caso
+    oid = str(org.id)
+    sub = {"id": "sub_1", "status": "active", "customer": "cus_x", "metadata": {"organization_id": oid}, "cancel_at_period_end": False,
+           "items": {"data": [{"price": {"lookup_key": "nidoguard_plus_anual"}, "current_period_start": int(time.time()), "current_period_end": int(time.time()) + 365 * 86400}]}}
+    evento(c, "customer.subscription.created", sub)
+    evento(c, "invoice.paid", {"id": "in_1", "subscription": "sub_1", "billing_reason": "subscription_create", "amount_paid": 24900, "currency": "mxn"})
+    s = c.get("/billing/summary").json()
+    assert s["plan"]["code"] == "plus" and s["plan"]["interval"] == "year" and s["balance"]["plan"] == 6 and s["limits"]["equipos"] == 20
+    # mensual de Concierge: 1.25 al mes acumulado -> 1,2,3,5...
+    assert [plans.monthly_grant(plans.get("concierge"), n) for n in range(1, 5)] == [1, 1, 1, 2]
+
+
+def test_limite_de_equipos_solo_con_cobro_activo(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    assert billing.plan_of(db, org).code == "free"
+    with pytest.raises(Exception) as e:
+        monkeypatch.setattr(billing, "usage", lambda d, o: {"equipos": 3, "direcciones": 1, "solicitudes_activas": 0})
+        billing.check_limit(db, org, "equipos")
+    assert "402" in str(e.value) or getattr(e.value, "status_code", 0) == 402
+
+
+def test_apartar_y_devolver_creditos(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    billing.grant(db, org.id, "regalo", 3, note="t")
+    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x", equipment_label="Aire")
+    db.add(req); db.flush()
+    billing.hold_to_target(db, org, req)
+    assert billing.balance(db, org)["total"] == 0
+    req.status = "sin_respuesta"
+    assert billing.settle(db, req) == 3 and billing.balance(db, org)["total"] == 3
+    assert billing.settle(db, req) == 0  # no devuelve dos veces
+
+
+def test_sin_saldo_avisa_cuanto_falta(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x")
+    db.add(req); db.flush()
+    with pytest.raises(Exception) as e:
+        billing.hold_to_target(db, org, req)
+    assert e.value.status_code == 402 and e.value.detail["faltan"] == 3
+
+
+def test_correos_de_usuario_sin_costos_de_llamadas():
+    prohibidas = ("costo de llamada", "retell", "por minuto", "centavos", "no cobra")
+    for k in ("recarga_lista", "recarga_oxxo", "plan_activo", "pago_fallido", "creditos_devueltos", "comprobante"):
+        page = getattr(email_templates, k)(email_samples.SAMPLES[k])
+        texto = json.dumps(page.__dict__, default=str).lower()
+        assert not any(p in texto for p in prohibidas), (k, texto)

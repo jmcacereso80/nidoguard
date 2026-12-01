@@ -6,7 +6,7 @@ import { useCallback } from "react";
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public info?: { codigo?: string; faltan?: number; saldo?: number; [k: string]: unknown }) { super(message); }
 }
 
 export function useApi() {
@@ -18,8 +18,11 @@ export function useApi() {
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
     });
     if (!res.ok) {
-      let msg = "Algo salió mal. Inténtalo de nuevo.";
+      let msg: unknown = "Algo salió mal. Inténtalo de nuevo.";
       try { msg = (await res.json()).detail ?? msg; } catch {}
+      // Los avisos de plan y saldo (402) llegan con un codigo y un mensaje listo para mostrar.
+      if (msg && typeof msg === "object" && !Array.isArray(msg) && typeof (msg as { mensaje?: unknown }).mensaje === "string")
+        throw new ApiError(res.status, (msg as { mensaje: string }).mensaje, msg as ApiError["info"]);
       throw new ApiError(res.status, typeof msg === "string" ? msg : "Revisa los datos e inténtalo de nuevo.");
     }
     // 204 (sin contenido, p. ej. al eliminar) no tiene JSON que leer.

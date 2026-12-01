@@ -27,7 +27,7 @@ export default function Privacidad() {
       <Bloque icon="shieldok" titulo="NidoGuard" sub="Lo que guardamos" filas={[
         ["si", "Tus datos para ayudarte a pedir servicios y llevar el historial de tus equipos."],
         ["no", "Las llamadas se registran para revisar errores. Tú nunca recibes la grabación: ves un extracto de lo que dijo el técnico, sin nombres ni datos."],
-        ["si", "NidoGuard no cobra por el servicio ni vende tus datos."]]} />
+        ["si", "El servicio se paga directo al técnico y NidoGuard no vende tus datos."]]} />
     </Shell>
   );
 }

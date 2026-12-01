@@ -36,7 +36,7 @@ export type ServiceRequest = {
 };
 export type Address = { street: string | null; colony: string | null; postal_code: string | null; city: string | null; state: string | null; search_radius_km: number; complete: boolean };
 
-export const NO_COBRO = "NidoGuard no cobra por el servicio. Solo te conectamos con el técnico; pagas directo a él.";
+export const NO_COBRO = "El servicio lo pagas directo al técnico. NidoGuard solo usa créditos por las cotizaciones que recibes.";
 export const NO_COBRO_FABRICANTE = "NidoGuard no cobra por conectarte con el fabricante. Lo que cobre el servicio lo pagas directo a ellos, si no lo cubre la garantía.";
 
 export const URGENCY_LABEL: Record<Urgency, string> = { hoy: "Hoy", semana: "Esta semana", sin_prisa: "Sin prisa" };
@@ -184,7 +184,7 @@ export function calendarEvent(r: ServiceRequest): CalEvent | null {
     if (a && a.price_min != null) L.push(`Precio acordado por teléfono: ${priceLabel({ price_min: a.price_min, price_max: a.price_max, price_type: a.price_type })}${a.visit_fee ? `, más ${money(a.visit_fee)} de visita` : ""}`);
     if (a?.warranty_days) L.push(`Garantía: ${a.warranty_days} días`);
     if (ap.access_notes) L.push(`Acceso: ${ap.access_notes}`);
-    L.push("El precio puede cambiar cuando el técnico revise tu equipo. NidoGuard no cobra por el servicio.");
+    L.push("El precio puede cambiar cuando el técnico revise tu equipo. El servicio se paga directo al técnico.");
   }
   return {
     title: `${ap.kind === "fabricante" ? "Cita con el fabricante" : "Visita del técnico"}: ${eq}`, start: ap.starts_at, end: calEnd(ap.starts_at, ap.ends_at),

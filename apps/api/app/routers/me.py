@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import EquipmentAsset, Membership, Organization, Property, Space, User
 from ..security import current_org, current_user
+from ..services import billing
 from ..services.providers import to_e164_mx
 from ..services.people import full_name
 from ..services.geocoder import Geocoder, get_geocoder
@@ -120,6 +121,7 @@ def add_property(body: PropertyIn, org: Organization = Depends(current_org), db:
     n = db.scalar(select(func.count()).select_from(Property).where(Property.organization_id == org.id)) or 0
     if n >= 5:
         raise HTTPException(409, "Puedes guardar hasta 5 direcciones.")
+    billing.check_limit(db, org, "direcciones")
     prop = Property(organization_id=org.id, name=body.name.strip(), is_primary=n == 0)
     db.add(prop)
     db.commit()

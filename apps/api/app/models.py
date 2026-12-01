@@ -65,6 +65,7 @@ class Organization(Base):
     __tablename__ = "organizations"
     id: Mapped[uuid.UUID] = pk()
     name: Mapped[str] = mapped_column(String(200))
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # el cliente de Stripe de este hogar
     created_at: Mapped[datetime] = now()
 
 
@@ -612,3 +613,83 @@ class ProviderVerification(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = now()
+
+
+class Subscription(Base):
+    """El plan de pago de un hogar. Sin fila (o con status 'cancelada') el hogar esta en Free.
+    plan: plus | concierge. interval: month | year. status: activa | pago_pendiente | cancelada."""
+    __tablename__ = "subscriptions"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), unique=True)
+    plan: Mapped[str] = mapped_column(String(12))
+    interval: Mapped[str] = mapped_column(String(5))
+    status: Mapped[str] = mapped_column(String(14), default="activa", server_default=text("'activa'"))
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    price_lookup_key: Mapped[str | None] = mapped_column(String(60))
+    current_period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    invoices_paid: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # para repartir los creditos del plan mensual
+    created_at: Mapped[datetime] = now()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Purchase(Base):
+    """Un cobro: recarga de creditos (una sola vez) o la factura de un plan. Es el puente entre Stripe y lo que recibe la persona.
+    kind: creditos | plan. status: pendiente | pagada | fallida | vencida. method: card | oxxo."""
+    __tablename__ = "purchases"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default="pendiente", server_default=text("'pendiente'"), index=True)
+    method: Mapped[str | None] = mapped_column(String(6))
+    quantity: Mapped[int | None] = mapped_column(Integer)  # creditos comprados
+    price_lookup_key: Mapped[str | None] = mapped_column(String(60))
+    amount_cents: Mapped[int | None] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3), default="mxn", server_default=text("'mxn'"))
+    stripe_session_id: Mapped[str | None] = mapped_column(String(100), unique=True)
+    stripe_payment_intent: Mapped[str | None] = mapped_column(String(100), index=True)
+    stripe_invoice_id: Mapped[str | None] = mapped_column(String(100), unique=True)
+    voucher_url: Mapped[str | None] = mapped_column(String(500))  # ficha de OXXO
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = now()
+
+
+class CreditLot(Base):
+    """Un bloque de creditos con su fecha de vencimiento. source: compra | plan | regalo | ajuste.
+    Se gastan primero los que vencen antes."""
+    __tablename__ = "credit_lots"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(8))
+    amount: Mapped[int] = mapped_column(Integer)
+    remaining: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    purchase_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("purchases.id", ondelete="SET NULL"), unique=True)
+    subscription_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("subscriptions.id", ondelete="SET NULL"))
+    note: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = now()
+
+
+class CreditMovement(Base):
+    """El libro de creditos: cada cambio de saldo, con su porque. delta > 0 entra, delta < 0 sale.
+    kind: ingreso | uso | devolucion | vencimiento. Una solicitud puede tener usos y devoluciones."""
+    __tablename__ = "credit_movements"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    lot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("credit_lots.id", ondelete="CASCADE"), index=True)
+    request_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("service_requests.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    delta: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = now()
+
+
+class StripeEvent(Base):
+    """Avisos de Stripe ya procesados: Stripe puede mandar el mismo aviso varias veces."""
+    __tablename__ = "stripe_events"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    type: Mapped[str] = mapped_column(String(80))
+    processed_at: Mapped[datetime] = now()

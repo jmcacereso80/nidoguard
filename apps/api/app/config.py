@@ -105,6 +105,11 @@ class Settings(BaseSettings):
     didit_valid_months: int = 12  # cuanto dura el sello antes de pedir otra verificacion
     didit_fake_auto_approve: bool = True  # SOLO con el proveedor falso: aprueba al instante para poder probar el flujo completo
     verification_wait_hours: int = 48  # si el tecnico no se verifica en este tiempo, se ofrece la siguiente cotizacion
+    # Cobros (Stripe). Apagados por defecto: con STRIPE_PROVIDER=fake nunca se llama a Stripe y las pruebas simulan los avisos.
+    stripe_provider: str = "fake"  # fake | stripe
+    stripe_secret_key: str = ""  # sk_test_... o sk_live_...; nunca se imprime
+    stripe_webhook_secret: str = ""  # whsec_..., el "secreto de firma" del webhook en Stripe
+    billing_enforced: bool = False  # si esta encendida, pedir cotizaciones gasta creditos y los planes ponen limites
     sms_provider: str = "none"  # none | fake (el envio real por mensaje de texto aun no esta contratado)
 
     @property

@@ -68,7 +68,13 @@ export default function MiCasa() {
       </div>
       <p className="mx-1.5 mt-2 text-[12.5px] leading-snug text-muted">Puedes guardar hasta 5. Al pedir un servicio eliges en cuál.</p>
 
-      <Link href="/hogar/avisos" className="g mt-5 flex items-center gap-3 rounded-[26px] px-4 py-3.5">
+      <Link href="/saldo" className="g mt-5 flex items-center gap-3 rounded-[26px] px-4 py-3.5">
+        <span className="icon-tile"><Icon name="wallet" size={20} /></span>
+        <span className="flex-1"><span className="block text-[15px] font-extrabold">Plan y saldo</span><span className="block text-[12.5px] text-muted">Tus créditos y tu plan</span></span>
+        <Icon name="chevron" size={18} stroke={2.4} />
+      </Link>
+
+      <Link href="/hogar/avisos" className="g mt-3 flex items-center gap-3 rounded-[26px] px-4 py-3.5">
         <span className="icon-tile"><Icon name="mail" size={20} /></span>
         <span className="flex-1"><span className="block text-[15px] font-extrabold">Avisos por correo</span><span className="block text-[12.5px] text-muted">Elige qué recordatorios recibir</span></span>
         <Icon name="chevron" size={18} stroke={2.4} />

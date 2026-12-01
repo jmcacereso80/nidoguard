@@ -28,7 +28,7 @@ def event_for(db: Session, ap: ServiceAppointment) -> dict:
     q = db.get(ServiceQuote, ap.quote_id) if ap.quote_id else None
     if q and q.price_min is not None and not fab:
         precio = f"${q.price_min:,.0f}" if q.price_max in (None, q.price_min) else f"${q.price_min:,.0f} a ${q.price_max:,.0f}"
-        L.append(f"Precio acordado por teléfono: {precio} MXN. Puede cambiar cuando revise el equipo. NidoGuard no cobra por el servicio.")
+        L.append(f"Precio acordado por teléfono: {precio} MXN. Puede cambiar cuando revise el equipo. El servicio se paga directo al técnico.")
     end = ap.ends_at or ap.starts_at
     return {"title": f"{'Cita con el fabricante' if fab else 'Visita del técnico'}: {equipo}", "start": ap.starts_at.isoformat(), "end": end.isoformat(),
             "location": lugar, "details": "\n".join(L)}

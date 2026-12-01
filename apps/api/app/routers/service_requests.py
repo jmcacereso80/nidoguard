@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import Organization, ServiceAppointment, ServiceQuote, ServiceRequest, User
 from ..security import current_org, current_user
-from ..services import call_results
+from ..services import billing, call_results
 from ..services.line_finder import LineFinder, get_line_finder
 from ..services.manufacturers import brand_key, lookup_in_background
 from ..services import requests_flow as F
@@ -200,6 +200,7 @@ def cancel(request_id: uuid.UUID, org: Organization = Depends(current_org), db: 
     if r.status in ("terminada", "cancelada"):
         raise HTTPException(409, "Esta solicitud ya terminó.")
     r.status = "cancelada"
+    billing.settle(db, r)  # lo que no se uso vuelve al saldo
     from ..models import ServiceCall
     for c in db.scalars(select(ServiceCall).where(ServiceCall.request_id == r.id, ServiceCall.status == "en_cola")):
         c.status = "cancelada"
