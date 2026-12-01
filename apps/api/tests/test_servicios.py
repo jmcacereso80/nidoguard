@@ -241,3 +241,16 @@ def test_sin_tecnicos_en_la_zona_no_se_queda_buscando(caso, db, monkeypatch):
     c.post(f"/service-requests/{c2['id']}/start", json={"consent": True})
     s = c.get(f"/service-requests/{c2['id']}").json()
     assert s["status"] == "sin_respuesta" and s["quote_count"] == 0 and s["calls"] == []
+
+
+def test_tiempo_de_espera_lo_elige_la_persona(caso, db):
+    c, tokens = caso
+    con_direccion(c)
+    a = equipo(c, db, tokens[0])
+    r = pedir(c, a)
+    assert r["max_wait_hours"] == 24  # sin elegir, 24 horas
+    bad = c.post(f"/service-requests/{r['id']}/start", json={"consent": True, "max_wait_hours": 100})
+    assert bad.status_code == 422
+    ok = c.post(f"/service-requests/{r['id']}/start", json={"consent": True, "target_quotes": 3, "max_wait_hours": 4})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["max_wait_hours"] == 4 and ok.json()["wait_until"]

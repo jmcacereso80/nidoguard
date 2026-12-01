@@ -395,6 +395,7 @@ class ServiceRequest(Base):
     lng: Mapped[float | None] = mapped_column(Float)
     radius_km: Mapped[int] = mapped_column(Integer, default=15, server_default=text("15"))
     target_quotes: Mapped[int] = mapped_column(Integer, default=5, server_default=text("5"))
+    max_wait_hours: Mapped[int | None] = mapped_column(Integer)  # tiempo maximo que la persona espera cotizaciones (horas); sin dato, el de la configuracion
     chosen_quote_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     line_feedback: Mapped[bool | None] = mapped_column(Boolean)  # la persona dijo si la linea del fabricante le funciono

@@ -59,7 +59,7 @@ def start(db: Session, call: ServiceCall, ctx: CallContext) -> bool:
     seed = str(call.id)
     ex = ctx.extra
     if call.purpose == "cotizar":
-        kind, body = "cotizar", texts.cotizar(seed, zone=ctx.zone, service=ctx.service, equipment=ctx.equipment, symptom=ctx.symptom, extra=ex)
+        kind, body = "cotizar", texts.cotizar(seed, zone=ctx.zone, service=ctx.service, equipment=ctx.equipment, symptom=ctx.symptom, extra=ex, wait_hours=ctx.wait_hours)
     elif call.purpose == "agendar":
         kind, body = "agendar", texts.agendar(seed, price=str(ex.get("precio") or ""), when=str(ex.get("franja_elegida") or "en la fecha acordada"))
     elif call.purpose == "recordatorio":

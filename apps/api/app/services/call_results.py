@@ -85,7 +85,7 @@ def _ctx(db: Session, req: ServiceRequest, call: ServiceCall) -> tuple[CallConte
         return CallContext(kind=call.purpose, service=q.scope_quoted if q else req.scope_text, equipment=req.equipment_label or "equipo", symptom=req.symptom if call.purpose == "agendar" else None,
                            urgency=req.urgency, zone=zone, business_name=p.name, extra=extra), p.phone_e164
     return CallContext(kind="cotizar", service=req.scope_text, equipment=req.equipment_label or "equipo", symptom=req.symptom,
-                       urgency=req.urgency, zone=zone, business_name=p.name, extra=_equipo_datos(db, req)), p.phone_e164
+                       urgency=req.urgency, zone=zone, business_name=p.name, wait_hours=_wait_left(req), extra=_equipo_datos(db, req)), p.phone_e164
 
 
 def resumes_at(db: Session, req: ServiceRequest, voice_name: str) -> datetime | None:
@@ -246,10 +246,19 @@ def _retries(db: Session, req: ServiceRequest, now: datetime) -> None:
         total += 1
 
 
+def _wait_left(req: ServiceRequest) -> int:
+    """Horas que le quedan a la familia de espera (en un reintento ya pasaron algunas). Minimo 1."""
+    total = req.max_wait_hours or get_settings().request_ttl_hours
+    if not req.started_at:
+        return total
+    left = total - (_now() - req.started_at).total_seconds() / 3600
+    return max(1, int(left + 0.999))
+
+
 def _expire(db: Session, req: ServiceRequest, now: datetime) -> None:
     if req.status != "buscando" or not req.started_at:
         return
-    if now - req.started_at > timedelta(hours=get_settings().request_ttl_hours):
+    if now - req.started_at > timedelta(hours=req.max_wait_hours or get_settings().request_ttl_hours):
         for c in db.scalars(select(ServiceCall).where(ServiceCall.request_id == req.id, ServiceCall.status.in_(("en_cola", "llamando")))):
             c.status = "cancelada"
         for c in db.scalars(select(ServiceCall).where(ServiceCall.request_id == req.id, ServiceCall.scheduled_for.is_not(None))):

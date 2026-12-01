@@ -117,3 +117,8 @@ test("estado en la lista: espera de verificación", () => {
   assert.equal(statusChip(r).text, "Esperando que el técnico verifique su identidad");
   assert.equal(statusChip({ ...(r as object), appointment: { ...ap, verification: null } } as never).text, "Esperando confirmación del técnico");
 });
+
+import { esperaLabel } from "./servicios.ts";
+test("tiempo de espera se dice en horas o días", () => {
+  assert.equal(esperaLabel(1), "1 hora"); assert.equal(esperaLabel(4), "4 horas"); assert.equal(esperaLabel(24), "1 día"); assert.equal(esperaLabel(48), "2 días");
+});

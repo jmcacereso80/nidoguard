@@ -30,7 +30,7 @@ export type ServiceRequest = {
   id: string; origin: "tarea" | "libre"; route: Route; status: ReqStatus; equipment_label: string | null; asset_id: string | null;
   care_task_id: string | null; symptom: string | null; scope_text: string | null; specialty: string | null; urgency: Urgency;
   safety: Safety | null; warranty: { ends_on: string; days_left: number; provider: string | null } | null;
-  resumes_at: string | null; zone: string | null; property_id: string | null; address_name: string | null; address_text: string | null; address_complete: boolean; radius_km: number; target_quotes: number; created_at: string; quote_count: number;
+  resumes_at: string | null; zone: string | null; property_id: string | null; address_name: string | null; address_text: string | null; address_complete: boolean; radius_km: number; target_quotes: number; max_wait_hours: number; wait_until: string | null; created_at: string; quote_count: number;
   appointment: Appointment | null; quotes?: Quote[]; calls?: CallRow[];
   manufacturer: { reason: "sin_linea" | "linea_por_verificar" | "garantia_tienda" | "no_se_llamo" | "no_contestaron" | "no_se_pudo" | null; contacts: ServiceContacts | null; feedback: boolean | null; candidate: { phone: string; hours: string | null; requires_holder: boolean; source_domain: string | null } | null; line: { phone: string; hours: string | null; requires_holder: boolean } | null; brand: string | null; model: string | null; serial: string | null; holder_name: string | null; phone: string | null; address: string | null; warranty_ends_on: string | null } | null;
 };
@@ -219,4 +219,12 @@ export function verificationNote(v: Verification | null | undefined): string | n
   if (v.state === "en_revision") return "Estamos revisando la verificación del técnico. Te avisamos en cuanto quede.";
   if (v.state === "en_proceso") return "El técnico está haciendo su verificación. Te avisamos en cuanto termine.";
   return "Le mandamos al técnico un enlace para verificar su identidad. Cuando termine, se confirma tu visita y le damos tu dirección.";
+}
+
+/** Opciones de tiempo máximo de espera (horas) y cómo se dicen. */
+export const ESPERAS = [2, 4, 8, 24, 48] as const;
+export const ESPERA_DEFECTO = 24;
+export function esperaLabel(h: number): string {
+  if (h >= 24 && h % 24 === 0) { const d = h / 24; return `${d} ${d === 1 ? "día" : "días"}`; }
+  return `${h} ${h === 1 ? "hora" : "horas"}`;
 }

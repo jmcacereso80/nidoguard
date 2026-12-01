@@ -15,7 +15,7 @@ import {
   Actions, Callout, Chip, ConsentCheck, Hero, Hr, KV, Label, NoCobro, Note, Steps, Summary, TextLink, Timeline,
 } from "./ui";
 import {
-  NO_COBRO_FABRICANTE, PRIMERA_VEZ, Quote, ServiceRequest, Sort, TAG_LABEL, URGENCY_LABEL, calendarEvent, callText, distanceLabel, hourRange, invoiceLabel, longDay,
+  ESPERAS, ESPERA_DEFECTO, esperaLabel, NO_COBRO_FABRICANTE, PRIMERA_VEZ, Quote, ServiceRequest, Sort, TAG_LABEL, URGENCY_LABEL, calendarEvent, callText, distanceLabel, hourRange, invoiceLabel, longDay,
   mapsLink, money, priceLabel, priceNote, progressOf, quoteTrust, slotChip, sortQuotes, verificationNote, warrantyLabel, shortDay,
 } from "@/lib/servicios";
 
@@ -52,6 +52,7 @@ export function Confirmar({ r, act, busy, err }: P) {
   const [scope, setScope] = useState(r.scope_text ?? "");
   const [ok, setOk] = useState(true);
   const [meta, setMeta] = useState<number>(5); // cuántas cotizaciones quiere: 3, 5 o 10
+  const [espera, setEspera] = useState<number>(ESPERA_DEFECTO); // horas máximas que espera las cotizaciones
   useEffect(() => setScope(r.scope_text ?? ""), [r.scope_text]);
   const guardar = () => { if (scope.trim() && scope.trim() !== r.scope_text) act("/service-requests/{id}/scope", { scope_text: scope.trim() }); };
   const falla = r.origin === "libre";
@@ -108,13 +109,26 @@ export function Confirmar({ r, act, busy, err }: P) {
         })}
       </div>
       <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Con más cotizaciones comparas mejor, pero tarda un poco más.{saldo?.enforced && saldo.limits.max_por_solicitud < 10 ? <> Con tu plan {saldo.plan.name} puedes pedir hasta {saldo.limits.max_por_solicitud}. <Link href="/plan" className="font-extrabold underline">Ver planes</Link></> : null}</p>
+      <Label>Cuánto tiempo esperas</Label>
+      <div role="radiogroup" aria-label="Tiempo máximo de espera" className="grid min-w-0 grid-cols-5 gap-1.5">
+        {ESPERAS.map((h) => {
+          const sel = espera === h;
+          return (
+            <button key={h} type="button" role="radio" aria-checked={sel} onClick={() => setEspera(h)}
+              className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center rounded-[18px] px-1 py-1.5 text-[15px] font-extrabold ${sel ? "gd" : "g text-navy"}`}>
+              {h >= 24 ? h / 24 : h}<span className={`text-[11px] font-semibold ${sel ? "text-white/85" : "text-muted"}`}>{h >= 24 ? (h === 24 ? "día" : "días") : "horas"}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Les decimos a los técnicos que esperas su cotización hasta {esperaLabel(espera)}. Pasado ese tiempo cerramos la búsqueda con las que hayan llegado, y los créditos de las que falten vuelven a tu saldo.</p>
       <CostoCreditos meta={meta} saldo={saldo} />
       <Steps items={[["phone", "Un asistente virtual llama o escribe a técnicos cercanos por ti."], ["list", `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
       <div className="mt-4"><NoCobro /></div>
       <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard llame o escriba por WhatsApp de mi parte. Tú verás solo un extracto de lo que dijo el técnico, sin su nombre ni sus datos; no compartimos la grabación ni la conversación.</ConsentCheck>
       <ErrorNote text={err} />
       <Actions>
-        <Btn disabled={busy || !ok || !r.address_complete || sinCreditos} onClick={() => act("/service-requests/{id}/start", { consent: ok, target_quotes: meta })}><Icon name="phone" size={19} stroke={2.2} />Buscar cotizaciones</Btn>
+        <Btn disabled={busy || !ok || !r.address_complete || sinCreditos} onClick={() => act("/service-requests/{id}/start", { consent: ok, target_quotes: meta, max_wait_hours: espera })}><Icon name="phone" size={19} stroke={2.2} />Buscar cotizaciones</Btn>
         {puedeFabricante && <TextLink onClick={() => act("/service-requests/{id}/scope", { route: "fabricante" })}>Prefiero llevarlo al fabricante</TextLink>}
         <ConfirmLink kind="solicitud" onConfirm={() => act("/service-requests/{id}/cancel")}>Cancelar solicitud</ConfirmLink>
       </Actions>
@@ -175,7 +189,7 @@ export function Progreso({ r, act, busy, onSee }: P & { onSee: () => void }) {
         <div role="progressbar" aria-valuemin={0} aria-valuemax={p.target} aria-valuenow={p.got} aria-label="Cotizaciones recibidas" className="mt-3 h-2.5 overflow-hidden rounded-full bg-navy/10">
           <div className="h-full rounded-full" style={{ width: `${p.pct}%`, background: "linear-gradient(90deg,#7399B5,#183B56)" }} /></div>
         <p className="mt-2 text-[12.5px] text-muted">Llevamos {p.done} de {p.total} llamadas. Solo llamamos de lunes a sábado, de 9:00 a 19:00.</p>
-        <p className="mt-1 text-[12.5px] text-muted">Si alguna cotización no llega, te devolvemos ese crédito.</p>
+        <p className="mt-1 text-[12.5px] text-muted">{r.wait_until ? `Esperamos cotizaciones hasta el ${new Date(r.wait_until).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })}. ` : ""}Si alguna cotización no llega, te devolvemos ese crédito.</p>
       </div>
       {r.resumes_at && <div className="mt-3"><Callout icon="clock"><b>Seguimos {new Date(r.resumes_at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })}.</b> Ya es fuera de horario de llamadas; te avisamos aquí en cuanto haya cotizaciones.</Callout></div>}
       <Label>Llamadas</Label>

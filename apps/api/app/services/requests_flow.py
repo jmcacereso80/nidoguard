@@ -116,7 +116,15 @@ def _consent(db: Session, user, org, req, type_: str):
     db.add(Consent(user_id=user.id, organization_id=org.id, request_id=req.id, type=type_, text_version=CONSENT_VERSION))
 
 
-def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: VoiceCaller, phone: str | None = None, target_quotes: int | None = None) -> ServiceRequest:
+MIN_WAIT_HOURS, MAX_WAIT_HOURS = 1, 72
+
+
+def wait_hours_of(req: ServiceRequest) -> int:
+    return req.max_wait_hours or get_settings().request_ttl_hours
+
+
+def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: VoiceCaller, phone: str | None = None, target_quotes: int | None = None,
+          max_wait_hours: int | None = None) -> ServiceRequest:
     if req.status != "borrador":
         raise HTTPException(409, "Esta solicitud ya está en marcha.")
     if req.safety_alert and not req.safety_acknowledged:
@@ -131,6 +139,10 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
         if target_quotes not in provider_ranking.TARGETS:
             raise HTTPException(422, "Elige 3, 5 o 10 cotizaciones.")
         req.target_quotes = target_quotes
+    if max_wait_hours is not None:
+        if not MIN_WAIT_HOURS <= max_wait_hours <= MAX_WAIT_HOURS:
+            raise HTTPException(422, f"El tiempo de espera va de {MIN_WAIT_HOURS} a {MAX_WAIT_HOURS} horas.")
+        req.max_wait_hours = max_wait_hours
     prop = db.get(Property, req.property_id) if req.property_id else None
     if not prop or prop.lat is None or prop.lng is None:
         raise HTTPException(422, "Agrega la dirección de tu hogar para buscar técnicos cercanos.")
@@ -164,7 +176,7 @@ def _queue_calls(db: Session, req: ServiceRequest, voice: VoiceCaller, spec: str
         voice.place(db, call, CallContext(kind="cotizar", service=req.scope_text, equipment=req.equipment_label or "equipo",
                                           symptom=req.symptom, urgency=req.urgency,
                                           zone=", ".join(x for x in [req.zone_colony, req.zone_city] if x),
-                                          business_name=p.name, extra={"slot": total + i}))
+                                          business_name=p.name, wait_hours=wait_hours_of(req), extra={"slot": total + i}))
     return len(nuevos)
 
 
@@ -527,7 +539,8 @@ def request_out(db: Session, req: ServiceRequest, detail: bool = True) -> dict:
         "safety": safety.alert_out(req.safety_alert, req.safety_acknowledged), "warranty": warranty,
         "zone": ", ".join(x for x in [req.zone_colony or (prop.colony if prop else None), req.zone_city or (prop.city if prop else None)] if x) or None,
         "address_complete": bool(prop and prop.lat is not None), "property_id": str(prop.id) if prop else None,
-        "address_name": prop.name if prop else None, "address_text": prop.address if prop else None, "radius_km": req.radius_km, "target_quotes": req.target_quotes,
+        "address_name": prop.name if prop else None, "address_text": prop.address if prop else None, "radius_km": req.radius_km, "target_quotes": req.target_quotes, "max_wait_hours": wait_hours_of(req),
+        "wait_until": (req.started_at + timedelta(hours=wait_hours_of(req))).isoformat() if req.started_at else None,
         "created_at": req.created_at.isoformat(), "quote_count": len(quotes),
         "resumes_at": (lambda t: t.isoformat() if t else None)(call_results.resumes_at(db, req, get_settings().voice)),
         "appointment": appointment_out(db, ap) if ap else None,
