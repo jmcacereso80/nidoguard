@@ -45,7 +45,10 @@ const config: NextConfig = {
     APP_VERSION: process.env.GIT_SHA ? appVersion : `dev ${appVersion}`,  // la ruta /version la devuelve para detectar versiones nuevas
   },
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${API_INTERNAL_URL}/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${API_INTERNAL_URL}/:path*` },
+      { source: "/manifest.webmanifest", destination: "/app.webmanifest" },  // direccion anterior del manifiesto, por las apps ya instaladas
+    ];
   },
   async headers() {
     // El service worker nunca se guarda en cache: asi el telefono detecta una version nueva en cuanto entra.

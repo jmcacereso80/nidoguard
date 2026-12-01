@@ -1,0 +1,21 @@
+/* Pagina de inicio publica (nidoguard.com). Los vidrios (.g, .gs, .gd) vienen de globals.css. */
+body:has(.ng-landing)::before { display: none; }
+body:has(.ng-landing) { background: #F6F2EC; }
+.ng-landing { position: relative; width: 100%; max-width: 520px; margin: 0 auto; overflow: clip; color: #102B40; background: #F6F2EC; }
+.ng-landing * { box-sizing: border-box; }
+:where(.ng-landing) a { color: inherit; text-decoration: none; }
+:where(.ng-landing) button { font-family: inherit; }
+.ng-landing a:focus-visible, .ng-landing button:focus-visible, .ng-landing input:focus-visible { outline: 3px solid #183B56; outline-offset: 2px; }
+.ng-landing .gd a:focus-visible, .ng-landing .ng-dark a:focus-visible, .ng-landing .ng-dark button:focus-visible { outline-color: #fff; }
+.ng-landing .sl:focus-within .th { outline: 3px solid #183B56; outline-offset: 3px; }
+@keyframes ng-ring { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+.ng-landing .ring { animation: ng-ring 1.1s ease-out 2; }
+@media (prefers-reduced-motion: reduce) { .ng-landing .ring { animation: none; } .ng-landing * { transition: none !important; } }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* En pantallas grandes la columna queda centrada, como una hoja sobre el fondo. */
+@media (min-width: 768px) {
+  body:has(.ng-landing) { background: linear-gradient(160deg, #DCE7EF 0%, #EFE6DA 100%); }
+  .ng-landing { margin-top: 24px; margin-bottom: 24px; border-radius: 40px; box-shadow: 0 30px 80px rgba(24, 59, 86, .22); }
+}
+.ng-footer a { text-decoration: underline; text-underline-offset: 3px; }
