@@ -15,7 +15,7 @@ import {
   Actions, Callout, Chip, ConsentCheck, Hero, Hr, KV, Label, NoCobro, Note, Steps, Summary, TextLink, Timeline,
 } from "./ui";
 import {
-  ESPERAS, ESPERA_DEFECTO, esperaLabel, NO_COBRO_FABRICANTE, PRIMERA_VEZ, Quote, ServiceRequest, Sort, TAG_LABEL, URGENCY_LABEL, calendarEvent, callText, distanceLabel, hourRange, invoiceLabel, longDay,
+  DISCLAIMER_MEJOR_ESFUERZO, respondieronLabel, ESPERAS, ESPERA_DEFECTO, esperaLabel, NO_COBRO_FABRICANTE, PRIMERA_VEZ, Quote, ServiceRequest, Sort, TAG_LABEL, URGENCY_LABEL, calendarEvent, callText, distanceLabel, hourRange, invoiceLabel, longDay,
   mapsLink, money, priceLabel, priceNote, progressOf, quoteTrust, slotChip, sortQuotes, verificationNote, warrantyLabel, shortDay,
 } from "@/lib/servicios";
 
@@ -123,6 +123,7 @@ export function Confirmar({ r, act, busy, err }: P) {
       </div>
       <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Si pasan {esperaLabel(espera)} cerramos la búsqueda con las cotizaciones que hayan llegado, y los créditos de las que falten vuelven a tu saldo.</p>
       <CostoCreditos meta={meta} saldo={saldo} />
+      <Note icon="info">{DISCLAIMER_MEJOR_ESFUERZO}</Note>
       <Steps items={[["phone", "Un asistente virtual llama o escribe a técnicos cercanos por ti."], ["list", `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
       <div className="mt-4"><NoCobro /></div>
       <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard llame o escriba por WhatsApp de mi parte. Tú verás solo un extracto de lo que dijo el técnico, sin su nombre ni sus datos; no compartimos la grabación ni la conversación.</ConsentCheck>
@@ -240,6 +241,7 @@ export function SinRespuesta({ r, act, busy, err }: P) {
         <p className="mt-3 text-[20px] font-extrabold">Hoy nadie cotizó</p>
         <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{calls.length === 0 ? "No encontramos técnicos para este equipo en tu zona." : `Llamamos a ${calls.length} técnicos. ${no} no contestaron${rech ? ` y ${rech} no dan servicio a este equipo` : ""}.`}</p>
       </div>
+      <Note icon="info">{DISCLAIMER_MEJOR_ESFUERZO}</Note>
       <p className="mx-1 mt-3 text-[13px] leading-snug text-muted">No se te cobró nada: los créditos de esta búsqueda ya volvieron a tu saldo. Si buscas más lejos, se vuelven a usar y, si nadie cotiza, regresan.</p>
       <ErrorNote text={err} />
       <Actions>
@@ -285,6 +287,9 @@ export function Comparar({ r, act }: { r: ServiceRequest; act?: Act }) {
           <button key={k} role="tab" aria-selected={sort === k} onClick={() => setSort(k)} className={`h-9 flex-1 rounded-full text-[13px] font-bold ${sort === k ? "gd !rounded-full font-extrabold" : "text-navy"}`}>{l}</button>
         ))}
       </div>
+      {respondieronLabel(quotes.length, r.target_quotes) && (
+        <div className="mt-3"><Callout icon="info"><b>{respondieronLabel(quotes.length, r.target_quotes)}</b> Los demás no contestaron o no cotizaron. {DISCLAIMER_MEJOR_ESFUERZO}</Callout></div>
+      )}
       <Note>Son cotizaciones dadas por teléfono. El precio puede cambiar cuando el técnico revise tu equipo.</Note>
       <div className="mt-3 flex flex-col gap-2.5">{quotes.map((q) => <QuoteCard key={q.id} q={q} rid={r.id} />)}</div>
       <div className="mt-4"><NoCobro /></div>

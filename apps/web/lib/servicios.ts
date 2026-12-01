@@ -228,3 +228,13 @@ export function esperaLabel(h: number): string {
   if (h >= 24 && h % 24 === 0) { const d = h / 24; return `${d} ${d === 1 ? "día" : "días"}`; }
   return `${h} ${h === 1 ? "hora" : "horas"}`;
 }
+
+/** Aviso de "mejor esfuerzo": los técnicos son independientes; pueden cotizar menos de las pedidas. */
+export const DISCLAIMER_MEJOR_ESFUERZO =
+  "Hacemos nuestro mejor esfuerzo por conseguir las cotizaciones que pediste, pero pueden llegar menos. Los técnicos son independientes y no son empleados de NidoGuard: puede que no contesten, que no quieran cotizar o que no haya suficientes en tu zona. Si llegan menos, no es una falla de NidoGuard, y los créditos de las cotizaciones que no llegaron vuelven a tu saldo.";
+
+/** "Respondieron 2 de 5 técnicos." para cuando la búsqueda cerró con menos de las pedidas. */
+export function respondieronLabel(got: number, target: number): string | null {
+  if (got >= target) return null;
+  return got === 0 ? `No respondió ninguno de los ${target} técnicos que pediste.` : `${got === 1 ? "Respondió" : "Respondieron"} ${got} de ${target} que pediste.`;
+}

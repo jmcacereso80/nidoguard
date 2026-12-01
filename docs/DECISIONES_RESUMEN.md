@@ -158,3 +158,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 ## Planes y precios v1 (2026-12-01)
 - Free $0 (3 equipos), Plus $249/año o $32/mes (20 equipos, 6 créditos/año), Concierge $795/año o $99/mes (50 equipos, 15 créditos/año). Mensual ≈50% más caro que anual. Crédito extra: Free $35, Plus $32, Concierge $30; recarga mínima 3, máxima 50, sin paquetes. Detalle y pendientes en `docs/PLANES_Y_PRECIOS.md`.
 - Stripe (modo de prueba) ya tiene 3 productos y 7 precios; Checkout probado para recarga y ambos planes. Webhook, saldo de créditos en BD y pantallas ya implementados (ver docs/PLANES_Y_PRECIOS.md).
+
+## Cotizaciones: mejor esfuerzo y tiempo de espera (2026-11-30)
+- La persona elige cuánto espera (2, 4, 8 h, 1 o 2 días; por defecto 24 h; el servidor acepta 1 a 72). Es solo el límite de la búsqueda: no se le dice al agente ni al WhatsApp del técnico. Al cumplirse, se cierra con las cotizaciones que lleguen y los créditos de las que faltaron regresan.
+- Si responden menos de las pedidas se le dice "Respondieron X de N" y se muestra el aviso de mejor esfuerzo: los técnicos son independientes, no empleados de NidoGuard; si no cotizan o no hay en la zona no es falla de NidoGuard. El aviso se ve antes de empezar, al comparar y en "Hoy nadie cotizó". Texto único en `DISCLAIMER_MEJOR_ESFUERZO` (apps/web/lib/servicios.ts). Pendiente: que un abogado revise el texto antes de lanzar y lo repita en los términos.

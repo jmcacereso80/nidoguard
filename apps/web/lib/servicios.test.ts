@@ -122,3 +122,8 @@ import { esperaLabel } from "./servicios.ts";
 test("tiempo de espera se dice en horas o días", () => {
   assert.equal(esperaLabel(1), "1 hora"); assert.equal(esperaLabel(4), "4 horas"); assert.equal(esperaLabel(24), "1 día"); assert.equal(esperaLabel(48), "2 días");
 });
+
+import { respondieronLabel } from "./servicios.ts";
+test("avisa cuántos respondieron de los pedidos", () => {
+  assert.equal(respondieronLabel(5, 5), null); assert.equal(respondieronLabel(1, 5), "Respondió 1 de 5 que pediste."); assert.equal(respondieronLabel(2, 5), "Respondieron 2 de 5 que pediste."); assert.match(respondieronLabel(0, 3)!, /ninguno/);
+});
