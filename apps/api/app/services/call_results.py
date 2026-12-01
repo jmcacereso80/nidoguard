@@ -379,8 +379,7 @@ def _decline(db: Session, req: ServiceRequest, ap: ServiceAppointment) -> None:
     left = db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req.id, ServiceQuote.declined.is_(False))) or 0
     if left == 0:
         req.status = "sin_respuesta"
-    billing.settle(db, req)
-    email_triggers.appointment_declined(db, req, ap)
+    email_triggers.appointment_declined(db, req, ap)  # el credito ya pago la cotizacion: que el tecnico no pueda ir no lo devuelve
 
 
 # ------------------------------------------------------------------ guardar resultados
@@ -428,6 +427,7 @@ def apply_quote(db: Session, req: ServiceRequest, call: ServiceCall, draft: Quot
     p.quotes_given += 1
     if req.status == "sin_respuesta":  # una cotización que llega tarde reabre la solicitud: no puede quedar como 'nadie cotizó'
         req.status = "lista"
+    billing.settle(db, req)  # si ya se habia devuelto su credito, se cobra ahora
     return q
 
 

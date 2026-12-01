@@ -107,7 +107,8 @@ def _net_used(db: Session, req_id) -> int:
 
 
 def _received(db: Session, req_id) -> int:
-    return db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req_id, ServiceQuote.declined.is_(False))) or 0
+    """Cotizaciones recibidas. Cuentan aunque el tecnico despues no pueda ir: el credito paga la cotizacion, no la visita."""
+    return db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req_id)) or 0
 
 
 def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
@@ -141,13 +142,28 @@ def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
         db.add(CreditMovement(organization_id=org.id, lot_id=lot.id, request_id=req.id, kind="uso", delta=-take, note="Cotizaciones pedidas"))
 
 
+def _charge_late(db: Session, req: ServiceRequest, n: int) -> None:
+    """Cobra las cotizaciones tardias con el saldo que haya. Si ya no hay saldo no se pide nada: la cotizacion se queda gratis."""
+    expire_due(db, req.organization_id)
+    for lot in _live_lots(db, req.organization_id):
+        if n <= 0:
+            break
+        take = min(lot.remaining, n)
+        lot.remaining -= take
+        n -= take
+        db.add(CreditMovement(organization_id=req.organization_id, lot_id=lot.id, request_id=req.id, kind="uso", delta=-take, note="Cotización que llegó tarde"))
+
+
 def settle(db: Session, req: ServiceRequest) -> int:
     """Cuando la busqueda termina, devuelve los creditos de las cotizaciones que no llegaron. Se puede llamar muchas veces."""
     if not enforced() or req.route != "tecnico" or req.status not in SETTLED:
         return 0
     net = _net_used(db, req.id)
     refund = net - min(_received(db, req.id), req.target_quotes)
-    if refund <= 0:
+    if refund < 0:  # llego una cotizacion tarde, cuando ya se habia devuelto su credito: se cobra ahora si hay saldo
+        _charge_late(db, req, -refund)
+        return 0
+    if refund == 0:
         return 0
     usos = list(db.scalars(select(CreditMovement).where(CreditMovement.request_id == req.id, CreditMovement.kind == "uso").order_by(CreditMovement.created_at.desc())))
     back = refund

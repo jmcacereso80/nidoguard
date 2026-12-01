@@ -117,3 +117,34 @@ def test_correos_de_usuario_sin_costos_de_llamadas():
         texto = json.dumps(page.__dict__, default=str).lower()
         assert not any(p in texto for p in prohibidas), (k, texto)
 
+
+
+def test_se_cobra_por_cotizacion_recibida_no_por_busqueda(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    billing.grant(db, org.id, "regalo", 3, note="t")
+    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x")
+    db.add(req); db.flush()
+    billing.hold_to_target(db, org, req)
+    assert billing.balance(db, org)["total"] == 0
+    # dos cotizaciones: se cobran 2 y regresa 1
+    for _ in range(2):
+        db.execute(ServiceQuote.__table__.insert().values(**_quote_row(db, req)))
+    req.status = "lista"
+    assert billing.settle(db, req) == 1 and billing.balance(db, org)["total"] == 1
+    # una tercera llega tarde: se cobra
+    db.execute(ServiceQuote.__table__.insert().values(**_quote_row(db, req)))
+    billing.settle(db, req)
+    assert billing.balance(db, org)["total"] == 0
+    # el tecnico rechaza la visita: el credito no se devuelve
+    db.execute(ServiceQuote.__table__.update().where(ServiceQuote.request_id == req.id).values(declined=True))
+    billing.settle(db, req)
+    assert billing.balance(db, org)["total"] == 0
+
+
+def _quote_row(db, req):
+    from app.models import ServiceProvider
+    pid = uuid.uuid4()
+    db.add(ServiceProvider(id=pid, source="maps", source_id=str(pid), name="Tecnico", phone_e164="+525500000000", specialties=[], brands=[]))
+    db.flush()
+    return {"id": uuid.uuid4(), "request_id": req.id, "provider_id": pid, "label": "Técnico 1"}
