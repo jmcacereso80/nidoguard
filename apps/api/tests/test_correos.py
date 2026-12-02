@@ -425,19 +425,19 @@ def test_resumen_de_cuidados_solo_los_lunes_y_si_hay_algo(correo, caso, db):
 
 
 # ------------------------------------------------------------------ ola 3: interno
-def test_resumen_diario_y_tope_de_gasto_para_juan(correo, db, monkeypatch):
+def test_tope_de_gasto_para_juan_y_sin_resumen_diario(correo, db, monkeypatch):
     s = get_settings()
     ahora = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)  # 9:00 en México
     assert email_triggers.scan_admin(db, ahora) == 0  # sin ADMIN_EMAIL no se manda nada
     monkeypatch.setattr(s, "admin_email", "juan@test.mx")
-    assert email_triggers.scan_admin(db, ahora) == 1 and email_triggers.scan_admin(db, ahora) == 0
+    assert email_triggers.scan_admin(db, ahora) == 0  # el resumen diario ya no existe
     monkeypatch.setattr(call_policy, "spent", lambda *a, **k: s.max_cost_per_day_usd + 1)
     assert email_triggers.scan_admin(db, ahora + timedelta(hours=1)) == 1  # tope alcanzado
     assert email_triggers.scan_admin(db, ahora + timedelta(hours=2)) == 0
     db.commit()
     emails.flush(db)
     asuntos = [m.subject for m in FakeSender.SENT if m.to == "juan@test.mx"]
-    assert any("resumen" in a for a in asuntos) and any("tope de gasto" in a for a in asuntos)
+    assert any("tope de gasto" in a for a in asuntos) and not any("resumen" in a for a in asuntos)
 
 
 def test_tick_corre_las_revisiones_y_envia(correo, caso, db, monkeypatch):

@@ -173,28 +173,6 @@ def scan_admin(db: Session, now: datetime) -> int:
     if gastado >= s.max_cost_per_day_usd and emails.queue(db, "tope_gasto", f"tope_gasto:{t.date()}", to_email=s.admin_email,
                                                            context={"gastado": round(gastado, 2), "tope": s.max_cost_per_day_usd}):
         n += 1
-    if t.hour >= 8:
-        desde = now - timedelta(hours=24)
-        cuenta = lambda q: db.scalar(q) or 0
-        llamadas = cuenta(select(func.count()).select_from(ServiceCall).where(ServiceCall.created_at >= desde))
-        sin_resp = cuenta(select(func.count()).select_from(ServiceCall).where(ServiceCall.created_at >= desde, ServiceCall.status.in_(("sin_respuesta", "error"))))
-        solicitudes = cuenta(select(func.count()).select_from(ServiceRequest).where(ServiceRequest.started_at >= desde))
-        sin_cot = cuenta(select(func.count()).select_from(ServiceRequest).where(ServiceRequest.started_at >= desde, ServiceRequest.status == "sin_respuesta"))
-        cotiz = cuenta(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.created_at >= desde))
-        costo = call_policy.spent(db, since=desde)
-        lineas = cuenta(select(func.count()).select_from(ManufacturerServiceLine).where(ManufacturerServiceLine.status == "por_verificar"))
-        fallidos = cuenta(select(func.count()).select_from(EmailOutbox).where(EmailOutbox.created_at >= desde, EmailOutbox.status == "fallido"))
-        avisos = []
-        if lineas:
-            avisos.append(f"{lineas} línea{'s' if lineas != 1 else ''} de fabricante por verificar")
-        if sin_cot:
-            avisos.append(f"{sin_cot} solicitud{'es' if sin_cot != 1 else ''} sin ninguna cotización")
-        if fallidos:
-            avisos.append(f"{fallidos} correo{'s' if fallidos != 1 else ''} no se pudo{'ieron' if fallidos != 1 else ''} enviar")
-        filas = [("Solicitudes nuevas", solicitudes), ("Cotizaciones recibidas", cotiz), ("Llamadas", llamadas), ("Sin respuesta o con error", sin_resp),
-                 ("Costo de llamadas", f"US${costo:.2f}")]
-        if emails.queue(db, "resumen_diario", f"resumen:{t.date()}", to_email=s.admin_email, context={"dia": t.date().isoformat(), "filas": filas, "avisos": avisos}):
-            n += 1
     return n
 
 
