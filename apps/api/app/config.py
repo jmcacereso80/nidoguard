@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     claim_max_failures_per_hour: int = 10
 
     # Correos transaccionales (Cloudflare Email Service por SMTP). Todo apagado por defecto: con EMAIL_PROVIDER=fake nunca sale un correo.
-    email_provider: str = "fake"  # fake | smtp
+    email_provider: str = "fake"  # fake | smtp | cloudflare_api
     # Correos que si se mandan al usuario (los demas se quedan como aviso dentro de la app). Cambia la lista sin tocar codigo.
     email_templates_on: str = "bienvenida,cotizaciones_listas,visita_confirmada,recordatorio_visita,comprobante,garantia_por_vencer,resumen_cuidado"
     # Notificaciones push (Web Push). Las llaves se generan una vez con py-vapid; la privada nunca sale del servidor.

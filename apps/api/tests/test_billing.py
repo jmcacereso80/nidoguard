@@ -234,3 +234,26 @@ def test_el_correo_del_token_se_guarda_y_se_actualiza(db):
     assert u2.email == "Ana@Ejemplo.com"
     u3 = _user_from_claims(db, {"sub": "user_correo_1", "email": "ana@nuevo.com"})
     assert u3.id == u.id and db.get(User, u.id).email == "ana@nuevo.com"
+
+
+def test_correo_por_la_api_de_cloudflare(monkeypatch):
+    import httpx
+    from app.services import email_sender as es
+    cfg = get_settings()
+    for k, v in dict(cloudflare_api_token="t", cloudflare_account_id="acc1", email_provider="cloudflare_api").items():
+        monkeypatch.setattr(cfg, k, v)
+    vistos = {}
+
+    def falso(url, headers=None, json=None, timeout=None):
+        vistos.update(url=url, auth=headers["Authorization"], body=json)
+        return httpx.Response(200, json={"success": True, "errors": [], "result": {"message_id": "<m1@x>", "delivered": [json["to"][0]], "permanent_bounces": []}},
+                              request=httpx.Request("POST", url))
+    monkeypatch.setattr(es.httpx, "post", falso)
+    s = es.get_sender()
+    assert s.name == "cloudflare_api"
+    mid = s.send(es.OutMessage(to="a@b.com", subject="Hola", html="<p>x</p>", text="x", attachments=[es.Attachment("a.pdf", b"123", "application/pdf")]))
+    assert mid == "<m1@x>" and vistos["url"].endswith("/accounts/acc1/email/sending/send") and vistos["auth"] == "Bearer t"
+    assert vistos["body"]["to"] == ["a@b.com"] and vistos["body"]["attachments"][0]["content"] == "MTIz"
+    monkeypatch.setattr(es.httpx, "post", lambda url, **k: httpx.Response(403, json={"success": False, "errors": [{"code": 10102, "message": "sin permiso"}]}, request=httpx.Request("POST", url)))
+    with pytest.raises(RuntimeError, match="10102"):
+        s.send(es.OutMessage(to="a@b.com", subject="Hola", html="<p>x</p>", text="x"))
