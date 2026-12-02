@@ -10,7 +10,6 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from prefect import flow, task
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -128,11 +127,6 @@ def elegir_paginas(candidatos: list[tuple[str, str]], brand: str, model: str, n:
     return [(u, t) for _, u, t in puntuadas[:n]]
 
 
-@task(retries=1, retry_delay_seconds=30)
-def t_buscar(brand: str, model: str) -> list[tuple[str, str]]:
-    return buscar_en_google(brand, model)
-
-
 def buscar_y_registrar(db: Session, key: str, brand: str, model: str, candidatos_fn) -> str:
     """Nucleo del flujo (sin Prefect para poder probarlo). Devuelve el estado final."""
     row = db.scalar(select(ModelKnowledge).where(ModelKnowledge.model_key == key))
@@ -160,18 +154,14 @@ def buscar_y_registrar(db: Session, key: str, brand: str, model: str, candidatos
     return estado
 
 
-@flow(name="buscar-manual")
-def buscar_manual_flow(key: str, brand: str, model: str) -> str:
-    with SessionLocal() as db:
-        return buscar_y_registrar(db, key, brand, model, t_buscar)
-
-
 def run_search(key: str, brand: str, model: str) -> None:
-    """Lo llama la API en segundo plano."""
+    """Lo llama la API en segundo plano. Corre directo en el proceso: arrancar Prefect aqui levantaba un
+    servidor temporal que saturaba el servidor; si falla, queda `next_try_at` para reintentar despues."""
     try:
-        buscar_manual_flow(key, brand, model)
+        with SessionLocal() as db:
+            buscar_y_registrar(db, key, brand, model, buscar_en_google)
     except Exception:
-        log.exception("el flujo de manual fallo")
+        log.exception("la busqueda de manual fallo")
 
 
 def pedir_manual(db: Session, asset, tasks) -> None:
