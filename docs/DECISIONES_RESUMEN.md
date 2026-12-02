@@ -185,3 +185,5 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Aviso de carga (2026-12-01): `CargandoBarra` muestra barra y "Cargando…" al tocar un enlace (hasta que cambia la pantalla) o mientras hay consultas a la API (`lib/busy.ts`, contado en `useApi`). Desarrollo y producción siempre salen del mismo commit de `fase-produccion`.
 
 - Ícono de la PWA (2026-12-02): nuevo ícono (escudo 3D azul/naranja) en `apps/web/public/icons` (192, 512, maskable con zona segura, apple-touch 180, favicon 32). Rutas con `?v=2` para que los teléfonos descarguen el nuevo; fondo de arranque blanco. El logo plano dentro de la app (`Logo`) no cambió. Para reinstalar en el teléfono: quitar la app de la pantalla de inicio y volver a agregarla.
+
+- Túnel con HTTP/2 (2026-12-02): `cloudflared` corre con `--protocol http2`. Con QUIC el servidor no da el buffer UDP que pide (208 kB vs 7 MB) y las conexiones se caían cada pocas horas; las páginas dinámicas llegaban a tardar ~3 s (`cfOrigin` de Cloudflare). Los archivos estáticos no se veían afectados.

@@ -30,7 +30,7 @@ services:
     deploy: { resources: { limits: { memory: 1g } } }
   tunel:
     image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate run
+    command: tunnel --no-autoupdate --protocol http2 run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN}
     depends_on: [web, api]
