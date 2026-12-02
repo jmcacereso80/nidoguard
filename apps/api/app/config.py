@@ -110,7 +110,7 @@ class Settings(BaseSettings):
     didit_webhook_secret: str = Field("", validation_alias=AliasChoices("didit_webhook_secret", "didit_webhook_secret_sandbox"))  # el "secret_shared_key" del webhook en la consola de Didit
     didit_base_url: str = "https://verification.didit.me"
     didit_valid_months: int = 12  # cuanto dura el sello antes de pedir otra verificacion
-    didit_fake_auto_approve: bool = True  # SOLO con el proveedor falso: aprueba al instante para poder probar el flujo completo
+    didit_fake_auto_approve: bool = False  # SOLO con el proveedor falso: aprueba al instante para armar y probar el flujo. Apagado por defecto: nunca debe aprobar solo en produccion
     verification_wait_hours: int = 48  # si el tecnico no se verifica en este tiempo, se ofrece la siguiente cotizacion
     # Cobros (Stripe). Apagados por defecto: con STRIPE_PROVIDER=fake nunca se llama a Stripe y las pruebas simulan los avisos.
     stripe_provider: str = "fake"  # fake | stripe
