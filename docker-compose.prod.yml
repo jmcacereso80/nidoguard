@@ -13,6 +13,33 @@ services:
       timeout: 6s
       retries: 5
     deploy: { resources: { limits: { memory: 1g } } }
+  prefect:
+    image: nidoguard-api:${GIT_SHA:-actual}
+    command: prefect server start --host 0.0.0.0 --port 4200
+    environment:
+      PREFECT_HOME: /prefect
+      PREFECT_LOGGING_TO_API_ENABLED: "false"
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+    volumes: [prefect_data:/prefect]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:4200/api/health',timeout=4)"]
+      interval: 20s
+      timeout: 6s
+      retries: 10
+    depends_on: { api: { condition: service_healthy } }
+    restart: unless-stopped
+    deploy: { resources: { limits: { memory: 1g } } }
+  worker:
+    image: nidoguard-api:${GIT_SHA:-actual}
+    command: python /srv/apps/worker/serve.py
+    env_file: /etc/nidoguard/.env
+    environment:
+      PREFECT_API_URL: http://prefect:4200/api
+      PREFECT_LOGGING_TO_API_ENABLED: "false"
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+    depends_on: { prefect: { condition: service_healthy } }
+    restart: unless-stopped
+    deploy: { resources: { limits: { memory: 768m } } }
   web:
     build:
       context: .
@@ -35,3 +62,5 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN}
     depends_on: [web, api]
     restart: unless-stopped
+volumes:
+  prefect_data:

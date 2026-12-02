@@ -3,6 +3,7 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /srv
 RUN apt-get update && apt-get install -y --no-install-recommends libheif1 fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 COPY apps/api /srv/apps/api
+COPY apps/worker /srv/apps/worker
 RUN pip install -e /srv/apps/api
 WORKDIR /srv/apps/api
 EXPOSE 8000
