@@ -187,3 +187,5 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Ícono de la PWA (2026-12-02): nuevo ícono (escudo 3D azul/naranja) en `apps/web/public/icons` (192, 512, maskable con zona segura, apple-touch 180, favicon 32). Rutas con `?v=2` para que los teléfonos descarguen el nuevo; fondo de arranque blanco. El logo plano dentro de la app (`Logo`) no cambió. Para reinstalar en el teléfono: quitar la app de la pantalla de inicio y volver a agregarla.
 
 - Túnel con HTTP/2 (2026-12-02): `cloudflared` corre con `--protocol http2`. Con QUIC el servidor no da el buffer UDP que pide (208 kB vs 7 MB) y las conexiones se caían cada pocas horas; las páginas dinámicas llegaban a tardar ~3 s (`cfOrigin` de Cloudflare). Los archivos estáticos no se veían afectados.
+
+- "Sin cotizaciones" honesto (2026-12-02): las llamadas `omitida` (seguro de lista permitida, técnico con "no llamar") ya no cuentan como llamadas hechas. Si ninguna se hizo, la pantalla dice "Aún no pudimos cotizar … No se llamó a nadie". Producción sigue con CALLS_ENABLED/WHATSAPP_ENABLED apagados y listas permitidas hasta la prueba controlada.

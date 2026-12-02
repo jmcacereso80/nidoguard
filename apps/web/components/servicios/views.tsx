@@ -234,14 +234,19 @@ export function FabricanteLlamando({ r, act }: P) {
 
 export function SinRespuesta({ r, act, busy, err }: P) {
   const calls = r.calls ?? [];
+  // "omitida" = no se llamo (p. ej. el tecnico pidio no recibir llamadas o aun no hay llamadas activas): no cuenta como llamado.
+  const llamados = calls.filter((c) => c.status !== "omitida");
   const no = calls.filter((c) => c.status === "sin_respuesta").length, rech = calls.filter((c) => c.status === "rechazo").length;
+  const detalle = calls.length === 0 ? "No encontramos técnicos para este equipo en tu zona."
+    : llamados.length === 0 ? `Encontramos ${calls.length} técnicos en tu zona, pero todavía no pudimos contactarlos. No se llamó a nadie.`
+    : `Llamamos a ${llamados.length} técnicos. ${no} no contestaron${rech ? ` y ${rech} no dan servicio a este equipo` : ""}.`;
   return (
     <div>
       <Summary title={r.scope_text ?? ""} sub={r.equipment_label} />
       <div className="g mt-3 rounded-[26px] p-5 text-center">
         <span className="icon-tile mx-auto"><Icon name="clock" size={22} /></span>
-        <p className="mt-3 text-[20px] font-extrabold">Hoy nadie cotizó</p>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{calls.length === 0 ? "No encontramos técnicos para este equipo en tu zona." : `Llamamos a ${calls.length} técnicos. ${no} no contestaron${rech ? ` y ${rech} no dan servicio a este equipo` : ""}.`}</p>
+        <p className="mt-3 text-[20px] font-extrabold">{llamados.length === 0 && calls.length > 0 ? "Aún no pudimos cotizar" : "Hoy nadie cotizó"}</p>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{detalle}</p>
       </div>
       <Note icon="info">{DISCLAIMER_MEJOR_ESFUERZO}</Note>
       <p className="mx-1 mt-3 text-[13px] leading-snug text-muted">No se te cobró nada: los créditos de esta búsqueda ya volvieron a tu saldo. Si buscas más lejos, se vuelven a usar y, si nadie cotiza, regresan.</p>
