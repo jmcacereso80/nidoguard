@@ -1,6 +1,6 @@
 import base64
 from functools import lru_cache
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +16,13 @@ class Settings(BaseSettings):
 
     clerk_api_key: str = ""  # clave publicable pk_...
     clerk_secret_key: str = ""
+
+    @field_validator("clerk_api_key", "clerk_secret_key", mode="before")
+    @classmethod
+    def _sin_comillas(cls, v):
+        """Docker pasa el .env tal cual: unas comillas o espacios alrededor de la llave la vuelven invalida (Clerk responde 401)."""
+        return v.strip().strip("\"'").strip() if isinstance(v, str) else v
+
     claude_key: str = ""
     apify_token: str = ""  # busqueda de Google con el actor apify/google-search-scraper
     cloudflare_account_id: str = ""

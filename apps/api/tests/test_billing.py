@@ -217,3 +217,9 @@ def test_regalo_solo_whatsapp_y_con_creditos_de_pago_tambien_llamadas(caso, db, 
     # Sin cobro activo: no se restringe el canal.
     monkeypatch.setattr(get_settings(), "billing_enforced", False)
     assert billing.solo_regalo(db, r1) is False
+
+
+def test_llave_de_clerk_sin_comillas_ni_espacios():
+    from app.config import Settings
+    assert Settings(clerk_secret_key=' "sk_test_abc" \n', clerk_api_key="'pk_test_x'").clerk_secret_key == "sk_test_abc"
+    assert Settings(clerk_secret_key="sk_test_abc", clerk_api_key="pk_test_x").clerk_api_key == "pk_test_x"
