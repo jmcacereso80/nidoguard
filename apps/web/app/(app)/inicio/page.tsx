@@ -51,7 +51,7 @@ export default function Inicio() {
           <span className="grid h-28 w-28 place-items-center rounded-full bg-white/70"><Logo size={64} /></span>
           <h2 className="mt-4 text-[26px] font-extrabold leading-tight tracking-tight">Tu hogar comienza aquí.</h2>
           <p className="mt-2 text-sm text-muted">Registra tu primer equipo y empieza a cuidar lo que tanto te ha costado construir.</p>
-          <Link href="/alta/nuevo" className="btn mt-5 w-full"><Icon name="scan" size={20} />Agregar mi primer equipo</Link>
+          <Link href="/escanear" className="btn mt-5 w-full"><Icon name="scan" size={20} />Agregar mi primer equipo</Link>
         </div>
         <ol className="g mt-3 flex flex-col gap-3 rounded-[26px] p-4">
           {["Toma una foto de la placa de tu equipo", "Elige dónde está en tu casa", "Revisa y confirma los datos"].map((t, i) => (

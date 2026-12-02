@@ -8,6 +8,7 @@ import { Kit, Space, useApi } from "@/lib/api";
 import { STILL_READING, statusInfo } from "@/lib/assetStatus";
 import { putWithProgress, sleep, Upload } from "@/lib/upload";
 import { RetakePhoto } from "@/components/RetakePhoto";
+import { takePlateDraft } from "@/lib/plateDraft";
 
 type Created = { id: string; upload?: Upload };
 type AssetLite = { status: string; name: string; brand: string | null; model: string | null; serial: string | null; extra?: { nombre_pendiente?: boolean } | null };
@@ -49,6 +50,8 @@ export default function Alta({ params }: { params: Promise<{ token: string }> })
   const pickRef = useRef<HTMLInputElement>(null);  // abre galeria o archivos
 
   useEffect(() => { const s = sessionStorage.getItem(LAST_SPACE); if (s) setSpaceId(s); }, []);
+  // La foto que se tomo en la camara de /escanear llega aqui ya lista.
+  useEffect(() => { const f = takePlateDraft(); if (f) setFile(f); }, []);
   // Las ubicaciones sugeridas (Cocina, Sala...) se crean al elegirlas: su id empieza con "sug:".
   const adding = spaceId.startsWith("sug:");
   // Con foto no hace falta el nombre: lo lee la IA. Sin foto, el nombre es obligatorio.
@@ -201,7 +204,7 @@ export default function Alta({ params }: { params: Promise<{ token: string }> })
           <p className="text-sm text-muted">{sinEtiqueta ? "Puedes agregar otro equipo o volver al inicio." : "Puedes registrar otro equipo con otra etiqueta de tu kit, o volver al inicio."}</p>
         </Card>
         <div className="mt-4 flex flex-col gap-3">
-          <Link href={sinEtiqueta ? "/alta/nuevo" : "/escanear"} className="btn btn-copper w-full">Agregar otro equipo</Link>
+          <Link href="/escanear" className="btn btn-copper w-full">Agregar otro equipo</Link>
           <Link href="/inicio" className="btn btn-ghost w-full">Ir al inicio</Link>
           {assetId && <Link href={`/equipos/${assetId}`} className="text-center text-sm font-bold text-navy underline">Ver este equipo</Link>}
         </div>
