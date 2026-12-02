@@ -28,7 +28,7 @@ export function CostoCreditos({ meta, saldo }: { meta: number; saldo: Summary | 
           <p className="mt-0.5 text-muted">Cada cotización que recibes usa 1 crédito, y con eso también queda cubierto agendar la visita. Si un técnico no contesta o no cotiza, el crédito vuelve a tu saldo.</p>
           <p className="mt-1 font-bold">Tu saldo: {creditos(saldo.balance.total)}{c.faltan === 0 ? ` · te quedarían ${creditos(saldo.balance.total - meta)}` : ""}</p>
           {c.faltan > 0 && saldo.balance.total === 0 && saldo.balance.regalo === 0 && (
-            <button onClick={() => regalo.mutate()} disabled={regalo.isPending} className="mt-2 mr-2 inline-flex min-h-11 items-center rounded-full bg-[#183B56] px-4 text-[14px] font-extrabold text-white">Usar mis 3 cotizaciones de regalo</button>
+            <button onClick={() => regalo.mutate()} disabled={regalo.isPending} className="mt-2 mr-2 inline-flex min-h-11 items-center rounded-full bg-[#183B56] px-4 text-[14px] font-extrabold text-white">Usar mi cotización de regalo</button>
           )}
           <ErrorNote text={(regalo.error as ApiError | null)?.message ?? null} />
           {c.faltan > 0 && <Link href="/saldo/recargar" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[#183B56] px-4 text-[14px] font-extrabold text-white">Recargar {creditos(c.recargaSugerida)} · {pesos(c.recargaSugerida * saldo.credit_price)}</Link>}
