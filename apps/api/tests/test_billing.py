@@ -223,3 +223,14 @@ def test_llave_de_clerk_sin_comillas_ni_espacios():
     from app.config import Settings
     assert Settings(clerk_secret_key=' "sk_test_abc" \n', clerk_api_key="'pk_test_x'").clerk_secret_key == "sk_test_abc"
     assert Settings(clerk_secret_key="sk_test_abc", clerk_api_key="pk_test_x").clerk_api_key == "pk_test_x"
+
+
+def test_el_correo_del_token_se_guarda_y_se_actualiza(db):
+    from app.models import User
+    from app.security import _user_from_claims
+    u = _user_from_claims(db, {"sub": "user_correo_1", "email": "Ana@Ejemplo.com", "name": "Ana"})
+    assert u.email == "Ana@Ejemplo.com"
+    u2 = _user_from_claims(db, {"sub": "user_correo_1"})  # un token sin correo no lo borra
+    assert u2.email == "Ana@Ejemplo.com"
+    u3 = _user_from_claims(db, {"sub": "user_correo_1", "email": "ana@nuevo.com"})
+    assert u3.id == u.id and db.get(User, u.id).email == "ana@nuevo.com"

@@ -89,7 +89,11 @@ def lookup_email(clerk_id: str) -> str | None:
 def address_for(db: Session, user: User) -> str | None:
     if user.email and "@" in user.email:
         return user.email.strip().lower()
-    found = lookup_email(user.clerk_id)
+    try:
+        found = lookup_email(user.clerk_id)
+    except Exception as e:  # sin correo guardado y sin poder preguntarle a Clerk: no se envia a esa persona, pero el resto sigue
+        log.warning("correo: no se pudo consultar a Clerk (%s)", type(e).__name__)
+        return None
     if found:
         user.email = found.strip()
         return user.email.lower()

@@ -39,7 +39,17 @@ def _user_from_claims(db: Session, claims: dict) -> User:
         from .services import email_triggers  # el correo de bienvenida se registra una vez; lo envia tick
         email_triggers.welcome(db, user)
         db.commit()
+    else:
+        _guardar_correo(db, user, claims)
     return user
+
+
+def _guardar_correo(db: Session, user: User, claims: dict) -> None:
+    """El correo viene firmado en el token de Clerk (reclamo "email"): se guarda y se mantiene al dia, sin preguntarle a Clerk al enviar."""
+    email = str(claims.get("email") or "").strip()
+    if "@" in email and email.lower() != (user.email or "").strip().lower():
+        user.email = email
+        db.commit()
 
 
 def optional_user(
