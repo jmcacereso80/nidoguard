@@ -159,8 +159,12 @@ def _dial_search(db, req, voice, now):
     activas = sum(1 for c in calls if c.status == "llamando")
     por_canal = {"whatsapp": sum(1 for c in calls if c.status == "llamando" and c.channel == "whatsapp")}
     por_canal["telefono"] = activas - por_canal["whatsapp"]
+    solo_wa = billing.solo_regalo(db, req)  # regalo = solo WhatsApp; llamar cuesta y se reserva a quien tiene creditos de pago
     for c in calls:
         if c.status != "en_cola":
+            continue
+        if solo_wa and c.channel != "whatsapp":
+            c.status = "omitida"
             continue
         if req.route == "tecnico" and quotes + activas >= req.target_quotes:
             break  # con los que ya hablan y los que ya cotizaron alcanza: el resto de la fila espera

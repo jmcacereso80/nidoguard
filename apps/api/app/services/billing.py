@@ -111,6 +111,16 @@ def _received(db: Session, req_id) -> int:
     return db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req_id)) or 0
 
 
+def solo_regalo(db: Session, req: ServiceRequest) -> bool:
+    """True si la solicitud se pago solo con el regalo (plan Free sin saldo comprado): esa va solo por WhatsApp, que cuesta
+    casi nada. Con creditos comprados o de un plan tambien se llama. Sin cobro activo o con la ruta del fabricante: False."""
+    if not enforced() or req.route != "tecnico":
+        return False
+    fuentes = set(db.scalars(select(CreditLot.source).join(CreditMovement, CreditMovement.lot_id == CreditLot.id)
+                             .where(CreditMovement.request_id == req.id, CreditMovement.kind == "uso")))
+    return bool(fuentes) and fuentes == {"regalo"}
+
+
 def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
     """Aparta los creditos de la meta de cotizaciones. Con la ruta del fabricante no se gasta nada."""
     if not enforced() or req.route != "tecnico":

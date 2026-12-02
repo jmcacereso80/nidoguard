@@ -167,6 +167,8 @@ def _queue_calls(db: Session, req: ServiceRequest, voice: VoiceCaller, spec: str
     cand = [(p, d) for p, d in candidates(db, spec, req.lat, req.lng, req.radius_km, limit=200) if p.id not in ya]
     if whatsapp_flow.usable():  # revisa los sitios de los mas probables: solo con WhatsApp publicado se les escribe por ahi
         whatsapp_finder.enrich(db, [p for p, _ in cand[:ENRICH_MAX]])
+    if billing.solo_regalo(db, req):  # cotizacion de regalo: solo a quien se le puede escribir por WhatsApp
+        cand = [(p, d) for p, d in cand if whatsapp_flow.pick_channel(db, p, req.id) == "whatsapp"]
     ranked = provider_ranking.rank(cand, req.radius_km, lambda p: whatsapp_flow.pick_channel(db, p, req.id) == "whatsapp")
     nuevos = [(r.provider, r.distance_km) for r in ranked][: max(0, provider_ranking.queue_size(req.target_quotes) - total)]
     for i, (p, d) in enumerate(nuevos):

@@ -196,3 +196,24 @@ def test_push_avisa_y_el_correo_queda_de_respaldo(caso, db, monkeypatch):
     assert push.notify(db, "cotizaciones_listas", ctx, user.id) == 0
     # un correo que no es clave nunca manda push
     assert push.notify(db, "comprobante", {}, user.id) == 0
+
+
+def test_regalo_solo_whatsapp_y_con_creditos_de_pago_tambien_llamadas(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    # Solo el regalo: la solicitud va solo por WhatsApp.
+    billing.grant(db, org.id, "regalo", 3, note="t")
+    r1 = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x")
+    db.add(r1); db.flush()
+    billing.hold_to_target(db, org, r1)
+    assert billing.solo_regalo(db, r1) is True
+    # Con creditos comprados: tambien llamadas.
+    billing.grant(db, org.id, "compra", 3, note="t")
+    r1.status = "cancelada"; db.flush()
+    r2 = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="y")
+    db.add(r2); db.flush()
+    billing.hold_to_target(db, org, r2)
+    assert billing.solo_regalo(db, r2) is False
+    # Sin cobro activo: no se restringe el canal.
+    monkeypatch.setattr(get_settings(), "billing_enforced", False)
+    assert billing.solo_regalo(db, r1) is False

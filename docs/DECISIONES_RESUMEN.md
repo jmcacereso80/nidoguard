@@ -189,3 +189,5 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Túnel con HTTP/2 (2026-12-02): `cloudflared` corre con `--protocol http2`. Con QUIC el servidor no da el buffer UDP que pide (208 kB vs 7 MB) y las conexiones se caían cada pocas horas; las páginas dinámicas llegaban a tardar ~3 s (`cfOrigin` de Cloudflare). Los archivos estáticos no se veían afectados.
 
 - "Sin cotizaciones" honesto (2026-12-02): las llamadas `omitida` (seguro de lista permitida, técnico con "no llamar") ya no cuentan como llamadas hechas. Si ninguna se hizo, la pantalla dice "Aún no pudimos cotizar … No se llamó a nadie". Producción sigue con CALLS_ENABLED/WHATSAPP_ENABLED apagados y listas permitidas hasta la prueba controlada.
+
+- **Canal según el origen de los créditos.** Una solicitud pagada solo con el regalo (plan Free, sin saldo comprado ni de plan) busca técnicos únicamente por WhatsApp: no se hacen llamadas. Con créditos comprados o de un plan se usa WhatsApp y también llamada. Los topes por solicitud (3/5/10) y de solicitudes activas (1/2/3) siguen igual; solo aplica con el cobro activo.
