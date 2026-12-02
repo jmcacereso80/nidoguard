@@ -181,3 +181,5 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Cámara de la placa (2026-12-01): "Agregar equipo" abre `/escanear` como cámara abierta, sin recuadro de QR, que espera la placa; la foto pasa directo a `/alta/nuevo` (módulo `lib/plateDraft.ts`). Si en la foto sale un QR de etiqueta (`/t/...`), abre esa etiqueta. Ya no hay pantalla de kit ni "Aún no tengo etiquetas". Falta actualizar el mockup `Escanear.dc.html`.
 
 - Sin Prefect dentro de la API (2026-12-01): la búsqueda de manuales corre directo en el proceso (`manuales.run_search` → `buscar_y_registrar`). Antes arrancaba un servidor temporal de Prefect por cada equipo guardado, con timeouts y mucha carga en el servidor de 2 núcleos. Si falla, `next_try_at` permite reintentar. Prefect queda solo en `apps/worker` para cuando haya servidor dedicado.
+
+- Aviso de carga (2026-12-01): `CargandoBarra` muestra barra y "Cargando…" al tocar un enlace (hasta que cambia la pantalla) o mientras hay consultas a la API (`lib/busy.ts`, contado en `useApi`). Desarrollo y producción siempre salen del mismo commit de `fase-produccion`.

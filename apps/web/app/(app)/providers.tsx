@@ -1,6 +1,7 @@
 "use client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { CargandoBarra } from "@/components/CargandoBarra";
 
 // Si el servidor tiene una version mas nueva que la que esta abierta, se recarga la app una vez.
 // Asi no hace falta borrar los datos del sitio para ver los cambios.
@@ -27,5 +28,5 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     document.addEventListener("visibilitychange", alVolver);
     return () => document.removeEventListener("visibilitychange", alVolver);
   }, []);
-  return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+  return <QueryClientProvider client={qc}><CargandoBarra />{children}</QueryClientProvider>;
 }

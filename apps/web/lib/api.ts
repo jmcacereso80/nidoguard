@@ -1,6 +1,7 @@
 "use client";
 import { useAuth } from "@clerk/nextjs";
 import { useCallback } from "react";
+import { busyEnd, busyStart } from "@/lib/busy";
 
 // Por defecto la API va por el mismo host, bajo /api (ver rewrites en next.config.ts).
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api";
@@ -12,6 +13,10 @@ export class ApiError extends Error {
 export function useApi() {
   const { getToken } = useAuth();
   return useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
+    busyStart();
+    try { return await llamar<T>(path, init); } finally { busyEnd(); }
+  }, [getToken]);   // eslint-disable-line react-hooks/exhaustive-deps
+  async function llamar<T>(path: string, init: RequestInit): Promise<T> {
     const token = await getToken();
     const res = await fetch(`${API_URL}${path}`, {
       ...init,
@@ -28,7 +33,7 @@ export function useApi() {
     // 204 (sin contenido, p. ej. al eliminar) no tiene JSON que leer.
     if (res.status === 204) return undefined as T;
     return res.json() as Promise<T>;
-  }, [getToken]);
+  }
 }
 
 export type HomeAddress = { street: string | null; colony: string | null; postal_code: string | null; city: string | null; state: string | null; search_radius_km: number; complete: boolean; is_primary: boolean };

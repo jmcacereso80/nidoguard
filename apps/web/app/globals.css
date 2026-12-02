@@ -72,3 +72,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 /* Al subir un campo por el teclado, que quede debajo de la barra del navegador. */
 input, textarea, select { scroll-margin-top: 112px; }
+
+/* Aviso de carga (CargandoBarra) */
+@keyframes ng-barra { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+@keyframes ng-giro { to { transform: rotate(360deg); } }
+.ng-barra { animation: ng-barra 1.1s ease-in-out infinite; }
+.ng-giro { animation: ng-giro .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ng-barra, .ng-giro { animation-duration: 2.4s; } }
