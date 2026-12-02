@@ -12,7 +12,7 @@ import { Logo } from "@/components/Logo";
 import { AyudaCapu } from "@/components/AyudaCapu";
 import { InstalarApp } from "@/components/InstalarApp";
 import { useMe } from "@/components/useHome";
-import { Asset, Kit, Space, useApi } from "@/lib/api";
+import { Asset, Space, useApi } from "@/lib/api";
 
 export default function Inicio() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -20,7 +20,6 @@ export default function Inicio() {
   const api = useApi();
   const me = useMe();
   const home = me.data?.home;
-  const kits = useQuery({ queryKey: ["kits"], queryFn: () => api<Kit[]>("/kits"), enabled: !!home });
   const assets = useQuery({ queryKey: ["assets"], queryFn: () => api<Asset[]>("/assets"), enabled: !!home });
   const spaces = useQuery({ queryKey: ["spaces"], queryFn: () => api<Space[]>("/spaces"), enabled: !!home });
   useEffect(() => { if (isLoaded && !isSignedIn) router.replace("/sign-in"); }, [isLoaded, isSignedIn, router]);
@@ -29,10 +28,6 @@ export default function Inicio() {
   if (!home) return <Shell title="Bienvenido"><CreateHome /></Shell>;
 
   const list = assets.data ?? [];
-  const used = kits.data?.reduce((n, k) => n + k.tags_used, 0) ?? 0;
-  const total = kits.data?.reduce((n, k) => n + k.tags_total, 0) ?? 0;
-  const free = total - used;  // etiquetas todavia sin equipo
-  const hasKit = total > 0;
   // Separa lo que todavia se esta leyendo de lo que ya necesita tu revision.
   const reading = list.filter((a) => a.status === "registrado" || a.status === "leido").length;
   const attention = list.filter((a) => ["por_confirmar", "necesita_foto", "faltan_datos"].includes(a.status)).length;
@@ -56,12 +51,10 @@ export default function Inicio() {
           <span className="grid h-28 w-28 place-items-center rounded-full bg-white/70"><Logo size={64} /></span>
           <h2 className="mt-4 text-[26px] font-extrabold leading-tight tracking-tight">Tu hogar comienza aquí.</h2>
           <p className="mt-2 text-sm text-muted">Registra tu primer equipo y empieza a cuidar lo que tanto te ha costado construir.</p>
-          {hasKit && free > 0
-            ? <Link href="/escanear" className="btn mt-5 w-full"><Icon name="scan" size={20} />Registrar mi primer equipo</Link>
-            : <Link href="/k/activar" className="btn mt-5 w-full"><Icon name="tag" size={20} />Activar mi kit</Link>}
+          <Link href="/alta/nuevo" className="btn mt-5 w-full"><Icon name="scan" size={20} />Agregar mi primer equipo</Link>
         </div>
         <ol className="g mt-3 flex flex-col gap-3 rounded-[26px] p-4">
-          {["Pega la etiqueta en tu equipo", "Escanéala y toma una foto de la placa", "Revisa y confirma los datos"].map((t, i) => (
+          {["Toma una foto de la placa de tu equipo", "Elige dónde está en tu casa", "Revisa y confirma los datos"].map((t, i) => (
             <li key={t} className="flex items-center gap-3"><span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-navy text-sm font-extrabold text-white">{i + 1}</span><span className="text-[15px] font-bold">{t}</span></li>
           ))}
         </ol>

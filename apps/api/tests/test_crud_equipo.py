@@ -192,3 +192,20 @@ def test_serial_only_plate_keeps_serial_and_can_be_completed(make_client, db):
     assert c.patch(f"/assets/{a['id']}", json={"name": "Estufa"}).status_code == 200
     ok = c.post(f"/assets/{a['id']}/confirm", json={})
     assert ok.status_code == 200 and ok.json()["serial"] == "SN123" and ok.json()["status"] == "completo"
+
+
+def test_agregar_equipo_sin_etiqueta(make_client, db):
+    """Ya no se vende kit: el primer equipo se agrega solo con ubicacion y nombre/foto."""
+    app.dependency_overrides[get_storage] = lambda: FakeStorage()
+    c, _tokens = setup(make_client, db)
+    r = c.post("/assets", json={"name": "Lavadora", "new_space_name": "Patio", "plate_content_type": "image/jpeg"})
+    assert r.status_code == 201, r.text
+    a = r.json()
+    assert "upload" in a
+    fila = db.get(EquipmentAsset, a["id"])
+    assert fila.tag_id is None
+    ev = db.query(AssetEvent).filter_by(asset_id=a["id"], type="registro").one()
+    assert "tag_id" not in ev.payload
+    # Una etiqueta que no existe sigue dando error: solo se omite cuando no viene ninguna.
+    r2 = c.post("/assets", json={"tag_token": "NOEXISTE", "name": "X", "new_space_name": "Patio"})
+    assert r2.status_code == 404

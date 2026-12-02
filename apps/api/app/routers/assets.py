@@ -23,7 +23,7 @@ PENDING = (AssetStatus.registrado, AssetStatus.leido, AssetStatus.por_confirmar,
 
 
 class AssetIn(BaseModel):
-    tag_token: str
+    tag_token: str | None = None  # sin etiqueta: el equipo se agrega solo con foto de la placa y ubicacion
     name: str | None = Field(default=None, max_length=200)  # si no viene, la IA lo sugiere de la placa
     space_id: uuid.UUID | None = None
     new_space_name: str | None = Field(default=None, max_length=120)
@@ -71,11 +71,13 @@ def _out(a: EquipmentAsset):
 def create_asset(body: AssetIn, user: User = Depends(current_user), org: Organization = Depends(current_org),
                  db: Session = Depends(get_db), storage: Storage = Depends(get_storage)):
     billing.check_limit(db, org, "equipos")  # el plan manda: Free 3, Plus 20, Concierge 50 (solo con BILLING_ENFORCED)
-    tag = db.scalar(select(SmartTag).where(SmartTag.token == body.tag_token.strip().upper()).with_for_update())
-    if not tag or tag.organization_id != org.id:
-        raise HTTPException(404, "Esta etiqueta no está disponible en tu hogar.")
-    if tag.status != TagStatus.disponible:
-        raise HTTPException(409, "Esta etiqueta ya está en uso.")
+    tag = None
+    if body.tag_token and body.tag_token.strip():
+        tag = db.scalar(select(SmartTag).where(SmartTag.token == body.tag_token.strip().upper()).with_for_update())
+        if not tag or tag.organization_id != org.id:
+            raise HTTPException(404, "Esta etiqueta no está disponible en tu hogar.")
+        if tag.status != TagStatus.disponible:
+            raise HTTPException(409, "Esta etiqueta ya está en uso.")
     space = None
     if body.space_id:
         space = db.scalar(select(Space).where(Space.id == body.space_id, Space.organization_id == org.id))
@@ -89,13 +91,14 @@ def create_asset(body: AssetIn, user: User = Depends(current_user), org: Organiz
     else:
         raise HTTPException(422, "Elige dónde está el equipo.")
     given = (body.name or "").strip()
-    asset = EquipmentAsset(organization_id=org.id, tag_id=tag.id, space_id=space.id,
+    asset = EquipmentAsset(organization_id=org.id, tag_id=tag.id if tag else None, space_id=space.id,
                            name=given or NAME_PENDING, created_by=user.id,
                            extra={} if given else {"nombre_pendiente": True})
     db.add(asset)
     db.flush()
-    tag.status = TagStatus.vinculada
-    _event(db, asset, "registro", user, tag_id=str(tag.id))
+    if tag:
+        tag.status = TagStatus.vinculada
+    _event(db, asset, "registro", user, **({"tag_id": str(tag.id)} if tag else {}))
     out = _out(asset)
     out["space_id"] = str(space.id)
     if body.plate_content_type:

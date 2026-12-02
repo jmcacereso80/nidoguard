@@ -17,6 +17,7 @@ const LAST_SPACE = "ng:last-space";
 
 export default function Alta({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
+  const sinEtiqueta = token === "nuevo";   // /alta/nuevo: equipo sin etiqueta
   const api = useApi(); const qc = useQueryClient();
   const spaces = useQuery({ queryKey: ["spaces"], queryFn: () => api<Space[]>("/spaces") });
   const kits = useQuery({ queryKey: ["kits"], queryFn: () => api<Kit[]>("/kits") });
@@ -112,7 +113,7 @@ export default function Alta({ params }: { params: Promise<{ token: string }> })
     e.preventDefault(); setBusy(true); setErr(null);
     try {
       // Con foto, el tipo de equipo lo toma la IA de la placa; sin foto, lo escribe la persona.
-      const body = { tag_token: token, name: file ? undefined : name, plate_content_type: file?.type || undefined,
+      const body = { tag_token: sinEtiqueta ? undefined : token, name: file ? undefined : name, plate_content_type: file?.type || undefined,
                      ...(adding ? { new_space_name: spaceId.slice(4) } : { space_id: spaceId }) };
       const a = await api<Created>("/assets", { method: "POST", body: JSON.stringify(body) });
       await qc.invalidateQueries({ queryKey: ["spaces"] });
@@ -197,10 +198,10 @@ export default function Alta({ params }: { params: Promise<{ token: string }> })
         )}
         <Card className="mt-4 flex flex-col gap-2">
           <p className="font-extrabold text-ink">¿Qué sigue?</p>
-          <p className="text-sm text-muted">Puedes registrar otro equipo con otra etiqueta de tu kit, o volver al inicio.</p>
+          <p className="text-sm text-muted">{sinEtiqueta ? "Puedes agregar otro equipo o volver al inicio." : "Puedes registrar otro equipo con otra etiqueta de tu kit, o volver al inicio."}</p>
         </Card>
         <div className="mt-4 flex flex-col gap-3">
-          <Link href="/escanear" className="btn btn-copper w-full">Agregar otro equipo</Link>
+          <Link href={sinEtiqueta ? "/alta/nuevo" : "/escanear"} className="btn btn-copper w-full">Agregar otro equipo</Link>
           <Link href="/inicio" className="btn btn-ghost w-full">Ir al inicio</Link>
           {assetId && <Link href={`/equipos/${assetId}`} className="text-center text-sm font-bold text-navy underline">Ver este equipo</Link>}
         </div>
@@ -210,7 +211,7 @@ export default function Alta({ params }: { params: Promise<{ token: string }> })
 
   // ---------- Formulario ----------
   return (
-    <Shell title="Nuevo equipo" back="/inicio" right={total > 0 ? <span className="chip whitespace-nowrap"><Icon name="tag" size={13} stroke={2.4} />{used} de {total}</span> : undefined}>
+    <Shell title="Nuevo equipo" back="/inicio" right={!sinEtiqueta && total > 0 ? <span className="chip whitespace-nowrap"><Icon name="tag" size={13} stroke={2.4} />{used} de {total}</span> : undefined}>
       <form onSubmit={save} className="flex flex-col gap-4">
         <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <input ref={pickRef} type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
