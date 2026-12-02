@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ErrorNote } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
-import { useApi } from "@/lib/api";
+import { ApiError, useApi } from "@/lib/api";
 import { Summary, costoSolicitud, creditos, pesos } from "@/lib/billing";
 
 export function useSaldo() {
@@ -12,6 +13,9 @@ export function useSaldo() {
 
 /** Dice cuántos créditos usa la solicitud, cuántos tiene la persona y, si faltan, lleva a recargar. Sin cobro activo no estorba. */
 export function CostoCreditos({ meta, saldo }: { meta: number; saldo: Summary | undefined }) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const regalo = useMutation({ mutationFn: () => api("/billing/gift", { method: "POST" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["billing"] }) });
   if (!saldo) return null;
   const c = costoSolicitud(saldo, meta);
   if (!c.cobra) return <p className="mx-1 mt-3 text-[12.5px] leading-snug text-muted">Por ahora tus cotizaciones no usan créditos.</p>;
@@ -23,6 +27,10 @@ export function CostoCreditos({ meta, saldo }: { meta: number; saldo: Summary | 
           <p className="font-extrabold">{c.mensaje}</p>
           <p className="mt-0.5 text-muted">Cada cotización que recibes usa 1 crédito, y con eso también queda cubierto agendar la visita. Si un técnico no contesta o no cotiza, el crédito vuelve a tu saldo.</p>
           <p className="mt-1 font-bold">Tu saldo: {creditos(saldo.balance.total)}{c.faltan === 0 ? ` · te quedarían ${creditos(saldo.balance.total - meta)}` : ""}</p>
+          {c.faltan > 0 && saldo.balance.total === 0 && saldo.balance.regalo === 0 && (
+            <button onClick={() => regalo.mutate()} disabled={regalo.isPending} className="mt-2 mr-2 inline-flex min-h-11 items-center rounded-full bg-[#183B56] px-4 text-[14px] font-extrabold text-white">Usar mis 3 cotizaciones de regalo</button>
+          )}
+          <ErrorNote text={(regalo.error as ApiError | null)?.message ?? null} />
           {c.faltan > 0 && <Link href="/saldo/recargar" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[#183B56] px-4 text-[14px] font-extrabold text-white">Recargar {creditos(c.recargaSugerida)} · {pesos(c.recargaSugerida * saldo.credit_price)}</Link>}
         </div>
       </div>
