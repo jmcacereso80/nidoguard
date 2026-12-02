@@ -20,7 +20,9 @@ async def didit_webhook(request: Request, db: Session = Depends(get_db)):
     raw = await request.body()
     if len(raw) > MAX_BYTES:
         raise HTTPException(413, "Demasiado grande.")
-    if not didit.verify_signature(raw, request.headers, get_settings().didit_webhook_secret, datetime.now(timezone.utc)):
+    ahora = datetime.now(timezone.utc)
+    if not didit.verify_signature(raw, request.headers, get_settings().didit_webhook_secret, ahora):
+        log.warning("didit: aviso rechazado: %s", didit.signature_problem(raw, request.headers, get_settings().didit_webhook_secret, ahora))
         raise HTTPException(401, "Firma no válida.")
     try:
         event = json.loads(raw)

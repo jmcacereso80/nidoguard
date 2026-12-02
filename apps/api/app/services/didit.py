@@ -126,6 +126,24 @@ def verify_signature(raw: bytes, headers, secret: str, now: datetime) -> bool:
     return False
 
 
+def signature_problem(raw: bytes, headers, secret: str, now: datetime) -> str:
+    """Por que se rechazo un aviso, sin guardar firmas ni contenido: solo el motivo y que cabeceras de firma llegaron."""
+    llegaron = [h for h in ("x-signature-v2", "x-signature-v2-previous", "x-signature", "x-signature-previous", "x-timestamp") if headers.get(h)]
+    if not secret:
+        return "sin secreto configurado"
+    try:
+        ts = int(headers.get("x-timestamp") or 0)
+    except ValueError:
+        return f"x-timestamp no es un numero (llegaron: {llegaron})"
+    if not ts:
+        return f"falta x-timestamp (llegaron: {llegaron})"
+    if abs(int(now.timestamp()) - ts) > MAX_SKEW_S:
+        return f"aviso fuera de tiempo: {int(now.timestamp()) - ts} s de diferencia"
+    if not any(h.startswith("x-signature") for h in llegaron):
+        return f"no llego ninguna firma (llegaron: {llegaron})"
+    return f"la firma no coincide con el secreto configurado (llegaron: {llegaron})"
+
+
 def first_name(decision) -> str | None:
     """Solo el nombre de pila de lo que Didit leyo del documento. Nada mas se guarda."""
     try:

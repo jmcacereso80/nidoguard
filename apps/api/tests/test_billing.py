@@ -257,3 +257,15 @@ def test_correo_por_la_api_de_cloudflare(monkeypatch):
     monkeypatch.setattr(es.httpx, "post", lambda url, **k: httpx.Response(403, json={"success": False, "errors": [{"code": 10102, "message": "sin permiso"}]}, request=httpx.Request("POST", url)))
     with pytest.raises(RuntimeError, match="10102"):
         s.send(es.OutMessage(to="a@b.com", subject="Hola", html="<p>x</p>", text="x"))
+
+
+def test_motivo_del_rechazo_del_aviso_de_didit():
+    from datetime import datetime, timezone
+    from app.services import didit
+    ahora = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+    ts = str(int(ahora.timestamp()))
+    assert "sin secreto" in didit.signature_problem(b"{}", {}, "", ahora)
+    assert "falta x-timestamp" in didit.signature_problem(b"{}", {}, "s", ahora)
+    assert "fuera de tiempo" in didit.signature_problem(b"{}", {"x-timestamp": str(int(ahora.timestamp()) - 900)}, "s", ahora)
+    assert "no llego ninguna firma" in didit.signature_problem(b"{}", {"x-timestamp": ts}, "s", ahora)
+    assert "no coincide" in didit.signature_problem(b"{}", {"x-timestamp": ts, "x-signature-v2": "mala"}, "s", ahora)
