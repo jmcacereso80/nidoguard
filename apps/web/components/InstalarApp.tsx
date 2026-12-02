@@ -42,7 +42,7 @@ export function InstalarApp() {
   return (
     <div className="g mt-4 flex items-start gap-3 rounded-[24px] p-3.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icons/icon-192.png" alt="" width={48} height={48} className="h-12 w-12 flex-none rounded-[14px] shadow-[0_6px_14px_rgba(24,59,86,.25)]" />
+      <img src="/icons/icon-192.png?v=2" alt="" width={48} height={48} className="h-12 w-12 flex-none rounded-[14px] shadow-[0_6px_14px_rgba(24,59,86,.25)]" />
       <div className="min-w-0 flex-1 text-[13.5px] leading-snug">
         <p className="text-[15px] font-extrabold">Instala NidoGuard</p>
         {evento ? (<>

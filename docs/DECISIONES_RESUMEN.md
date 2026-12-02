@@ -183,3 +183,5 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Sin Prefect dentro de la API (2026-12-01): la búsqueda de manuales corre directo en el proceso (`manuales.run_search` → `buscar_y_registrar`). Antes arrancaba un servidor temporal de Prefect por cada equipo guardado, con timeouts y mucha carga en el servidor de 2 núcleos. Si falla, `next_try_at` permite reintentar. Prefect queda solo en `apps/worker` para cuando haya servidor dedicado.
 
 - Aviso de carga (2026-12-01): `CargandoBarra` muestra barra y "Cargando…" al tocar un enlace (hasta que cambia la pantalla) o mientras hay consultas a la API (`lib/busy.ts`, contado en `useApi`). Desarrollo y producción siempre salen del mismo commit de `fase-produccion`.
+
+- Ícono de la PWA (2026-12-02): nuevo ícono (escudo 3D azul/naranja) en `apps/web/public/icons` (192, 512, maskable con zona segura, apple-touch 180, favicon 32). Rutas con `?v=2` para que los teléfonos descarguen el nuevo; fondo de arranque blanco. El logo plano dentro de la app (`Logo`) no cambió. Para reinstalar en el teléfono: quitar la app de la pantalla de inicio y volver a agregarla.
