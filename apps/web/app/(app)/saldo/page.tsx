@@ -47,7 +47,6 @@ export default function Saldo() {
         <ul className="mt-3 space-y-1.5 text-[14px] font-semibold">
           <li>Equipos: {de(s.usage.equipos, s.limits.equipos)}</li>
           <li>Direcciones: {de(s.usage.direcciones, s.limits.direcciones)}</li>
-          <li>Hasta {s.limits.max_por_solicitud} cotizaciones por solicitud</li>
           {s.limits.creditos_por_ano > 0 && <li>{creditos(s.limits.creditos_por_ano)} incluidos al año</li>}
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">

@@ -125,12 +125,8 @@ def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
     """Aparta los creditos de la meta de cotizaciones. Con la ruta del fabricante no se gasta nada."""
     if not enforced() or req.route != "tecnico":
         return
-    p = plan_of(db, org)
-    if req.target_quotes > p.max_per_request:
-        raise HTTPException(402, {"codigo": "limite_plan", "que": "cotizaciones_por_solicitud", "limite": p.max_per_request,
-                                  "mensaje": f"Con tu plan {p.name} puedes pedir {'1 cotización' if p.max_per_request == 1 else f'hasta {p.max_per_request} cotizaciones'} por solicitud."})
-    # Sin tope de solicitudes activas: mientras haya creditos con que pagarlas, el plan no limita cuantas se piden a la vez.
-    need = req.target_quotes - _net_used(db, req.id)
+    # Sin tope por plan ni de solicitudes activas: mientras haya creditos con que pagarlo, se puede pedir cualquier servicio.
+    need = plans.service_cost(req.target_quotes) - _net_used(db, req.id)
     if need <= 0:
         return
     expire_due(db, org.id)
@@ -145,7 +141,7 @@ def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
         take = min(lot.remaining, need)
         lot.remaining -= take
         need -= take
-        db.add(CreditMovement(organization_id=org.id, lot_id=lot.id, request_id=req.id, kind="uso", delta=-take, note="Cotizaciones pedidas"))
+        db.add(CreditMovement(organization_id=org.id, lot_id=lot.id, request_id=req.id, kind="uso", delta=-take, note="Servicio de cotizaciones"))
 
 
 def _charge_late(db: Session, req: ServiceRequest, n: int) -> None:
@@ -165,8 +161,10 @@ def settle(db: Session, req: ServiceRequest) -> int:
     if not enforced() or req.route != "tecnico" or req.status not in SETTLED:
         return 0
     net = _net_used(db, req.id)
-    refund = net - min(_received(db, req.id), req.target_quotes)
-    if refund < 0:  # llego una cotizacion tarde, cuando ya se habia devuelto su credito: se cobra ahora si hay saldo
+    # El servicio se cobra completo si llego al menos una cotizacion; si no llego ninguna, se devuelve todo.
+    cobra = plans.service_cost(req.target_quotes) if _received(db, req.id) > 0 else 0
+    refund = net - cobra
+    if refund < 0:  # llego una cotizacion tarde, cuando ya se habia devuelto el servicio: se cobra ahora si hay saldo
         _charge_late(db, req, -refund)
         return 0
     if refund == 0:
@@ -182,7 +180,7 @@ def settle(db: Session, req: ServiceRequest) -> int:
             lot = grant(db, req.organization_id, "ajuste", give, note="Devolución", months=1)
         else:
             lot.remaining += give
-            db.add(CreditMovement(organization_id=req.organization_id, lot_id=lot.id, request_id=req.id, kind="devolucion", delta=give, note="Cotizaciones que no llegaron"))
+            db.add(CreditMovement(organization_id=req.organization_id, lot_id=lot.id, request_id=req.id, kind="devolucion", delta=give, note="Servicio sin cotizaciones"))
         back -= give
     emails.queue(db, "creditos_devueltos", f"devolucion:{req.id}:{net}", user_id=req.created_by,
                  context={"rid": str(req.id), "equipo": req.equipment_label or "tu equipo", "n": refund})
@@ -354,8 +352,7 @@ def summary(db: Session, org) -> dict:
     return {"plan": {"code": p.code, "name": p.name, "interval": sub.interval if sub and p.code != "free" else None,
                      "status": sub.status if sub else "activa", "renews_at": sub.current_period_end.isoformat() if sub and sub.current_period_end else None,
                      "cancel_at_period_end": bool(sub and sub.cancel_at_period_end)},
-            "limits": {"equipos": p.equipment, "direcciones": p.properties, "creditos_por_ano": p.credits_per_year,
-                       "max_por_solicitud": p.max_per_request},
+            "limits": {"equipos": p.equipment, "direcciones": p.properties, "creditos_por_ano": p.credits_per_year},
             "usage": u, "credit_price": p.credit_price, "balance": b,
             "movements": [{"kind": m.kind, "delta": m.delta, "note": m.note, "at": m.created_at.isoformat(),
                            "request_id": str(m.request_id) if m.request_id else None} for m in movs],

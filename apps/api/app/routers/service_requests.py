@@ -36,7 +36,7 @@ class ScopeIn(BaseModel):
 class StartIn(BaseModel):
     consent: bool = False
     phone: str | None = Field(default=None, max_length=30)  # solo para la ruta del fabricante
-    target_quotes: int | None = None  # 3, 5 o 10; si no viene se queda en 5
+    target_quotes: int | None = None  # 1, 3 o 10; si no viene se queda en 5
     max_wait_hours: int | None = Field(default=None, ge=1, le=72)  # horas que la persona espera cotizaciones; si no viene, 24
 
 

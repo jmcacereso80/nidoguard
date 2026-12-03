@@ -44,8 +44,8 @@ def test_entre_iguales_ordena_por_puntos_y_luego_por_historial():
 
 
 def test_tamano_de_la_fila_segun_la_meta():
-    assert [R.queue_size(n) for n in R.TARGETS] == [12, 20, 40]
-    assert R.TARGETS == (3, 5, 10)
+    assert [R.queue_size(n) for n in R.TARGETS] == [12, 12, 20, 40]
+    assert R.TARGETS == (1, 3, 5, 10)
 
 
 def _empezar(c, db, tokens, **body):

@@ -1,4 +1,3 @@
-import dataclasses
 import json
 import time
 import uuid
@@ -120,28 +119,42 @@ def test_correos_de_usuario_sin_costos_de_llamadas():
 
 
 
-def test_se_cobra_por_cotizacion_recibida_no_por_busqueda(caso, db, monkeypatch):
+def test_el_servicio_cuesta_1_2_o_3_creditos_y_se_cobra_si_llega_alguna_cotizacion(caso, db, monkeypatch):
     c, org = caso
     monkeypatch.setattr(get_settings(), "billing_enforced", True)
-    monkeypatch.setitem(plans.PLANS, "free", dataclasses.replace(plans.PLANS["free"], max_per_request=3))  # aqui hacen falta 3 cotizaciones
-    billing.grant(db, org.id, "regalo", 3, note="t")
-    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x")
+    assert [plans.service_cost(n) for n in (1, 3, 5, 10)] == [1, 2, 3, 3]
+    billing.grant(db, org.id, "compra", 5, note="t")
+    # hasta 10 cotizaciones = 3 creditos, aunque solo lleguen 2: se cobra completo
+    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=10, status="buscando", symptom="x")
     db.add(req); db.flush()
     billing.hold_to_target(db, org, req)
-    assert billing.balance(db, org)["total"] == 0
-    # dos cotizaciones: se cobran 2 y regresa 1
+    assert billing.balance(db, org)["total"] == 2
     for _ in range(2):
         db.execute(ServiceQuote.__table__.insert().values(**_quote_row(db, req)))
     req.status = "lista"
-    assert billing.settle(db, req) == 1 and billing.balance(db, org)["total"] == 1
-    # una tercera llega tarde: se cobra
-    db.execute(ServiceQuote.__table__.insert().values(**_quote_row(db, req)))
-    billing.settle(db, req)
+    assert billing.settle(db, req) == 0 and billing.balance(db, org)["total"] == 2
+    # hasta 3 cotizaciones = 2 creditos; si no llega ninguna, se devuelven los 2
+    r2 = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="y")
+    db.add(r2); db.flush()
+    billing.hold_to_target(db, org, r2)
     assert billing.balance(db, org)["total"] == 0
-    # el tecnico rechaza la visita: el credito no se devuelve
-    db.execute(ServiceQuote.__table__.update().where(ServiceQuote.request_id == req.id).values(declined=True))
-    billing.settle(db, req)
+    r2.status = "sin_respuesta"
+    assert billing.settle(db, r2) == 2 and billing.balance(db, org)["total"] == 2
+    # una cotizacion llega tarde despues de la devolucion: se cobra el servicio
+    db.execute(ServiceQuote.__table__.insert().values(**_quote_row(db, r2)))
+    billing.settle(db, r2)
     assert billing.balance(db, org)["total"] == 0
+
+
+def test_con_el_regalo_solo_alcanza_para_un_servicio_de_1_cotizacion(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    billing.grant(db, org.id, "regalo", 1, note="t")
+    r3 = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x")
+    db.add(r3); db.flush()
+    with pytest.raises(Exception) as e:
+        billing.hold_to_target(db, org, r3)
+    assert e.value.detail["codigo"] == "creditos_insuficientes" and e.value.detail["faltan"] == 1
 
 
 def _quote_row(db, req):

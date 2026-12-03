@@ -37,7 +37,6 @@ export default function Planes() {
               {p.code !== "free" && intervalo === "year" && <p className="mt-1 text-[12.5px] font-bold text-[#235A3B]">Ahorras {pesos(ahorroAnual(p))} frente al pago mensual</p>}
               <ul className="mt-3 space-y-1 text-[14px] font-semibold">
                 <li>Hasta {p.equipment} equipos en {p.properties} {p.properties === 1 ? "dirección" : "direcciones"}</li>
-                <li>Hasta {p.max_per_request} cotizaciones por solicitud</li>
                 {p.credits_per_year > 0 && <li>{creditos(p.credits_per_year)} incluidos al año</li>}
                 <li>Créditos extra a {pesos(p.credit_price)} cada uno</li>
               </ul>

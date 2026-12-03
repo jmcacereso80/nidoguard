@@ -373,7 +373,7 @@ def pago_fallido(c: dict) -> Page:
 
 def creditos_devueltos(c: dict) -> Page:
     return Page(f"Te devolvimos {_creditos(c.get('n'))}", "Ya están otra vez en tu saldo.", "Te devolvimos tus créditos",
-                [f"Para <b>{_equipo(c)}</b> no llegaron todas las cotizaciones que pediste, así que <b>{_creditos(c.get('n'))}</b> regresaron a tu saldo."],
+                [f"Para <b>{_equipo(c)}</b> no llegó ninguna cotización, así que <b>{_creditos(c.get('n'))}</b> regresaron a tu saldo."],
                 ("Ver mi saldo", "/saldo"))
 
 

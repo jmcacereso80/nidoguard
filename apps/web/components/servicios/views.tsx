@@ -11,7 +11,7 @@ import { ErrorNote } from "@/components/Shell";
 import { useMe } from "@/components/useHome";
 import { PushAsk } from "@/components/PushAsk";
 import { CostoCreditos, useSaldo } from "@/components/servicios/CostoCreditos";
-import { costoSolicitud } from "@/lib/billing";
+import { costoServicio, costoSolicitud, creditos } from "@/lib/billing";
 import {
   Actions, Callout, Chip, ConsentCheck, Hero, Hr, KV, Label, NoCobro, Note, Steps, Summary, TextLink, Timeline,
 } from "./ui";
@@ -46,13 +46,14 @@ export function Alerta({ r, act, busy, err }: P) {
   );
 }
 
-const COTIZACIONES = [3, 5, 10] as const;
-const COTIZACIONES_NOTA: Record<number, string> = { 1: "incluida en tu plan", 3: "más rápido", 5: "recomendado", 10: "más opciones" };
+const COTIZACIONES = [1, 3, 10] as const; // el costo en créditos sale de costoServicio
+const COTIZACIONES_TITULO: Record<number, string> = { 1: "1 cotización", 3: "Hasta 3", 10: "Hasta 10" };
+const COTIZACIONES_NOTA: Record<number, string> = { 1: "más rápido", 3: "recomendado", 10: "más opciones" };
 
 export function Confirmar({ r, act, busy, err }: P) {
   const [scope, setScope] = useState(r.scope_text ?? "");
   const [ok, setOk] = useState(true);
-  const [meta, setMeta] = useState<number>(5); // cuántas cotizaciones quiere: 1 (plan Free), 3, 5 o 10
+  const [meta, setMeta] = useState<number>(3); // cuántas cotizaciones quiere: 1, hasta 3 o hasta 10
   const [espera, setEspera] = useState<number>(ESPERA_DEFECTO); // horas máximas que espera las cotizaciones
   useEffect(() => setScope(r.scope_text ?? ""), [r.scope_text]);
   const guardar = () => { if (scope.trim() && scope.trim() !== r.scope_text) act("/service-requests/{id}/scope", { scope_text: scope.trim() }); };
@@ -60,12 +61,8 @@ export function Confirmar({ r, act, busy, err }: P) {
   const puedeFabricante = !!r.asset_id;
   const sitios = (useMe().data?.home?.properties ?? []).filter((p) => p.address?.complete);
   const saldo = useSaldo().data;
-  const tope = saldo?.enforced ? saldo.limits.max_por_solicitud : 10;
-  // Con tope menor a 3 (plan Free) solo se ofrece ese número; si no, 3, 5 y 10 (los que pasan del plan salen apagados).
-  const opciones: readonly number[] = tope < 3 ? [tope] : COTIZACIONES;
-  useEffect(() => { setMeta((m) => (tope < 3 ? tope : m > tope ? tope : m)); }, [tope]);
   const costo = saldo ? costoSolicitud(saldo, meta) : null;
-  const sinCreditos = !!costo && costo.cobra && (costo.faltan > 0 || costo.excedePlan);
+  const sinCreditos = !!costo && costo.cobra && costo.faltan > 0;
   return (
     <div>
       <div className="g mt-3 rounded-[26px] p-4">
@@ -100,20 +97,21 @@ export function Confirmar({ r, act, busy, err }: P) {
         <Callout icon="pin">Para buscar técnicos cercanos necesitamos la dirección de tu hogar. <Link href={`/hogar/direccion?volver=/servicios/${r.id}`} className="font-extrabold underline">Agregar mi dirección</Link></Callout>
       )}
       <Label>Elige cuántas cotizaciones quieres</Label>
-      <div role="radiogroup" aria-label="Cuántas cotizaciones quieres" className={`grid min-w-0 gap-2 ${opciones.length === 1 ? "grid-cols-1" : "grid-cols-3"}`}>
-        {opciones.map((n) => {
+      <div role="radiogroup" aria-label="Cuántas cotizaciones quieres" className="grid min-w-0 grid-cols-3 gap-2">
+        {COTIZACIONES.map((n) => {
           const sel = meta === n;
-          const sobrePlan = !!saldo?.enforced && n > tope;
           return (
-            <button key={n} type="button" role="radio" aria-checked={sel} aria-disabled={sobrePlan} disabled={sobrePlan} onClick={() => setMeta(n)}
-              className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center rounded-[22px] px-2 py-2 text-[20px] font-extrabold transition disabled:opacity-45 ${sel ? "gd" : "g text-navy"}`}>
+            <button key={n} type="button" role="radio" aria-checked={sel} onClick={() => setMeta(n)}
+              className={`relative flex min-h-20 min-w-0 flex-col items-center justify-center rounded-[22px] px-2 py-2 text-[17px] font-extrabold leading-tight transition ${sel ? "gd" : "g text-navy"}`}>
               {sel && <span aria-hidden className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-white text-[12px] font-extrabold text-navy">✓</span>}
-              {n}<span className={`text-[11.5px] font-semibold ${sel ? "text-white/85" : "text-muted"}`}>{COTIZACIONES_NOTA[n]}</span>
+              {COTIZACIONES_TITULO[n]}
+              <span className={`text-[11.5px] font-semibold ${sel ? "text-white/85" : "text-muted"}`}>{creditos(costoServicio(n))}</span>
+              <span className={`text-[11px] font-semibold ${sel ? "text-white/85" : "text-muted"}`}>{COTIZACIONES_NOTA[n]}</span>
             </button>
           );
         })}
       </div>
-      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Con más cotizaciones comparas mejor, pero tarda un poco más.{saldo?.enforced && saldo.limits.max_por_solicitud < 10 ? <> Con tu plan {saldo.plan.name} puedes pedir hasta {saldo.limits.max_por_solicitud} por solicitud; con créditos puedes hacer más solicitudes. <Link href="/plan" className="font-extrabold underline">Ver planes</Link></> : null}</p>
+      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Con más cotizaciones comparas mejor, pero tarda un poco más. Mismo precio en todos los planes.</p>
       <Label>Cuánto tiempo esperas</Label>
       <div role="radiogroup" aria-label="Tiempo máximo de espera" className="grid min-w-0 grid-cols-5 gap-1.5">
         {ESPERAS.map((h) => {
@@ -126,7 +124,7 @@ export function Confirmar({ r, act, busy, err }: P) {
           );
         })}
       </div>
-      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Si pasan {esperaLabel(espera)} cerramos la búsqueda con las cotizaciones que hayan llegado, y los créditos de las que falten vuelven a tu saldo.</p>
+      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Si pasan {esperaLabel(espera)} cerramos la búsqueda con las cotizaciones que hayan llegado. Si no llega ninguna, te devolvemos tus créditos.</p>
       <CostoCreditos meta={meta} saldo={saldo} />
       <Note icon="info">{DISCLAIMER_MEJOR_ESFUERZO}</Note>
       <Steps items={[["phone", "NidoGuard contacta a técnicos cercanos por ti."], ["list", `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />

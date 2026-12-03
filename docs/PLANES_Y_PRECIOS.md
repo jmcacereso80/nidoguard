@@ -10,7 +10,7 @@ Todos los precios en MXN con IVA incluido. Stripe en modo de prueba; ofertas cre
 | Equipos | 3 | 20 | 50 |
 | Direcciones | 1 | 3 | 5 |
 | Cotizaciones incluidas al año | 1 solicitud de regalo (3) | 6 | 15 |
-| Máx. cotizaciones por solicitud | 1 (regalo, solo WhatsApp) | 5 | 10 |
+| Servicio de 1 / hasta 3 / hasta 10 cotizaciones | 1 / 2 / 3 créditos | 1 / 2 / 3 créditos | 1 / 2 / 3 créditos |
 | Solicitudes activas a la vez | Sin tope (las limitan los créditos) | Sin tope | Sin tope |
 | Precio del crédito extra | $35 | $32 | $30 |
 

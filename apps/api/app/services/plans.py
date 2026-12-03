@@ -14,7 +14,6 @@ class Plan:
     equipment: int
     properties: int
     credits_per_year: int  # incluidos en el plan
-    max_per_request: int
     credit_price: int  # MXN por credito extra
     annual: int  # MXN, 0 si no se vende
     monthly: int
@@ -30,11 +29,17 @@ class Plan:
 
 
 PLANS = {
-    "free": Plan("free", "Free", 3, 1, 0, 1, 35, 0, 0),
-    "plus": Plan("plus", "Plus", 20, 3, 6, 5, 32, 249, 32),
-    "concierge": Plan("concierge", "Concierge", 50, 5, 15, 10, 30, 795, 99),
+    "free": Plan("free", "Free", 3, 1, 0, 35, 0, 0),
+    "plus": Plan("plus", "Plus", 20, 3, 6, 32, 249, 32),
+    "concierge": Plan("concierge", "Concierge", 50, 5, 15, 30, 795, 99),
 }
 INTERVALS = ("month", "year")
+
+
+def service_cost(target: int) -> int:
+    """Creditos que cuesta un servicio segun cuantas cotizaciones pide la persona: 1 cotizacion = 1 credito,
+    hasta 3 = 2 creditos, hasta 10 = 3 creditos. Igual en todos los planes: lo que cambia es el precio del credito."""
+    return 1 if target <= 1 else 2 if target <= 3 else 3
 
 
 def get(code: str | None) -> Plan:
@@ -60,6 +65,6 @@ def monthly_grant(plan: Plan, nth_invoice: int) -> int:
 def catalog() -> dict:
     return {"credit_min": CREDIT_MIN, "credit_max": CREDIT_MAX, "credit_valid_months": CREDIT_VALID_MONTHS,
             "plans": [{"code": p.code, "name": p.name, "equipment": p.equipment, "properties": p.properties,
-                       "credits_per_year": p.credits_per_year, "max_per_request": p.max_per_request,
+                       "credits_per_year": p.credits_per_year,
                        "credit_price": p.credit_price,
                        "annual": p.annual, "monthly": p.monthly} for p in PLANS.values()]}
