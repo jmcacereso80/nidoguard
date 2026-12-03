@@ -9,17 +9,21 @@ Todos los precios en MXN con IVA incluido. Stripe en modo de prueba; ofertas cre
 | Precio mensual (~50% más caro que anual) | - | $32 | $99 |
 | Equipos | 3 | 20 | 50 |
 | Direcciones | 1 | 3 | 5 |
-| Cotizaciones incluidas al año | 1 solicitud de regalo (3) | 6 | 15 |
+| Créditos incluidos al año | 1 (regalo, solo WhatsApp) | 6 | 10 |
+| Servicios incluidos al año (de hasta 3 cotizaciones) | 1 (de 1 cotización) | 3 | 5 |
 | Servicio de 1 / hasta 3 / hasta 5 cotizaciones | 1 / 2 / 3 créditos | 1 / 2 / 3 créditos | 1 / 2 / 3 créditos |
 | Solicitudes activas a la vez | Sin tope (las limitan los créditos) | Sin tope | Sin tope |
 | Precio del crédito extra | $35; por grupo: 2 = $69, 3 = $98 | $32 | $30 |
 
 - Mensual vs anual: Plus 249×1.5/12 = 31.1 → $32; Concierge 795×1.5/12 = 99.4 → $99.
-- Créditos incluidos en mensual: propuesta (sin confirmar), proporcionales y acumulables (Plus 0.5/mes, Concierge 1.25/mes).
+- Créditos incluidos en mensual: propuesta (sin confirmar), proporcionales y acumulables (Plus 0.5/mes, Concierge ≈0.83/mes).
 - Verificación del técnico: gratis en todos los planes.
 
 ## Créditos
-- 1 crédito = 1 cotización recibida. Si el técnico no contesta o cancela, se devuelve.
+- El cobro es por servicio: 1 crédito = 1 cotización, 2 = hasta 3, 3 = hasta 5. Se cobra completo si llega al menos una cotización; si no llega ninguna, se devuelve todo.
+- Lo incluido en Plus y Concierge cubre servicios de hasta 3 cotizaciones (2 créditos). Uno de 5 cotizaciones cuesta 3 créditos del saldo. Pasado lo incluido, recarga sin límite al precio de su plan.
+- Criterio de las cotizaciones: las de los primeros técnicos que responden; comparar es elegir más de una.
+- El cliente no ve el canal con el que contactamos al técnico.
 - Recarga por cantidad: mínimo 3, máximo 50, mismo precio unitario, sin paquetes. Tarjeta u OXXO.
 - Duran 12 meses (confirmar con abogado).
 

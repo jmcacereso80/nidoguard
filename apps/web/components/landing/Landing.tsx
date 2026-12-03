@@ -406,7 +406,7 @@ function Planes() {
         </div>
         <div style={{ marginTop: 6, display: "flex", alignItems: "baseline", gap: 8 }}><span style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-1.5px", lineHeight: 1 }}>{anual ? "$795" : "$99"}</span><span style={{ fontSize: 14, fontWeight: 700, color: "#526574" }}>{anual ? "al año" : "al mes"}</span></div>
         <div style={{ marginTop: 6, fontSize: 14, color: "#3B5163" }}>Para que alguien lo resuelva</div>
-        <Lista gap={11} items={["Hasta 50 equipos y varias direcciones", "Un asistente que agenda, da seguimiento y te ayuda a reclamar la garantía", anual ? "15 créditos incluidos al año" : "15 créditos al año, que se suman mes a mes", "Historial que se puede traspasar y reporte de valor para vender", "Créditos extra a $30 cada uno"]} />
+        <Lista gap={11} items={["Hasta 50 equipos y varias direcciones", "Un asistente que agenda, da seguimiento y te ayuda a reclamar la garantía", anual ? "10 créditos incluidos al año" : "10 créditos al año, que se suman mes a mes", "Historial que se puede traspasar y reporte de valor para vender", "Créditos extra a $30 cada uno"]} />
         <a href={REGISTRO} className="gd" style={{ marginTop: 18, minHeight: 54, borderRadius: 27, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15.5, fontWeight: 800 }}>Elegir Concierge</a>
       </div>
 

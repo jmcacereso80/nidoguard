@@ -31,7 +31,7 @@ class Plan:
 PLANS = {
     "free": Plan("free", "Free", 3, 1, 0, 35, 0, 0),
     "plus": Plan("plus", "Plus", 20, 3, 6, 32, 249, 32),
-    "concierge": Plan("concierge", "Concierge", 50, 5, 15, 30, 795, 99),
+    "concierge": Plan("concierge", "Concierge", 50, 5, 10, 30, 795, 99),
 }
 INTERVALS = ("month", "year")
 
@@ -72,7 +72,7 @@ def by_lookup(lookup_key: str | None) -> tuple[Plan, str] | None:
 
 def monthly_grant(plan: Plan, nth_invoice: int) -> int:
     """Creditos incluidos en la factura numero `nth_invoice` (1, 2, 3...) de un plan mensual: se reparten parejos en el ano
-    y se acumulan con decimales (Plus 0.5 al mes, Concierge 1.25), asi que algunos meses no traen y otros traen uno o dos."""
+    y se acumulan con decimales (Plus 0.5 al mes, Concierge 0.83), asi que algunos meses no traen y otros traen uno o dos."""
     per_month = plan.credits_per_year / 12
     return int(per_month * nth_invoice + 1e-9) - int(per_month * (nth_invoice - 1) + 1e-9)
 

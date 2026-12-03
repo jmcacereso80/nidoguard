@@ -73,8 +73,8 @@ def test_suscripcion_anual_y_mensual_dan_creditos(caso, db):
     evento(c, "invoice.paid", {"id": "in_1", "subscription": "sub_1", "billing_reason": "subscription_create", "amount_paid": 24900, "currency": "mxn"})
     s = c.get("/billing/summary").json()
     assert s["plan"]["code"] == "plus" and s["plan"]["interval"] == "year" and s["balance"]["plan"] == 6 and s["limits"]["equipos"] == 20
-    # mensual de Concierge: 1.25 al mes acumulado -> 1,2,3,5...
-    assert [plans.monthly_grant(plans.get("concierge"), n) for n in range(1, 5)] == [1, 1, 1, 2]
+    # mensual de Concierge: 10/12 al mes acumulado -> 0,1,1,1...
+    assert [plans.monthly_grant(plans.get("concierge"), n) for n in range(1, 5)] == [0, 1, 1, 1]
 
 
 def test_limite_de_equipos_solo_con_cobro_activo(caso, db, monkeypatch):

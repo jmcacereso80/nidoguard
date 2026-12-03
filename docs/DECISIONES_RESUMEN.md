@@ -156,7 +156,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Webhook de pruebas: wa-dev.nidoguard.com (túnel nidoguard-dev) hacia el Mac; en producción: api.nidoguard.com.
 
 ## Planes y precios v1 (2026-12-01)
-- Free $0 (3 equipos), Plus $249/año o $32/mes (20 equipos, 6 créditos/año), Concierge $795/año o $99/mes (50 equipos, 15 créditos/año). Mensual ≈50% más caro que anual. Crédito extra: Free $35, Plus $32, Concierge $30; recarga mínima 3, máxima 50, sin paquetes. Detalle y pendientes en `docs/PLANES_Y_PRECIOS.md`.
+- Free $0 (3 equipos), Plus $249/año o $32/mes (20 equipos, 6 créditos/año), Concierge $795/año o $99/mes (50 equipos, 10 créditos/año). Mensual ≈50% más caro que anual. Crédito extra: Free $35, Plus $32, Concierge $30; recarga mínima 3, máxima 50, sin paquetes. Detalle y pendientes en `docs/PLANES_Y_PRECIOS.md`.
 - Stripe (modo de prueba) ya tiene 3 productos y 7 precios; Checkout probado para recarga y ambos planes. Webhook, saldo de créditos en BD y pantallas ya implementados (ver docs/PLANES_Y_PRECIOS.md).
 
 ## Cotizaciones: mejor esfuerzo y tiempo de espera (2026-11-30)

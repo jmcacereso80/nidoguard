@@ -43,7 +43,7 @@ PRODUCTOS = {
         "metadata": {
             "plan": "concierge",
             "equipos": 50,
-            "creditos_incluidos_anio": 15,
+            "creditos_incluidos_anio": 10,
             "precio_credito_mxn": 30,
         },
     },
