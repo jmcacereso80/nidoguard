@@ -20,11 +20,15 @@ export default function Inicio() {
   const api = useApi();
   const me = useMe();
   const home = me.data?.home;
-  const assets = useQuery({ queryKey: ["assets"], queryFn: () => api<Asset[]>("/assets"), enabled: !!home });
-  const spaces = useQuery({ queryKey: ["spaces"], queryFn: () => api<Space[]>("/spaces"), enabled: !!home });
+  // Los tres pedidos salen a la vez en cuanto hay sesion (antes esperaban en fila a que llegara /me).
+  // Si ya se sabe que no hay hogar, no se piden.
+  const pedir = isLoaded && !!isSignedIn && (me.data ? !!home : true);
+  const assets = useQuery({ queryKey: ["assets"], queryFn: () => api<Asset[]>("/assets"), enabled: pedir, retry: false });
+  const spaces = useQuery({ queryKey: ["spaces"], queryFn: () => api<Space[]>("/spaces"), enabled: pedir, retry: false });
   useEffect(() => { if (isLoaded && !isSignedIn) router.replace("/sign-in"); }, [isLoaded, isSignedIn, router]);
 
-  if (!isLoaded || me.isLoading) return <Shell><p>Cargando…</p></Shell>;
+  // Con lo ultimo guardado (ver Arranque) se pinta de inmediato, sin esperar a Clerk ni a la API.
+  if (!me.data && (!isLoaded || me.isLoading)) return <Shell><p>Cargando…</p></Shell>;
   if (!home) return <Shell title="Bienvenido"><CreateHome /></Shell>;
 
   const list = assets.data ?? [];
