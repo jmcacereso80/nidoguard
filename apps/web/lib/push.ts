@@ -21,6 +21,27 @@ async function registro() {
   return (await navigator.serviceWorker.getRegistration(SW_SCOPE)) ?? (await navigator.serviceWorker.register(SW_URL, { scope: SW_SCOPE }));
 }
 
+type Trabajador = { state: string; addEventListener(t: "statechange", fn: () => void): void; removeEventListener(t: "statechange", fn: () => void): void };
+export type RegistroSW = { active: Trabajador | null; installing: Trabajador | null; waiting: Trabajador | null };
+
+/**
+ * Espera a que el service worker de avisos quede activo. NO se usa `navigator.serviceWorker.ready`: solo se cumple para un
+ * service worker que controle la pagina actual (/inicio), y este vive en /notificaciones/, asi que nunca terminaba
+ * y el boton se quedaba en "Activando…". Si no queda activo a tiempo, falla en lugar de colgarse.
+ */
+export function esperarActivo(reg: RegistroSW, ms = 10_000): Promise<void> {
+  if (reg.active?.state === "activated") return Promise.resolve();
+  const sw = reg.installing ?? reg.waiting ?? reg.active;
+  if (!sw) return Promise.reject(new Error("sin service worker"));
+  return new Promise((resolve, reject) => {
+    const fin = (ok: boolean) => { clearTimeout(t); sw.removeEventListener("statechange", cambio); ok ? resolve() : reject(new Error("service worker no activo")); };
+    const cambio = () => { if (sw.state === "activated") fin(true); else if (sw.state === "redundant") fin(false); };
+    const t = setTimeout(() => fin(false), ms);
+    sw.addEventListener("statechange", cambio);
+    cambio();
+  });
+}
+
 export async function estadoPush(): Promise<PushState> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     const standalone = typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);
@@ -40,7 +61,7 @@ export async function activarPush(api: Api): Promise<PushState> {
   const permiso = await Notification.requestPermission();
   if (permiso !== "granted") return permiso === "denied" ? "bloqueado" : "apagado";
   const reg = await registro();
-  await navigator.serviceWorker.ready;
+  await esperarActivo(reg);
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(cfg.public_key) }));
   await api("/push/subscribe", { method: "POST", body: JSON.stringify(sub.toJSON()) });
   return "activo";
