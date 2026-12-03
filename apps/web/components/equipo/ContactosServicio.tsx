@@ -45,7 +45,7 @@ export function ContactosServicio({ id, contacts }: { id: string; contacts?: Ser
       <button type="button" className="btn mt-3 w-full" disabled={busy} onClick={guardar}><Icon name="check" size={19} stroke={2.4} />Guardar</button>
       {msg && <p role="status" className="mt-2 text-center text-[13px] font-bold text-[#235A3B]">{msg}</p>}
       <ErrorNote text={err} />
-      <p className="mt-2 text-[12px] leading-snug text-muted">Estos números son tuyos: te los mostramos para que llames tú. Nuestro asistente no llama a números que escribes aquí.</p>
+      <p className="mt-2 text-[12px] leading-snug text-muted">Estos números son tuyos: te los mostramos para que los uses tú. NidoGuard no los contacta por ti.</p>
     </div>
   );
 }

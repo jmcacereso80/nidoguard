@@ -47,12 +47,12 @@ export function Alerta({ r, act, busy, err }: P) {
 }
 
 const COTIZACIONES = [3, 5, 10] as const;
-const COTIZACIONES_NOTA: Record<number, string> = { 3: "más rápido", 5: "recomendado", 10: "más opciones" };
+const COTIZACIONES_NOTA: Record<number, string> = { 1: "incluida en tu plan", 3: "más rápido", 5: "recomendado", 10: "más opciones" };
 
 export function Confirmar({ r, act, busy, err }: P) {
   const [scope, setScope] = useState(r.scope_text ?? "");
   const [ok, setOk] = useState(true);
-  const [meta, setMeta] = useState<number>(5); // cuántas cotizaciones quiere: 3, 5 o 10
+  const [meta, setMeta] = useState<number>(5); // cuántas cotizaciones quiere: 1 (plan Free), 3, 5 o 10
   const [espera, setEspera] = useState<number>(ESPERA_DEFECTO); // horas máximas que espera las cotizaciones
   useEffect(() => setScope(r.scope_text ?? ""), [r.scope_text]);
   const guardar = () => { if (scope.trim() && scope.trim() !== r.scope_text) act("/service-requests/{id}/scope", { scope_text: scope.trim() }); };
@@ -60,6 +60,10 @@ export function Confirmar({ r, act, busy, err }: P) {
   const puedeFabricante = !!r.asset_id;
   const sitios = (useMe().data?.home?.properties ?? []).filter((p) => p.address?.complete);
   const saldo = useSaldo().data;
+  const tope = saldo?.enforced ? saldo.limits.max_por_solicitud : 10;
+  // Con tope menor a 3 (plan Free) solo se ofrece ese número; si no, 3, 5 y 10 (los que pasan del plan salen apagados).
+  const opciones: readonly number[] = tope < 3 ? [tope] : COTIZACIONES;
+  useEffect(() => { setMeta((m) => (tope < 3 ? tope : m > tope ? tope : m)); }, [tope]);
   const costo = saldo ? costoSolicitud(saldo, meta) : null;
   const sinCreditos = !!costo && costo.cobra && (costo.faltan > 0 || costo.excedePlan);
   return (
@@ -74,7 +78,7 @@ export function Confirmar({ r, act, busy, err }: P) {
         </div>
       </div>
       {r.warranty && <div className="mt-3"><Callout icon="shieldok"><b>Tu garantía sigue vigente ({r.warranty.days_left} días).</b> Pregunta primero si este trabajo está cubierto.</Callout></div>}
-      {falla && <div className="mt-3"><Callout>Para una falla, el técnico no puede dar el precio final por teléfono. Te diremos lo que cobra por revisar y un precio aproximado de la reparación.</Callout></div>}
+      {falla && <div className="mt-3"><Callout>Para una falla, el técnico no puede dar el precio final sin revisar el equipo. Te diremos lo que cobra por revisar y un precio aproximado de la reparación.</Callout></div>}
       <Label>Dónde</Label>
       {sitios.length > 1 && (
         <div role="radiogroup" aria-label="Dirección del servicio" className="mb-2 flex flex-col gap-2">
@@ -96,10 +100,10 @@ export function Confirmar({ r, act, busy, err }: P) {
         <Callout icon="pin">Para buscar técnicos cercanos necesitamos la dirección de tu hogar. <Link href={`/hogar/direccion?volver=/servicios/${r.id}`} className="font-extrabold underline">Agregar mi dirección</Link></Callout>
       )}
       <Label>Elige cuántas cotizaciones quieres</Label>
-      <div role="radiogroup" aria-label="Cuántas cotizaciones quieres" className="grid min-w-0 grid-cols-3 gap-2">
-        {COTIZACIONES.map((n) => {
+      <div role="radiogroup" aria-label="Cuántas cotizaciones quieres" className={`grid min-w-0 gap-2 ${opciones.length === 1 ? "grid-cols-1" : "grid-cols-3"}`}>
+        {opciones.map((n) => {
           const sel = meta === n;
-          const sobrePlan = !!saldo?.enforced && n > saldo.limits.max_por_solicitud;
+          const sobrePlan = !!saldo?.enforced && n > tope;
           return (
             <button key={n} type="button" role="radio" aria-checked={sel} aria-disabled={sobrePlan} disabled={sobrePlan} onClick={() => setMeta(n)}
               className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center rounded-[22px] px-2 py-2 text-[20px] font-extrabold transition disabled:opacity-45 ${sel ? "gd" : "g text-navy"}`}>
@@ -109,7 +113,7 @@ export function Confirmar({ r, act, busy, err }: P) {
           );
         })}
       </div>
-      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Con más cotizaciones comparas mejor, pero tarda un poco más.{saldo?.enforced && saldo.limits.max_por_solicitud < 10 ? <> Con tu plan {saldo.plan.name} puedes pedir hasta {saldo.limits.max_por_solicitud}. <Link href="/plan" className="font-extrabold underline">Ver planes</Link></> : null}</p>
+      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Con más cotizaciones comparas mejor, pero tarda un poco más.{saldo?.enforced && saldo.limits.max_por_solicitud < 10 ? <> Con tu plan {saldo.plan.name} puedes pedir hasta {saldo.limits.max_por_solicitud} por solicitud; con créditos puedes hacer más solicitudes. <Link href="/plan" className="font-extrabold underline">Ver planes</Link></> : null}</p>
       <Label>Cuánto tiempo esperas</Label>
       <div role="radiogroup" aria-label="Tiempo máximo de espera" className="grid min-w-0 grid-cols-5 gap-1.5">
         {ESPERAS.map((h) => {
@@ -125,9 +129,9 @@ export function Confirmar({ r, act, busy, err }: P) {
       <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Si pasan {esperaLabel(espera)} cerramos la búsqueda con las cotizaciones que hayan llegado, y los créditos de las que falten vuelven a tu saldo.</p>
       <CostoCreditos meta={meta} saldo={saldo} />
       <Note icon="info">{DISCLAIMER_MEJOR_ESFUERZO}</Note>
-      <Steps items={[["phone", "Un asistente virtual llama o escribe a técnicos cercanos por ti."], ["list", `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
+      <Steps items={[["phone", "NidoGuard contacta a técnicos cercanos por ti."], ["list", `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
       <div className="mt-4"><NoCobro /></div>
-      <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard llame o escriba por WhatsApp de mi parte. Tú verás solo un extracto de lo que dijo el técnico, sin su nombre ni sus datos; no compartimos la grabación ni la conversación.</ConsentCheck>
+      <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard contacte a técnicos de mi parte. Tú verás solo un resumen de lo que dijo el técnico, sin su nombre ni sus datos de contacto.</ConsentCheck>
       <ErrorNote text={err} />
       <Actions>
         <Btn disabled={busy || !ok || !r.address_complete || sinCreditos} onClick={() => act("/service-requests/{id}/start", { consent: ok, target_quotes: meta, max_wait_hours: espera })}><Icon name="phone" size={19} stroke={2.2} />Buscar cotizaciones</Btn>
@@ -150,7 +154,7 @@ export function FabricanteDatos({ r, act, busy, err }: P) {
     <div>
       <div className="g mt-3 flex items-start gap-3 rounded-[26px] p-3.5">
         <span className="icon-tile" style={{ background: "#F1E2D3" }}><Icon name="building" size={20} /></span>
-        <p className="flex-1 text-[13.5px] leading-snug"><b>Este equipo se lleva a un centro de servicio.</b> Llamamos al fabricante, agendamos tu cita y te decimos para cuándo quedó.</p>
+        <p className="flex-1 text-[13.5px] leading-snug"><b>Este equipo se lleva a un centro de servicio.</b> Contactamos al fabricante, agendamos tu cita y te decimos para cuándo quedó.</p>
       </div>
       {r.warranty && <div className="mt-2.5"><Chip tone="cobre" icon="shieldok">Garantía vigente · {r.warranty.days_left} días</Chip></div>}
       <Label>Qué pasa</Label>
@@ -166,7 +170,7 @@ export function FabricanteDatos({ r, act, busy, err }: P) {
           <input id="tel" inputMode="tel" autoComplete="tel" placeholder={guardado ? "Usaremos el que guardaste" : "55 1234 5678"} value={phone} onChange={(e) => setPhone(e.target.value)} className="field mt-1" />
           {guardado && <p className="mx-1.5 mt-1.5 text-[12.5px] text-muted">Ya lo tenemos guardado en <Link href="/hogar/datos" className="font-extrabold underline">Mi casa</Link>. Escribe otro solo si quieres cambiarlo.</p>}</div>
       </div>
-      <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard llame al fabricante y le dé estos datos para agendar mi servicio. La llamada se graba.</ConsentCheck>
+      <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard contacte al fabricante y le dé estos datos para agendar mi servicio.</ConsentCheck>
       <div className="mt-2.5"><NoCobro text={NO_COBRO_FABRICANTE} /></div>
       <ErrorNote text={err} />
       <Actions>
@@ -186,16 +190,16 @@ export function Progreso({ r, act, busy, onSee }: P & { onSee: () => void }) {
     <div>
       <Summary title={r.scope_text ?? ""} sub={r.equipment_label} />
       <div className="g mt-3 rounded-[26px] p-4" role="status">
-        <p className="text-[13px] font-bold text-muted">Llamando a técnicos cercanos</p>
+        <p className="text-[13px] font-bold text-muted">Buscando técnicos cercanos</p>
         <p className="mt-1 text-[26px] font-extrabold leading-tight">{p.got} de {p.target} <span className="text-[15px] font-bold text-muted">cotizaciones</span></p>
         <div role="progressbar" aria-valuemin={0} aria-valuemax={p.target} aria-valuenow={p.got} aria-label="Cotizaciones recibidas" className="mt-3 h-2.5 overflow-hidden rounded-full bg-navy/10">
           <div className="h-full rounded-full" style={{ width: `${p.pct}%`, background: "linear-gradient(90deg,#7399B5,#183B56)" }} /></div>
-        <p className="mt-2 text-[12.5px] text-muted">Llevamos {p.done} de {p.total} llamadas. Solo llamamos de lunes a sábado, de 9:00 a 19:00.</p>
+        <p className="mt-2 text-[12.5px] text-muted">Llevamos {p.done} de {p.total} técnicos contactados. Contactamos técnicos de lunes a sábado, de 9:00 a 19:00.</p>
         <p className="mt-1 text-[12.5px] text-muted">{r.wait_until ? `Esperamos cotizaciones hasta el ${new Date(r.wait_until).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })}. ` : ""}Si alguna cotización no llega, te devolvemos ese crédito.</p>
       </div>
       <PushAsk />
-      {r.resumes_at && <div className="mt-3"><Callout icon="clock"><b>Seguimos {new Date(r.resumes_at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })}.</b> Ya es fuera de horario de llamadas; te avisamos aquí en cuanto haya cotizaciones.</Callout></div>}
-      <Label>Llamadas</Label>
+      {r.resumes_at && <div className="mt-3"><Callout icon="clock"><b>Seguimos {new Date(r.resumes_at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })}.</b> Ya es fuera de horario de contacto; te avisamos aquí en cuanto haya cotizaciones.</Callout></div>}
+      <Label>Técnicos</Label>
       <div className="g rounded-[26px] px-4 py-1">
         {shown.map((c, i) => {
           const done = c.status === "completada";
@@ -225,7 +229,7 @@ export function FabricanteLlamando({ r, act }: P) {
   return (
     <div>
       <Summary icon="building" title={r.scope_text ?? ""} sub={r.equipment_label} />
-      <Timeline rows={[{ state: "ok", text: "Tenemos tus datos y tu permiso" }, { state: "now", text: "Llamando al fabricante", sub: "Puede haber espera en la línea" }, { state: "wait", text: "Agendando tu cita" }, { state: "wait", text: "Confirmación y folio" }]} />
+      <Timeline rows={[{ state: "ok", text: "Tenemos tus datos y tu permiso" }, { state: "now", text: "Contactando al fabricante", sub: "Puede haber espera en la línea" }, { state: "wait", text: "Agendando tu cita" }, { state: "wait", text: "Confirmación y folio" }]} />
       <Note>Puedes cerrar la app. Te avisamos con la fecha de tu cita en cuanto quede.</Note>
       <Actions><ConfirmLink kind="solicitud" onConfirm={() => act("/service-requests/{id}/cancel")}>Cancelar</ConfirmLink></Actions>
     </div>
@@ -238,8 +242,8 @@ export function SinRespuesta({ r, act, busy, err }: P) {
   const llamados = calls.filter((c) => c.status !== "omitida");
   const no = calls.filter((c) => c.status === "sin_respuesta").length, rech = calls.filter((c) => c.status === "rechazo").length;
   const detalle = calls.length === 0 ? "No encontramos técnicos para este equipo en tu zona."
-    : llamados.length === 0 ? `Encontramos ${calls.length} técnicos en tu zona, pero todavía no pudimos contactarlos. No se llamó a nadie.`
-    : `Llamamos a ${llamados.length} técnicos. ${no} no contestaron${rech ? ` y ${rech} no dan servicio a este equipo` : ""}.`;
+    : llamados.length === 0 ? `Encontramos ${calls.length} técnicos en tu zona, pero todavía no pudimos contactarlos. No se contactó a nadie.`
+    : `Contactamos a ${llamados.length} técnicos. ${no} no contestaron${rech ? ` y ${rech} no dan servicio a este equipo` : ""}.`;
   return (
     <div>
       <Summary title={r.scope_text ?? ""} sub={r.equipment_label} />
@@ -297,7 +301,7 @@ export function Comparar({ r, act }: { r: ServiceRequest; act?: Act }) {
       {respondieronLabel(quotes.length, r.target_quotes) && (
         <div className="mt-3"><Callout icon="info"><b>{respondieronLabel(quotes.length, r.target_quotes)}</b> Los demás no contestaron o no cotizaron. {DISCLAIMER_MEJOR_ESFUERZO}</Callout></div>
       )}
-      <Note>Son cotizaciones dadas por teléfono. El precio puede cambiar cuando el técnico revise tu equipo.</Note>
+      <Note>Son cotizaciones previas a la revisión. El precio puede cambiar cuando el técnico revise tu equipo.</Note>
       <div className="mt-3 flex flex-col gap-2.5">{quotes.map((q) => <QuoteCard key={q.id} q={q} rid={r.id} />)}</div>
       <div className="mt-4"><NoCobro /></div>
       <p className="mx-1.5 mt-3 text-center text-[12.5px] leading-snug text-muted">No pasa nada si no eliges ninguna: puedes cancelar cuando quieras.</p>
@@ -331,11 +335,11 @@ export function QuoteDetail({ q, scope, rid }: { q: Quote; scope: string | null;
       <Label>Cuándo puede ir</Label>
       <div className="g flex flex-wrap gap-2 rounded-[26px] p-3.5">{q.availability.map((s) => <Chip key={`${s.date}${s.window}`} icon="calendar">{slotChip(s)}</Chip>)}</div>
       {(q.excerpt || q.summary) && (<>
-        <Label>Lo que dijo por teléfono</Label>
+        <Label>Lo que dijo el técnico</Label>
         <div className="g rounded-[26px] p-4">
           {q.excerpt && (<><p className="flex items-center gap-1.5 text-[12px] font-bold text-[#8F5A1F]"><Icon name="phone" size={14} stroke={2.2} />Lo que dijo el técnico</p>
             <blockquote className="mt-2 border-l-2 border-copper/60 pl-3 text-[14px] italic leading-relaxed">{q.excerpt}</blockquote>
-            <p className="mt-2 text-[12px] leading-snug text-muted">Extracto solo del trabajo y el precio. Quitamos nombres y datos de contacto; no compartimos la grabación.</p></>)}
+            <p className="mt-2 text-[12px] leading-snug text-muted">Resumen solo del trabajo y el precio. Quitamos nombres y datos de contacto.</p></>)}
           {q.summary && (<><p className={`flex items-center gap-1.5 text-[12px] font-bold text-[#8F5A1F] ${q.excerpt ? "mt-3.5" : ""}`}><Icon name="sparkle" size={14} stroke={2.2} />Resumen de NidoGuard</p>
             <p className="mt-2 text-[14px] leading-relaxed">{q.summary}</p></>)}
         </div>
@@ -343,7 +347,7 @@ export function QuoteDetail({ q, scope, rid }: { q: Quote; scope: string | null;
       {q.first_time && <div className="mt-3"><Callout icon="info">{PRIMERA_VEZ}</Callout></div>}
       {q.verified && <div className="mt-3"><Callout icon="check"><b>Identidad verificada.</b> Este técnico ya verificó su identidad con NidoGuard.</Callout></div>}
       <div className="mt-3"><NoCobro /></div>
-      <Note>Cotización por teléfono. El precio puede cambiar cuando el técnico revise tu equipo.</Note>
+      <Note>Cotización previa a la revisión. El precio puede cambiar cuando el técnico revise tu equipo.</Note>
       <Actions><Link href={`/servicios/${rid}/agendar?q=${q.id}`} className="btn"><Icon name="calendar" size={19} stroke={2.2} />Elegir y agendar</Link>
         <Link href={`/servicios/${rid}`} className="btn btn-ghost">Volver a las cotizaciones</Link></Actions>
     </div>
@@ -379,7 +383,7 @@ export function Visita(p: P) {
         : <Hero icon="clock" kicker="Pedimos tu visita para el" title={slot ? longDay(`${slot.date}T12:00:00-06:00`) : "la fecha que elegiste"} sub={ap.verification?.waiting ? "Esperando que el técnico verifique su identidad" : "Esperando que el técnico confirme"} />}
       {!confirmada && verificationNote(ap.verification) && (
         <div className="mt-4"><Callout icon="clock">{verificationNote(ap.verification)}</Callout>
-          {ap.verification?.share_url && <a href={ap.verification.share_url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-2 w-full"><Icon name="phone" size={19} />Mandarle el enlace por WhatsApp</a>}</div>
+          {ap.verification?.share_url && <a href={ap.verification.share_url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-2 w-full"><Icon name="phone" size={19} />Mandarle el enlace</a>}</div>
       )}
       {a && (
         <div className="g mt-4 rounded-[26px] p-4">
@@ -401,7 +405,7 @@ export function Visita(p: P) {
         <PaseDeVisita appointmentId={ap.id} state={ap.pass_state} startedAt={ap.started_at} tecnico={ap.technician_name} />
       )}
       {!confirmada && ap.status === "por_confirmar" && r.resumes_at && (
-        <div className="mt-4"><Callout icon="clock">Ahora no es horario de llamadas. Llamamos al técnico a confirmar el <b>{new Date(r.resumes_at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit" })}</b>.</Callout></div>
+        <div className="mt-4"><Callout icon="clock">Ahora no es horario de contacto. Confirmamos con el técnico el <b>{new Date(r.resumes_at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit" })}</b>.</Callout></div>
       )}
       {ap.status === "por_reprogramar" && ap.proposed_slot && (
         <div className="mt-4">
@@ -426,7 +430,7 @@ export function Visita(p: P) {
         <ConfirmLink kind="cambiar" onConfirm={() => act(`/appointments/${ap.id}/cancel`)} danger={false}>Elegir otra cotización u horario</ConfirmLink>
         <ConfirmLink kind="solicitud" onConfirm={() => act("/service-requests/{id}/cancel")}>Cancelar la solicitud</ConfirmLink>
       </Actions>
-      <p className="mx-1.5 mt-2 text-center text-[12.5px] leading-snug text-muted">Puedes cancelar en cualquier momento. {confirmada ? "Como el técnico ya la había confirmado, le llamamos para avisarle." : "Si el técnico aún no confirma, ya no lo llamamos."}</p>
+      <p className="mx-1.5 mt-2 text-center text-[12.5px] leading-snug text-muted">Puedes cancelar en cualquier momento. {confirmada ? "Como el técnico ya la había confirmado, le avisamos." : "Si el técnico aún no confirma, ya no lo contactamos."}</p>
     </div>
   );
 }
@@ -461,11 +465,11 @@ function motivoManual(reason: string | null, brand: string | null, c: ServiceCon
   const tienda = c?.store?.name ?? "la tienda";
   switch (reason) {
     case "garantia_tienda": return `Tu garantía todavía es con ${tienda}${c?.store?.until ? ` (hasta el ${longDay(`${c.store.until}T12:00:00-06:00`)})` : ""}, así que ahí toca agendar primero.`;
-    case "sin_linea": return `Todavía no tenemos la línea de servicio de ${marca}, así que no pudimos llamar por ti.`;
-    case "linea_por_verificar": return `Encontramos la línea de servicio de ${marca}, pero todavía no llamamos por ti a números que una persona no ha verificado.`;
-    case "no_se_llamo": return "En esta ocasión no llamamos al fabricante por ti.";
-    case "no_contestaron": return "El fabricante no contestó la llamada.";
-    case "no_se_pudo": return "Llamamos, pero no se pudo agendar: es común que pidan que el titular hable directamente.";
+    case "sin_linea": return `Todavía no tenemos la línea de servicio de ${marca}, así que no pudimos contactarlo por ti.`;
+    case "linea_por_verificar": return `Encontramos la línea de servicio de ${marca}, pero todavía no lo contactamos por ti hasta verificar que sea el correcto.`;
+    case "no_se_llamo": return "En esta ocasión no contactamos al fabricante por ti.";
+    case "no_contestaron": return "El fabricante no contestó.";
+    case "no_se_pudo": return "Lo contactamos, pero no se pudo agendar: es común que pidan que el titular hable directamente.";
     default: return "No pudimos agendar con el fabricante.";
   }
 }
@@ -486,7 +490,7 @@ export function FabricanteManual({ r, act, busy, err }: P) {
       {m?.contacts?.maker?.phone && !m.line && (
         <><Label>{m.contacts.maker.name ? `Tu teléfono guardado de ${m.contacts.maker.name}` : "Tu teléfono guardado del fabricante"}</Label>
         <div className="g rounded-[26px] p-4"><a href={`tel:${m.contacts.maker.phone}`} className="text-[18px] font-extrabold text-navy underline">{m.contacts.maker.phone.replace(/^\+52/, "")}</a>
-          <p className="mt-1 text-[12.5px] text-muted">Lo guardaste en el perfil del equipo. Llama tú: nuestro asistente solo llama a líneas que verificamos.</p></div></>)}
+          <p className="mt-1 text-[12.5px] text-muted">Lo guardaste en el perfil del equipo. Contáctalo tú: solo gestionamos líneas que verificamos.</p></div></>)}
       {(m?.line || m?.candidate) && (() => { const l = (m.line ?? m.candidate)!; return (<>
         <Label>Línea de servicio de {m.brand}</Label>
         <div className="g rounded-[26px] p-4">

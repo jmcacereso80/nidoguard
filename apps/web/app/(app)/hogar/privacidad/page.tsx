@@ -23,10 +23,10 @@ export default function Privacidad() {
         ["no", <><b>Tu teléfono:</b> solo si lo permites al agendar. Lo decides en cada cita.</>]]} />
       <Bloque icon="building" titulo="El fabricante" sub="Solo cuando agendas con él" filas={[
         ["si", "Tu nombre completo, teléfono, dirección y los datos del equipo. Los pide para agendar y los ves antes de autorizar."],
-        ["ask", "Si pide que hable el titular, te damos la línea para que llames tú."]]} />
+        ["ask", "Si pide que hable el titular, te damos la línea para que contactes tú."]]} />
       <Bloque icon="shieldok" titulo="NidoGuard" sub="Lo que guardamos" filas={[
         ["si", "Tus datos para ayudarte a pedir servicios y llevar el historial de tus equipos."],
-        ["no", "Las llamadas se registran para revisar errores. Tú nunca recibes la grabación: ves un extracto de lo que dijo el técnico, sin nombres ni datos."],
+        ["no", "Las conversaciones con técnicos se guardan para revisar errores. Tú ves solo un resumen de lo que dijo el técnico, sin nombres ni datos."],
         ["si", "El servicio se paga directo al técnico y NidoGuard no vende tus datos."]]} />
     </Shell>
   );

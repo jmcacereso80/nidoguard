@@ -130,7 +130,7 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
     if req.safety_alert and not req.safety_acknowledged:
         raise HTTPException(409, "Antes de seguir, confirma que estás a salvo.")
     if not consent:
-        raise HTTPException(422, "Necesitamos tu permiso para llamar o escribir por WhatsApp de tu parte.")
+        raise HTTPException(422, "Necesitamos tu permiso para contactar a técnicos de tu parte.")
     if not (req.scope_text or "").strip():
         raise HTTPException(422, "Falta decir qué vamos a cotizar.")
     if req.route == "fabricante":

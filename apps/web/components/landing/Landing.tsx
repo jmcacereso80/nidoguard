@@ -386,7 +386,7 @@ function Planes() {
       <div className="g" style={{ position: "relative", marginTop: 18, borderRadius: 28, padding: 18 }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}><div style={{ fontSize: 20, fontWeight: 800 }}>Free</div><div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-.6px" }}>$0</div></div>
         <div style={{ marginTop: 2, fontSize: 14, color: "#3B5163" }}>Para ver qué tienes en casa</div>
-        <Lista items={["Hasta 3 equipos en 1 dirección", "La IA lee la etiqueta del fabricante de cada equipo", "1 solicitud de regalo: 3 cotizaciones", "Recordatorios básicos de cuidado"]} />
+        <Lista items={["Hasta 3 equipos en 1 dirección", "La IA lee la etiqueta del fabricante de cada equipo", "1 cotización de regalo", "Recordatorios básicos de cuidado"]} />
         <a href={REGISTRO} className="g" style={{ marginTop: 16, minHeight: 52, borderRadius: 26, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800, color: "#183B56" }}>Empezar gratis</a>
       </div>
 

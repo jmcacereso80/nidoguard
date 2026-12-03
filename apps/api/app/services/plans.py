@@ -30,7 +30,7 @@ class Plan:
 
 
 PLANS = {
-    "free": Plan("free", "Free", 3, 1, 0, 3, 35, 0, 0),
+    "free": Plan("free", "Free", 3, 1, 0, 1, 35, 0, 0),
     "plus": Plan("plus", "Plus", 20, 3, 6, 5, 32, 249, 32),
     "concierge": Plan("concierge", "Concierge", 50, 5, 15, 10, 30, 795, 99),
 }

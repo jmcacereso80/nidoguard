@@ -128,7 +128,7 @@ def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
     p = plan_of(db, org)
     if req.target_quotes > p.max_per_request:
         raise HTTPException(402, {"codigo": "limite_plan", "que": "cotizaciones_por_solicitud", "limite": p.max_per_request,
-                                  "mensaje": f"Con tu plan {p.name} puedes pedir hasta {p.max_per_request} cotizaciones por solicitud."})
+                                  "mensaje": f"Con tu plan {p.name} puedes pedir {'1 cotización' if p.max_per_request == 1 else f'hasta {p.max_per_request} cotizaciones'} por solicitud."})
     # Sin tope de solicitudes activas: mientras haya creditos con que pagarlas, el plan no limita cuantas se piden a la vez.
     need = req.target_quotes - _net_used(db, req.id)
     if need <= 0:
@@ -191,13 +191,13 @@ def settle(db: Session, req: ServiceRequest) -> int:
 
 # ------------------------------------------------------------------ regalo
 def claim_gift(db: Session, org, user: User) -> int:
-    """Un regalo de 3 cotizaciones por persona (por telefono)."""
+    """Una cotizacion de regalo por persona (por telefono). Va solo por WhatsApp (ver solo_regalo)."""
     if not user.phone_e164:
         raise HTTPException(422, {"codigo": "falta_telefono", "mensaje": "Agrega tu teléfono para recibir tu regalo."})
     marca = "regalo:" + hashlib.sha256(user.phone_e164.encode()).hexdigest()[:20]
     if db.scalar(select(CreditLot.id).where(CreditLot.note == marca)):
         raise HTTPException(409, {"codigo": "regalo_usado", "mensaje": "Ese teléfono ya recibió su regalo."})
-    grant(db, org.id, "regalo", 3, note=marca)
+    grant(db, org.id, "regalo", 1, note=marca)
     return 3
 
 

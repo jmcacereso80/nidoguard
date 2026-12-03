@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import time
 import uuid
@@ -90,24 +91,24 @@ def test_limite_de_equipos_solo_con_cobro_activo(caso, db, monkeypatch):
 def test_apartar_y_devolver_creditos(caso, db, monkeypatch):
     c, org = caso
     monkeypatch.setattr(get_settings(), "billing_enforced", True)
-    billing.grant(db, org.id, "regalo", 3, note="t")
-    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x", equipment_label="Aire")
+    billing.grant(db, org.id, "regalo", 1, note="t")
+    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=1, status="buscando", symptom="x", equipment_label="Aire")
     db.add(req); db.flush()
     billing.hold_to_target(db, org, req)
     assert billing.balance(db, org)["total"] == 0
     req.status = "sin_respuesta"
-    assert billing.settle(db, req) == 3 and billing.balance(db, org)["total"] == 3
+    assert billing.settle(db, req) == 1 and billing.balance(db, org)["total"] == 1
     assert billing.settle(db, req) == 0  # no devuelve dos veces
 
 
 def test_sin_saldo_avisa_cuanto_falta(caso, db, monkeypatch):
     c, org = caso
     monkeypatch.setattr(get_settings(), "billing_enforced", True)
-    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x")
+    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=1, status="buscando", symptom="x")
     db.add(req); db.flush()
     with pytest.raises(Exception) as e:
         billing.hold_to_target(db, org, req)
-    assert e.value.status_code == 402 and e.value.detail["faltan"] == 3
+    assert e.value.status_code == 402 and e.value.detail["faltan"] == 1
 
 
 def test_correos_de_usuario_sin_costos_de_llamadas():
@@ -122,6 +123,7 @@ def test_correos_de_usuario_sin_costos_de_llamadas():
 def test_se_cobra_por_cotizacion_recibida_no_por_busqueda(caso, db, monkeypatch):
     c, org = caso
     monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    monkeypatch.setitem(plans.PLANS, "free", dataclasses.replace(plans.PLANS["free"], max_per_request=3))  # aqui hacen falta 3 cotizaciones
     billing.grant(db, org.id, "regalo", 3, note="t")
     req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x")
     db.add(req); db.flush()
@@ -202,14 +204,14 @@ def test_regalo_solo_whatsapp_y_con_creditos_de_pago_tambien_llamadas(caso, db, 
     c, org = caso
     monkeypatch.setattr(get_settings(), "billing_enforced", True)
     # Solo el regalo: la solicitud va solo por WhatsApp.
-    billing.grant(db, org.id, "regalo", 3, note="t")
-    r1 = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="x")
+    billing.grant(db, org.id, "regalo", 1, note="t")
+    r1 = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=1, status="buscando", symptom="x")
     db.add(r1); db.flush()
     billing.hold_to_target(db, org, r1)
     assert billing.solo_regalo(db, r1) is True
     # Con creditos comprados: tambien llamadas.
     billing.grant(db, org.id, "compra", 3, note="t")
-    r2 = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="y")
+    r2 = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=1, status="buscando", symptom="y")
     db.add(r2); db.flush()
     billing.hold_to_target(db, org, r2)
     assert billing.solo_regalo(db, r2) is False
@@ -273,14 +275,24 @@ def test_motivo_del_rechazo_del_aviso_de_didit():
 def test_sin_tope_de_solicitudes_activas_mientras_haya_creditos(caso, db, monkeypatch):
     c, org = caso
     monkeypatch.setattr(get_settings(), "billing_enforced", True)
-    billing.grant(db, org.id, "compra", 9, note="t")
-    for i in range(3):  # plan Free: tres solicitudes en curso a la vez
-        r = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom=f"s{i}")
+    billing.grant(db, org.id, "compra", 3, note="t")
+    for i in range(3):  # plan Free: tres solicitudes en curso a la vez, de 1 cotizacion cada una
+        r = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=1, status="buscando", symptom=f"s{i}")
         db.add(r); db.flush()
         billing.hold_to_target(db, org, r)
     assert billing.balance(db, org)["total"] == 0
-    extra = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="s4")
+    extra = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=1, status="buscando", symptom="s4")
     db.add(extra); db.flush()
     with pytest.raises(Exception) as e:  # lo unico que frena es no tener creditos
         billing.hold_to_target(db, org, extra)
     assert e.value.detail["codigo"] == "creditos_insuficientes"
+
+
+def test_correos_al_cliente_no_revelan_como_se_contacta_al_tecnico():
+    """El cliente no debe saber si se llama, se escribe por WhatsApp o si interviene IA: solo los correos internos lo dicen."""
+    import re
+    for k, c in email_samples.SAMPLES.items():
+        if email_templates.CATEGORY.get(k) == "interno":
+            continue
+        texto = json.dumps(getattr(email_templates, k)(c).__dict__, default=str, ensure_ascii=False).lower()
+        assert not re.search(r"llam\w*|whatsapp|asistente|inteligencia artificial|\bia\b", texto), (k, texto)

@@ -38,7 +38,7 @@ function Form({ id }: { id: string }) {
             </label>
           ))}
         </div>
-        <p className="mx-1.5 mt-2 text-[12.5px] leading-snug text-muted">Son los horarios que dio el técnico. Nosotros llamamos para confirmar la hora exacta y te avisamos.</p>
+        <p className="mx-1.5 mt-2 text-[12.5px] leading-snug text-muted">Son los horarios que dio el técnico. Nosotros confirmamos la hora exacta con él y te avisamos.</p>
         <Label>Qué compartimos con el técnico</Label>
         <div className="g rounded-[26px] px-4 py-1.5">
           {me?.name && <><Compartido icon="user" text={`Tu nombre de pila (${me.name.split(" ")[0]})`} ok /><Hr /></>}

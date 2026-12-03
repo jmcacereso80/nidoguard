@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 
 /** Textos del aviso según lo que se va a cancelar. */
 const TEXTOS = {
-  solicitud: { titulo: "¿Cancelar la solicitud?", cuerpo: "Dejamos de buscar y de llamar a técnicos. Si ya habías pedido una visita confirmada, le avisamos al técnico por teléfono.", si: "Sí, cancelar" },
-  visita: { titulo: "¿Cancelar la visita?", cuerpo: "Si el técnico ya la había confirmado, le llamamos para avisarle. Después puedes elegir otra cotización.", si: "Sí, cancelar visita" },
-  cambiar: { titulo: "¿Elegir otra cotización u horario?", cuerpo: "Se cancela esta visita y, si el técnico ya la había confirmado, le llamamos para avisarle. Vuelves a tus cotizaciones.", si: "Sí, cancelar esta visita" },
+  solicitud: { titulo: "¿Cancelar la solicitud?", cuerpo: "Dejamos de buscar técnicos. Si ya habías pedido una visita confirmada, le avisamos al técnico.", si: "Sí, cancelar" },
+  visita: { titulo: "¿Cancelar la visita?", cuerpo: "Si el técnico ya la había confirmado, le avisamos. Después puedes elegir otra cotización.", si: "Sí, cancelar visita" },
+  cambiar: { titulo: "¿Elegir otra cotización u horario?", cuerpo: "Se cancela esta visita y, si el técnico ya la había confirmado, le avisamos. Vuelves a tus cotizaciones.", si: "Sí, cancelar esta visita" },
   cita: { titulo: "¿Cancelar la cita?", cuerpo: "Se cancela aquí en NidoGuard. Si ya quedaste con el fabricante, avísale tú directo.", si: "Sí, cancelar" },
 } as const;
 export type KindCancelar = keyof typeof TEXTOS;

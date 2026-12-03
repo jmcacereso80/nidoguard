@@ -95,7 +95,7 @@ export function statusChip(r: Pick<ServiceRequest, "status" | "route" | "quote_c
   const ap = r.appointment;
   switch (r.status) {
     case "borrador": return { text: "Falta confirmar", tone: "cobre", icon: "clock" };
-    case "buscando": return { text: r.route === "fabricante" ? "Llamando al fabricante" : `Buscando · ${r.quote_count} de 5`, tone: "blue", icon: "phone" };
+    case "buscando": return { text: r.route === "fabricante" ? "Contactando al fabricante" : `Buscando · ${r.quote_count} de 5`, tone: "blue", icon: "phone" };
     case "lista": return { text: `${r.quote_count} cotizaciones listas`, tone: "green", icon: "check" };
     case "sin_respuesta": return { text: "Sin cotizaciones todavía", tone: "cobre", icon: "clock" };
     case "sin_cita": return { text: "Agéndala tú", tone: "cobre", icon: "phone" };
@@ -125,8 +125,8 @@ export function callText(c: CallRow): string {
     case "completada": return c.price_min != null ? `Cotizó: ${priceLabel({ price_min: c.price_min, price_max: c.price_max, price_type: null })}` : "Contestó";
     case "sin_respuesta": return "No contestó. Reintentamos más tarde";
     case "rechazo": return "No atiende este equipo";
-    case "cancelada": return "Ya no hizo falta llamar";
-    case "llamando": return "Llamando ahora…";
+    case "cancelada": return "Ya no hizo falta contactarlo";
+    case "llamando": return "Contactándolo ahora…";
     default: return "En espera";
   }
 }
@@ -181,7 +181,7 @@ export function calendarEvent(r: ServiceRequest): CalEvent | null {
     const trabajo = a?.scope ?? r.scope_text; if (trabajo) L.push(`Trabajo acordado: ${trabajo}`);
     if (ap.technician_name) L.push(`Técnico: ${ap.technician_name}`);
     if (ap.technician_phone) L.push(`Teléfono del técnico: ${ap.technician_phone}`);
-    if (a && a.price_min != null) L.push(`Precio acordado por teléfono: ${priceLabel({ price_min: a.price_min, price_max: a.price_max, price_type: a.price_type })}${a.visit_fee ? `, más ${money(a.visit_fee)} de visita` : ""}`);
+    if (a && a.price_min != null) L.push(`Precio acordado: ${priceLabel({ price_min: a.price_min, price_max: a.price_max, price_type: a.price_type })}${a.visit_fee ? `, más ${money(a.visit_fee)} de visita` : ""}`);
     if (a?.warranty_days) L.push(`Garantía: ${a.warranty_days} días`);
     if (ap.access_notes) L.push(`Acceso: ${ap.access_notes}`);
     L.push("El precio puede cambiar cuando el técnico revise tu equipo. El servicio se paga directo al técnico.");

@@ -35,7 +35,7 @@ export default function Servicios() {
         <div className="g mt-4 rounded-[26px] p-6 text-center">
           <span className="icon-tile mx-auto"><Icon name="headset" size={22} /></span>
           <p className="mt-3 text-[16px] font-extrabold">Aún no pides ningún servicio</p>
-          <p className="mt-1 text-[13.5px] text-muted">Cuéntanos qué le pasa a un equipo y llamamos a técnicos cercanos por ti. El servicio se paga directo al técnico.</p>
+          <p className="mt-1 text-[13.5px] text-muted">Cuéntanos qué le pasa a un equipo y contactamos a técnicos cercanos por ti. El servicio se paga directo al técnico.</p>
         </div>
       )}
       {live.length > 0 && <><h2 className="mb-2 mt-5 px-1 text-[17px] font-extrabold">En curso</h2><div className="flex flex-col gap-2.5">{live.map((r) => <Row key={r.id} r={r} />)}</div></>}

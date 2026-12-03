@@ -147,13 +147,13 @@ def _equipo(c: dict) -> str:
 def solicitud_recibida(c: dict) -> Page:
     e = _equipo(c)
     if c.get("ruta") == "fabricante":
-        return Page(f"Estamos agendando con el fabricante: {c.get('equipo') or 'tu equipo'}", "Ya llamamos al centro de servicio en tu nombre.",
+        return Page(f"Estamos agendando con el fabricante: {c.get('equipo') or 'tu equipo'}", "Ya contactamos al centro de servicio en tu nombre.",
                     "Ya estamos con el fabricante", [f"Pedimos tu cita de servicio para <b>{e}</b>. Te avisamos en cuanto quede o si hace falta algo de tu parte."],
                     ("Ver mi solicitud", f"/servicios/{c['rid']}"))
     zona = f" cerca de {escape(c['zona'])}" if c.get("zona") else ""
     return Page(f"Estamos buscando técnicos para tu {c.get('equipo') or 'equipo'}", "Te avisamos cuando tengas cotizaciones.",
                 "Ya estamos buscando técnicos",
-                [f"Empezamos a llamar a técnicos{zona} para cotizar <b>{e}</b>. Puedes cerrar la app: te escribimos cuando haya cotizaciones (hasta 5).",
+                [f"Empezamos a contactar a técnicos{zona} para cotizar <b>{e}</b>. Puedes cerrar la app: te escribimos cuando haya cotizaciones.",
                  "No compartimos tu dirección ni tu teléfono con nadie hasta que elijas a un técnico."],
                 ("Ver mi solicitud", f"/servicios/{c['rid']}"))
 
@@ -162,16 +162,16 @@ def cotizaciones_listas(c: dict) -> Page:
     n = int(c.get("n") or 0)
     cuantas = f"{n} cotización" if n == 1 else f"{n} cotizaciones"
     return Page(f"Ya tienes {cuantas} para tu {c.get('equipo') or 'equipo'}", "Compáralas y elige con calma.",
-                f"Ya tienes {cuantas}", [f"Llamamos a técnicos para <b>{_equipo(c)}</b> y esto fue lo que dijeron. Compara precio, fecha disponible y garantía, y elige el que más te convenga.",
+                f"Ya tienes {cuantas}", [f"Contactamos a técnicos para <b>{_equipo(c)}</b> y esto fue lo que respondieron. Compara precio, fecha disponible y garantía, y elige el que más te convenga.",
                                           "Al elegir, el técnico confirma la visita y entonces le damos tu dirección."],
                 ("Ver las cotizaciones", f"/servicios/{c['rid']}"), note=HONESTO)
 
 
 def sin_cotizaciones(c: dict) -> Page:
-    amplia = ["Amplía la búsqueda a 25 km y volvemos a llamar", "O inténtalo de nuevo más tarde"] if c.get("puede_ampliar") else ["Inténtalo de nuevo más tarde, o escríbenos para ayudarte"]
+    amplia = ["Amplía la búsqueda a 25 km y volvemos a buscar", "O inténtalo de nuevo más tarde"] if c.get("puede_ampliar") else ["Inténtalo de nuevo más tarde, o escríbenos para ayudarte"]
     return Page(f"Hoy nadie pudo cotizar tu {c.get('equipo') or 'equipo'}", "Te dejamos opciones para seguir.",
                 "Hoy nadie pudo cotizar",
-                [f"Llamamos a los técnicos de tu zona para <b>{_equipo(c)}</b> y ninguno alcanzó a darnos una cotización. Pasa: a veces no contestan o no atienden ese equipo."],
+                [f"Contactamos a los técnicos de tu zona para <b>{_equipo(c)}</b> y ninguno alcanzó a darnos una cotización. Pasa: a veces no responden o no atienden ese equipo."],
                 ("Ver mis opciones", f"/servicios/{c['rid']}"), bullets=amplia)
 
 
@@ -212,7 +212,7 @@ def visita_reprogramar(c: dict) -> Page:
 def visita_rechazada(c: dict) -> Page:
     quedan = int(c.get("quedan") or 0)
     sigue = (f"Todavía tienes {quedan} cotización{'es' if quedan != 1 else ''} para elegir." if quedan
-             else "Ya no quedan cotizaciones: puedes ampliar la búsqueda y volvemos a llamar.")
+             else "Ya no quedan cotizaciones: puedes ampliar la búsqueda y volvemos a buscar.")
     return Page(f"El técnico no pudo confirmar la visita: {c.get('equipo') or 'tu equipo'}", "Puedes elegir a otro técnico.",
                 "El técnico no pudo ir", [f"No logramos que el técnico confirmara la visita para <b>{_equipo(c)}</b>. {sigue}"],
                 ("Elegir otro técnico" if quedan else "Ver mis opciones", f"/servicios/{c['rid']}"))
