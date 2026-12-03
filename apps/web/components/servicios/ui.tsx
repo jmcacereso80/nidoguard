@@ -10,6 +10,15 @@ export function Chip({ tone = "blue", icon, children }: { tone?: Tone; icon?: st
   return <span className="chip" style={{ background: TONE[tone].bg, color: TONE[tone].fg }}>{icon && <Icon name={icon} size={13} stroke={2.4} />}{children}</span>;
 }
 
+/** Insignia de confianza: técnico con identidad verificada por NidoGuard. Verde #52CC02 con texto azul de la marca (contraste 5.5:1; el blanco no pasa). */
+export function VerificadoBadge() {
+  return (
+    <span className="inline-flex h-7 items-center gap-1.5 rounded-full pl-2 pr-3 text-[12.5px] font-extrabold" style={{ background: "#52CC02", color: "#183B56" }}>
+      <Icon name="shieldok" size={15} stroke={2.6} />Verificado por NidoGuard
+    </span>
+  );
+}
+
 /** Aviso fijo: aparece en cada pantalla donde hay un precio o una visita. */
 export function NoCobro({ text = NO_COBRO }: { text?: string }) {
   return (
