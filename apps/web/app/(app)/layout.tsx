@@ -13,9 +13,17 @@ export const metadata: Metadata = {
   other: { "apple-mobile-web-app-capable": "yes" },
 };
 
+// La localización de Clerk trae una errata ("Inicar") y deja un texto en inglés; los corregimos aquí.
+const textos = {
+  ...esMX,
+  formFieldInputPlaceholder__signUpPassword: "Crea una contraseña",
+  signUp: { ...esMX.signUp, start: { ...esMX.signUp?.start, actionLink: "Iniciar sesión" } },
+};
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ClerkProvider localization={esMX} appearance={clerkAppearance}>
+    <ClerkProvider localization={textos} appearance={clerkAppearance} signInUrl="/sign-in" signUpUrl="/sign-up"
+      signInFallbackRedirectUrl="/inicio" signUpFallbackRedirectUrl="/inicio">
       <SplashArranque />
       <Providers>{children}</Providers>
     </ClerkProvider>
