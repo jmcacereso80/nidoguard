@@ -267,7 +267,8 @@ export function QuoteCard({ q, rid }: { q: Quote; rid: string }) {
   return (
     <Link href={`/servicios/${rid}/cotizacion/${q.id}`} className="g block rounded-[26px] p-4">
       <div className="flex items-start justify-between gap-2.5">
-        <div className="min-w-0"><p className="text-[15px] font-extrabold">{q.label}</p><p className="mt-0.5 text-[12.5px] text-muted">{distanceLabel(q.distance_km)}</p></div>
+        <div className="min-w-0"><p className="text-[15px] font-extrabold">{q.label}</p><p className="mt-0.5 text-[12.5px] text-muted">{distanceLabel(q.distance_km)}</p>
+          {q.verified && <div className="mt-1.5"><Chip tone="green" icon="shieldok">Verificado por NidoGuard</Chip></div>}</div>
         {q.rating != null && <span className="flex items-center gap-1 whitespace-nowrap text-[12.5px] font-extrabold text-[#8F5A1F]"><Icon name="star" size={14} fill />{q.rating.toFixed(1)}{q.reviews != null && <span className="font-semibold text-muted">({q.reviews})</span>}</span>}
       </div>
       <div className="mt-2.5 rounded-2xl bg-navy/[.06] px-3 py-2.5">
@@ -312,6 +313,7 @@ export function Comparar({ r, act }: { r: ServiceRequest; act?: Act }) {
 export function QuoteDetail({ q, scope, rid }: { q: Quote; scope: string | null; rid: string }) {
   return (
     <div>
+      {q.verified && <div className="mt-3"><Chip tone="green" icon="shieldok">Verificado por NidoGuard</Chip></div>}
       <div className="g mt-3 rounded-[26px] p-4">
         <p className="text-[12px] font-bold text-muted">Qué cotizó</p>
         <p className="mt-0.5 text-[15px] font-extrabold leading-snug">{q.scope_quoted}</p>
