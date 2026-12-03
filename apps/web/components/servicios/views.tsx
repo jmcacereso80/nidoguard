@@ -288,6 +288,8 @@ export function QuoteCard({ q, rid }: { q: Quote; rid: string }) {
 
 export function Comparar({ r, act }: { r: ServiceRequest; act?: Act }) {
   const [sort, setSort] = useState<Sort>("precio");
+  const { data: saldo } = useSaldo();
+  const cobra = !!saldo?.enforced;
   const quotes = sortQuotes(r.quotes ?? [], sort);
   return (
     <div>
@@ -303,7 +305,9 @@ export function Comparar({ r, act }: { r: ServiceRequest; act?: Act }) {
       <Note>Son cotizaciones previas a la revisión. El precio puede cambiar cuando el técnico revise tu equipo.</Note>
       <div className="mt-3 flex flex-col gap-2.5">{quotes.map((q) => <QuoteCard key={q.id} q={q} rid={r.id} />)}</div>
       <div className="mt-4"><NoCobro /></div>
-      <p className="mx-1.5 mt-3 text-center text-[12.5px] leading-snug text-muted">No pasa nada si no eliges ninguna: puedes cancelar cuando quieras.</p>
+      <p className="mx-1.5 mt-3 text-center text-[12.5px] leading-snug text-muted">{cobra
+        ? "Los créditos de esta solicitud ya se usaron porque recibiste cotizaciones. Contratar o no a un técnico es decisión tuya, sin presión."
+        : "No pasa nada si no eliges ninguna: puedes cancelar cuando quieras."}</p>
       {act && <Actions><ConfirmLink kind="solicitud" onConfirm={() => act("/service-requests/{id}/cancel")}>Cancelar solicitud</ConfirmLink></Actions>}
     </div>
   );
