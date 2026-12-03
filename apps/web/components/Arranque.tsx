@@ -2,17 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
+import { ocultarSplash } from "@/lib/splashDom";
 import { LLAVES_GUARDADAS, debeBorrarse, esLlaveGuardada, guardar, leer, limpiar, type Guardado } from "@/lib/arranque";
 
-/** Apaga la pantalla de arranque (ver SplashArranque). Se toca el DOM directo: el elemento viene del servidor. */
-function quitarSplash() {
-  const el = document.getElementById("ng-splash");
-  if (!el || el.dataset.saliendo) return;
-  el.dataset.saliendo = "1";
-  el.style.opacity = "0";
-  // La franja de la barra de estado estaba azul por el fondo de <html>; se devuelve al fondo normal junto con el splash.
-  window.setTimeout(() => { el.remove(); document.getElementById("ng-splash-fondo")?.remove(); }, 260);
-}
+/** Apaga la pantalla de arranque (ver SplashArranque) sin borrarla del DOM: ver lib/splashDom.ts. */
+function quitarSplash() { ocultarSplash(document, (fn, ms) => window.setTimeout(fn, ms)); }
 
 /**
  * Abre la app al instante: recupera lo ultimo que se vio (inicio, equipos, espacios) mientras Clerk y la API
