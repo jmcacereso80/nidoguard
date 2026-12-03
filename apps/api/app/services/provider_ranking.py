@@ -13,7 +13,7 @@ from typing import Callable
 
 from ..models import ServiceProvider
 
-TARGETS = (1, 3, 5, 10)  # cuantas cotizaciones puede pedir la persona (la app ofrece 1, 3 y 10)
+TARGETS = (1, 3, 5)  # cuantas cotizaciones puede pedir la persona
 DEFAULT_TARGET = 3
 POINTS = 25.0  # cada criterio aporta hasta 25 de 100
 

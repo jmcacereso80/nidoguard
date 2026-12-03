@@ -37,7 +37,7 @@ def test_recarga_con_tarjeta_suma_creditos_una_sola_vez(caso, db):
     c, org = caso
     assert c.post("/billing/credits/checkout", json={"quantity": 2}).status_code == 422  # minimo 3
     r = c.post("/billing/credits/checkout", json={"quantity": 5})
-    assert r.status_code == 201 and r.json()["amount"] == 5 * 35
+    assert r.status_code == 201 and r.json()["amount"] == 167  # 3 creditos a $98 + 2 a $69
     p = db.scalar(select(Purchase).where(Purchase.organization_id == org.id))
     ses = {"id": p.stripe_session_id, "mode": "payment", "payment_status": "paid", "payment_intent": "pi_1"}
     assert evento(c, "checkout.session.completed", ses, "evt_1").status_code == 200
@@ -122,10 +122,10 @@ def test_correos_de_usuario_sin_costos_de_llamadas():
 def test_el_servicio_cuesta_1_2_o_3_creditos_y_se_cobra_si_llega_alguna_cotizacion(caso, db, monkeypatch):
     c, org = caso
     monkeypatch.setattr(get_settings(), "billing_enforced", True)
-    assert [plans.service_cost(n) for n in (1, 3, 5, 10)] == [1, 2, 3, 3]
+    assert [plans.service_cost(n) for n in (1, 3, 5)] == [1, 2, 3]
     billing.grant(db, org.id, "compra", 5, note="t")
-    # hasta 10 cotizaciones = 3 creditos, aunque solo lleguen 2: se cobra completo
-    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=10, status="buscando", symptom="x")
+    # hasta 5 cotizaciones = 3 creditos, aunque solo lleguen 2: se cobra completo
+    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=5, status="buscando", symptom="x")
     db.add(req); db.flush()
     billing.hold_to_target(db, org, req)
     assert billing.balance(db, org)["total"] == 2
@@ -309,3 +309,17 @@ def test_correos_al_cliente_no_revelan_como_se_contacta_al_tecnico():
             continue
         texto = json.dumps(getattr(email_templates, k)(c).__dict__, default=str, ensure_ascii=False).lower()
         assert not re.search(r"llam\w*|whatsapp|asistente|inteligencia artificial|\bia\b", texto), (k, texto)
+
+
+def test_precio_de_las_recargas_free_por_grupo_y_plus_concierge_por_unidad():
+    free, plus, conc = plans.get("free"), plans.get("plus"), plans.get("concierge")
+    assert [plans.credits_total(free, n) for n in (1, 2, 3, 4, 5, 6, 7)] == [35, 69, 98, 133, 167, 196, 231]
+    assert plans.credits_total(plus, 3) == 96 and plans.credits_total(conc, 3) == 90
+    assert plans.credits_total(free, 3) < 3 * free.credit_price  # el grupo de 3 cuesta menos que tres sueltos
+
+
+def test_el_cobro_de_la_recarga_usa_el_total_por_grupo(caso, db):
+    c, org = caso
+    r = c.post("/billing/credits/checkout", json={"quantity": 3, "method": "card"})
+    assert r.status_code == 201 and r.json()["amount"] == 98
+    assert db.scalar(select(Purchase.amount_cents).where(Purchase.organization_id == org.id)) == 9800

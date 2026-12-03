@@ -1,4 +1,4 @@
-"""A quien se le marca primero y cuantas cotizaciones se piden: 3, 5 o 10."""
+"""A quien se le marca primero y cuantas cotizaciones se piden: 1, 3 o 5."""
 import uuid
 
 import pytest
@@ -44,8 +44,8 @@ def test_entre_iguales_ordena_por_puntos_y_luego_por_historial():
 
 
 def test_tamano_de_la_fila_segun_la_meta():
-    assert [R.queue_size(n) for n in R.TARGETS] == [12, 12, 20, 40]
-    assert R.TARGETS == (1, 3, 5, 10)
+    assert [R.queue_size(n) for n in R.TARGETS] == [12, 12, 20]
+    assert R.TARGETS == (1, 3, 5)
 
 
 def _empezar(c, db, tokens, **body):
@@ -58,11 +58,11 @@ def _empezar(c, db, tokens, **body):
 def test_solo_se_aceptan_3_5_o_10(caso, db):
     c, tokens = caso
     r, res = _empezar(c, db, tokens, target_quotes=4)
-    assert res.status_code == 422 and "3, 5 o 10" in res.text
+    assert res.status_code == 422 and "1, 3 o 5" in res.text
     assert c.get(f"/service-requests/{r['id']}").json()["status"] == "borrador"
 
 
-@pytest.mark.parametrize("meta", [3, 5, 10])
+@pytest.mark.parametrize("meta", [1, 3, 5])
 def test_la_meta_elegida_se_respeta(caso, db, meta):
     c, tokens = caso
     r, res = _empezar(c, db, tokens, target_quotes=meta)
@@ -72,8 +72,10 @@ def test_la_meta_elegida_se_respeta(caso, db, meta):
     assert s["quote_count"] <= meta and len(s["calls"]) <= R.queue_size(meta)
     if meta == 3:
         assert s["status"] == "lista" and s["quote_count"] == 3
-    if meta == 10:
-        assert s["quote_count"] >= 5  # con los tecnicos de prueba (12) y los que no contestan, se junta lo que hay
+    if meta == 1:
+        assert s["status"] == "lista" and s["quote_count"] == 1
+    if meta == 5:
+        assert s["quote_count"] >= 3  # con los tecnicos de prueba y los que no contestan, se junta lo que hay
 
 
 def test_sin_meta_se_queda_en_5(caso, db):

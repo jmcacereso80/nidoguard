@@ -38,8 +38,23 @@ INTERVALS = ("month", "year")
 
 def service_cost(target: int) -> int:
     """Creditos que cuesta un servicio segun cuantas cotizaciones pide la persona: 1 cotizacion = 1 credito,
-    hasta 3 = 2 creditos, hasta 10 = 3 creditos. Igual en todos los planes: lo que cambia es el precio del credito."""
+    hasta 3 = 2 creditos, hasta 5 = 3 creditos. Igual en todos los planes: lo que cambia es el precio del credito."""
     return 1 if target <= 1 else 2 if target <= 3 else 3
+
+
+# Precio de Free por grupo de creditos: 1 = $35, 2 = $69, 3 = $98. En Plus y Concierge el credito ya es mas barato (32 y 30) y se cobra por unidad.
+FREE_BUNDLES = {3: 98, 2: 69}
+
+
+def credits_total(plan: "Plan", n: int) -> int:
+    """MXN que cuesta una recarga de n creditos. Free: grupos de 3 a $98 y lo que sobre (1 = $35, 2 = $69)."""
+    if plan.code != "free":
+        return n * plan.credit_price
+    total, resto = 0, n
+    for size in sorted(FREE_BUNDLES, reverse=True):
+        total += (resto // size) * FREE_BUNDLES[size]
+        resto %= size
+    return total + resto * plan.credit_price
 
 
 def get(code: str | None) -> Plan:
@@ -62,9 +77,13 @@ def monthly_grant(plan: Plan, nth_invoice: int) -> int:
     return int(per_month * nth_invoice + 1e-9) - int(per_month * (nth_invoice - 1) + 1e-9)
 
 
+def bundles_of(plan: "Plan") -> dict | None:
+    return {str(k): v for k, v in FREE_BUNDLES.items()} if plan.code == "free" else None
+
+
 def catalog() -> dict:
     return {"credit_min": CREDIT_MIN, "credit_max": CREDIT_MAX, "credit_valid_months": CREDIT_VALID_MONTHS,
             "plans": [{"code": p.code, "name": p.name, "equipment": p.equipment, "properties": p.properties,
                        "credits_per_year": p.credits_per_year,
-                       "credit_price": p.credit_price,
+                       "credit_price": p.credit_price, "bundles": bundles_of(p),
                        "annual": p.annual, "monthly": p.monthly} for p in PLANS.values()]}

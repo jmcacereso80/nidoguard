@@ -137,7 +137,7 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
         return _start_manufacturer(db, req, user, org, voice, phone)
     if target_quotes is not None:
         if target_quotes not in provider_ranking.TARGETS:
-            raise HTTPException(422, "Elige 3, 5 o 10 cotizaciones.")
+            raise HTTPException(422, "Elige 1, 3 o 5 cotizaciones.")
         req.target_quotes = target_quotes
     if max_wait_hours is not None:
         if not MIN_WAIT_HOURS <= max_wait_hours <= MAX_WAIT_HOURS:

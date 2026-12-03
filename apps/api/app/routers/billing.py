@@ -63,12 +63,13 @@ def credits_checkout(body: CreditsIn, user: User = Depends(current_user), org: O
     ok, cancel = _urls("/saldo/listo?cs={CHECKOUT_SESSION_ID}", "/saldo/recargar")
     meta = {"organization_id": str(org.id), "kind": "creditos", "quantity": str(body.quantity)}
     customer = _customer(db, org, user, stripe)
-    s = stripe.checkout_credits(customer, plan.credit_lookup, body.quantity, body.method, ok, cancel, meta)
+    total = plans.credits_total(plan, body.quantity)
+    s = stripe.checkout_credits(customer, plan.credit_lookup, body.quantity, body.method, ok, cancel, meta, amount_cents=total * 100)
     p = Purchase(organization_id=org.id, created_by=user.id, kind="creditos", method=body.method, quantity=body.quantity, price_lookup_key=plan.credit_lookup,
-                 amount_cents=body.quantity * plan.credit_price * 100, stripe_session_id=s["id"], stripe_payment_intent=s.get("payment_intent"))
+                 amount_cents=total * 100, stripe_session_id=s["id"], stripe_payment_intent=s.get("payment_intent"))
     db.add(p)
     db.commit()
-    return {"url": s["url"], "amount": body.quantity * plan.credit_price, "quantity": body.quantity}
+    return {"url": s["url"], "amount": total, "quantity": body.quantity}
 
 
 @router.post("/billing/subscription/checkout", status_code=201)

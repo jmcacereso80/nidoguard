@@ -16,8 +16,9 @@ export default function Recargar() {
     onSuccess: (r) => { window.location.href = r.url; },
   });
   const precio = q.data?.credit_price ?? 35;
+  const grupos = q.data?.credit_bundles ?? null;
   return (
-    <Shell title="Recargar créditos" subtitle="Cada crédito es una cotización recibida" back="/saldo" nav="inicio">
+    <Shell title="Recargar créditos" subtitle="1 crédito, 1 cotización; 2 créditos, hasta 3; 3 créditos, hasta 5" back="/saldo" nav="inicio">
       <section className="gs rounded-[30px] p-[18px]">
         <p className="text-[13px] font-bold text-muted">¿Cuántos créditos?</p>
         <div className="mt-2 flex items-center justify-between">
@@ -26,8 +27,8 @@ export default function Recargar() {
           <button aria-label="Más" onClick={() => setN(clampCantidad(n + 1))} className="g grid h-12 w-12 place-items-center rounded-full text-[24px] font-extrabold">+</button>
         </div>
         <input aria-label="Cantidad de créditos" type="range" min={CREDIT_MIN} max={CREDIT_MAX} value={n} onChange={(e) => setN(clampCantidad(Number(e.target.value)))} className="mt-3 w-full" />
-        <p className="mt-1 text-center text-[12.5px] text-muted">De {CREDIT_MIN} a {CREDIT_MAX} · {pesos(precio)} cada uno</p>
-        <p className="mt-3 text-center text-[22px] font-extrabold">{pesos(total(n, precio))}</p>
+        <p className="mt-1 text-center text-[12.5px] text-muted">De {CREDIT_MIN} a {CREDIT_MAX} · {grupos ? `3 por ${pesos(grupos["3"])}, 2 por ${pesos(grupos["2"])}, 1 por ${pesos(precio)}` : `${pesos(precio)} cada uno`}</p>
+        <p className="mt-3 text-center text-[22px] font-extrabold">{pesos(total(n, precio, grupos))}</p>
       </section>
 
       <div role="radiogroup" aria-label="Forma de pago" className="mt-4 grid grid-cols-2 gap-2.5">
@@ -37,9 +38,9 @@ export default function Recargar() {
         ))}
       </div>
       <button onClick={() => pagar.mutate()} disabled={pagar.isPending} className="btn mt-4 flex min-h-12 w-full items-center justify-center rounded-full text-[15px] font-extrabold">
-        {pagar.isPending ? "Abriendo el pago…" : `Pagar ${pesos(total(n, precio))}`}</button>
+        {pagar.isPending ? "Abriendo el pago…" : `Pagar ${pesos(total(n, precio, grupos))}`}</button>
       <ErrorNote text={(pagar.error as ApiError | null)?.message ?? null} />
-      <Note>Compras {creditos(n)}. Duran 12 meses y si un técnico no contesta, el crédito vuelve a tu saldo.{metodo === "oxxo" ? " Te damos una ficha para pagar en OXXO." : ""}</Note>
+      <Note>Compras {creditos(n)}. Duran 12 meses y si ningún técnico cotiza, los créditos vuelven a tu saldo.{metodo === "oxxo" ? " Te damos una ficha para pagar en OXXO." : ""}</Note>
     </Shell>
   );
 }

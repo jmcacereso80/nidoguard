@@ -353,7 +353,7 @@ def summary(db: Session, org) -> dict:
                      "status": sub.status if sub else "activa", "renews_at": sub.current_period_end.isoformat() if sub and sub.current_period_end else None,
                      "cancel_at_period_end": bool(sub and sub.cancel_at_period_end)},
             "limits": {"equipos": p.equipment, "direcciones": p.properties, "creditos_por_ano": p.credits_per_year},
-            "usage": u, "credit_price": p.credit_price, "balance": b,
+            "usage": u, "credit_price": p.credit_price, "credit_bundles": plans.bundles_of(p), "balance": b,
             "movements": [{"kind": m.kind, "delta": m.delta, "note": m.note, "at": m.created_at.isoformat(),
                            "request_id": str(m.request_id) if m.request_id else None} for m in movs],
             "pending_oxxo": [{"quantity": x.quantity, "voucher_url": x.voucher_url, "expires_at": x.expires_at.isoformat() if x.expires_at else None} for x in pend],

@@ -84,15 +84,22 @@ class RealStripe:
             return existing
         return self._call("POST", "/customers", {"name": org_name, "email": email, "metadata": {"organization_id": org_id}})["id"]
 
-    def checkout_credits(self, customer: str, lookup_key: str, quantity: int, method: str, success: str, cancel: str, meta: dict) -> dict:
+    def checkout_credits(self, customer: str, lookup_key: str, quantity: int, method: str, success: str, cancel: str, meta: dict, amount_cents: int | None = None) -> dict:
         data = {"mode": "payment", "customer": customer, "locale": "es-419", "success_url": success, "cancel_url": cancel,
-                "line_items": [{"price": self.price_id(lookup_key), "quantity": quantity}],
+                "line_items": [self._credit_line(lookup_key, quantity, amount_cents)],
                 "payment_method_types": ["oxxo"] if method == "oxxo" else ["card"],
                 "metadata": meta, "payment_intent_data": {"metadata": meta}}
         if method == "oxxo":
             data["payment_method_options"] = {"oxxo": {"expires_after_days": 3}}
         s = self._call("POST", "/checkout/sessions", data)
         return {"id": s["id"], "url": s["url"], "payment_intent": s.get("payment_intent")}
+
+    def _credit_line(self, lookup_key: str, quantity: int, amount_cents: int | None) -> dict:
+        """Con un total ya calculado (precio por grupo de creditos) se cobra ese monto exacto; sin el, el precio por unidad de Stripe."""
+        if amount_cents is None:
+            return {"price": self.price_id(lookup_key), "quantity": quantity}
+        return {"quantity": 1, "price_data": {"currency": "mxn", "unit_amount": amount_cents,
+                                              "product_data": {"name": f"{quantity} {'crédito' if quantity == 1 else 'créditos'} NidoGuard"}}}
 
     def checkout_plan(self, customer: str, lookup_key: str, success: str, cancel: str, meta: dict) -> dict:
         data = {"mode": "subscription", "customer": customer, "locale": "es-419", "success_url": success, "cancel_url": cancel,
@@ -125,7 +132,7 @@ class FakeStripe:
     def ensure_customer(self, org_name, email, org_id, existing):
         return existing or f"cus_fake_{org_id[:8]}"
 
-    def checkout_credits(self, customer, lookup_key, quantity, method, success, cancel, meta):
+    def checkout_credits(self, customer, lookup_key, quantity, method, success, cancel, meta, amount_cents=None):
         self.calls.append(("checkout_credits", lookup_key, quantity, method, meta))
         sid = f"cs_fake_{uuid.uuid4().hex[:12]}"
         return {"id": sid, "url": f"https://checkout.stripe.test/{sid}", "payment_intent": f"pi_fake_{sid[-8:]}"}

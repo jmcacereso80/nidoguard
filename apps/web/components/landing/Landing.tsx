@@ -370,7 +370,7 @@ function Planes() {
   const [anual, setAnual] = useState(true);
   const [qn, setQn] = useState(3);
   const sel = (on: boolean): CSSProperties => ({ background: on ? "#183B56" : "transparent", color: on ? "#fff" : "#183B56", border: `1px solid ${on ? "#183B56" : "transparent"}` });
-  const precio = (n: number, c: number) => `$${c * (n <= 1 ? 1 : n <= 3 ? 2 : 3)}`;
+  const precio = (n: number, c: number, grupo?: number[]) => `$${grupo ? grupo[n <= 1 ? 0 : n <= 3 ? 1 : 2] : c * (n <= 1 ? 1 : n <= 3 ? 2 : 3)}`;
   return (
     <section id="planes" style={{ position: "relative", padding: "12px 20px 56px" }}>
       <Blob color="rgba(115,153,181,.4)" style={{ top: 40, left: -170, width: 420, height: 420 }} />
@@ -395,7 +395,7 @@ function Planes() {
         <div style={{ fontSize: 20, fontWeight: 800 }}>Plus</div>
         <div style={{ marginTop: 6, display: "flex", alignItems: "baseline", gap: 8 }}><span style={{ fontSize: 46, fontWeight: 800, letterSpacing: "-1.8px", lineHeight: 1 }}>{anual ? "$249" : "$32"}</span><span style={{ fontSize: 14, fontWeight: 700, opacity: .92 }}>{anual ? "al año" : "al mes"}</span></div>
         <div style={{ marginTop: 6, fontSize: 14, opacity: .92 }}>Para que no se te pase nada</div>
-        <Lista color="#E3B98C" gap={11} items={["Hasta 20 equipos y varias direcciones", "Avisos por WhatsApp de qué cuidar y cuándo", "La IA lee tu garantía y te avisa antes de que venza", anual ? "6 cotizaciones incluidas al año" : "6 cotizaciones al año, que se suman mes a mes", "Cotizaciones extra a $32 cada una"]} />
+        <Lista color="#E3B98C" gap={11} items={["Hasta 20 equipos y varias direcciones", "Avisos por WhatsApp de qué cuidar y cuándo", "La IA lee tu garantía y te avisa antes de que venza", anual ? "6 créditos incluidos al año" : "6 créditos al año, que se suman mes a mes", "Créditos extra a $32 cada uno"]} />
         <a href={REGISTRO} style={{ marginTop: 18, minHeight: 54, borderRadius: 27, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15.5, fontWeight: 800, background: "#F6F2EC", color: "#183B56", boxShadow: "0 10px 24px rgba(0,0,0,.25)" }}>Elegir Plus</a>
       </div>
 
@@ -406,25 +406,25 @@ function Planes() {
         </div>
         <div style={{ marginTop: 6, display: "flex", alignItems: "baseline", gap: 8 }}><span style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-1.5px", lineHeight: 1 }}>{anual ? "$795" : "$99"}</span><span style={{ fontSize: 14, fontWeight: 700, color: "#526574" }}>{anual ? "al año" : "al mes"}</span></div>
         <div style={{ marginTop: 6, fontSize: 14, color: "#3B5163" }}>Para que alguien lo resuelva</div>
-        <Lista gap={11} items={["Hasta 50 equipos y varias direcciones", "Un asistente que agenda, da seguimiento y te ayuda a reclamar la garantía", `${anual ? "15 cotizaciones incluidas al año" : "15 cotizaciones al año, que se suman mes a mes"}, hasta 10 por solicitud`, "Historial que se puede traspasar y reporte de valor para vender", "Cotizaciones extra a $30 cada una"]} />
+        <Lista gap={11} items={["Hasta 50 equipos y varias direcciones", "Un asistente que agenda, da seguimiento y te ayuda a reclamar la garantía", anual ? "15 créditos incluidos al año" : "15 créditos al año, que se suman mes a mes", "Historial que se puede traspasar y reporte de valor para vender", "Créditos extra a $30 cada uno"]} />
         <a href={REGISTRO} className="gd" style={{ marginTop: 18, minHeight: 54, borderRadius: 27, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15.5, fontWeight: 800 }}>Elegir Concierge</a>
       </div>
 
       <div className="g" style={{ position: "relative", marginTop: 26, borderRadius: 30, padding: "20px 18px" }}>
         <h3 style={{ margin: 0, fontSize: 20, lineHeight: 1.2, fontWeight: 800, letterSpacing: "-.4px" }}>¿Cuánto cuesta pedir cotizaciones?</h3>
-        <p style={{ margin: "8px 0 0", fontSize: 14.5, lineHeight: 1.45, color: "#3B5163" }}>1 crédito por 1 cotización, 2 créditos por hasta 3 y 3 créditos por hasta 10. Si ningún técnico cotiza, no pagas.</p>
+        <p style={{ margin: "8px 0 0", fontSize: 14.5, lineHeight: 1.45, color: "#3B5163" }}>1 crédito por 1 cotización, 2 por hasta 3 y 3 por hasta 5. Te llegan las de los primeros técnicos que responden; para comparar, elige más de una. Si ninguno cotiza, no pagas.</p>
         <div role="group" aria-label="Cuántas cotizaciones" style={{ marginTop: 14, display: "flex", gap: 8 }}>
-          {[1, 3, 10].map((n) => (
+          {[1, 3, 5].map((n) => (
             <button key={n} aria-pressed={qn === n} onClick={() => setQn(n)} style={{ flex: 1, minHeight: 46, borderRadius: 23, border: "1px solid #183B56", background: qn === n ? "#183B56" : "transparent", color: qn === n ? "#fff" : "#183B56", fontSize: 14.5, fontWeight: 800, cursor: "pointer" }}>{n === 1 ? "1 cotización" : `Hasta ${n}`}</button>
           ))}
         </div>
         <div aria-live="polite" style={{ marginTop: 10 }}>
-          {[["Free", 35], ["Plus", 32], ["Concierge", 30]].map(([nombre, c]) => {
+          {[["Free", 35, [35, 69, 98]], ["Plus", 32, undefined], ["Concierge", 30, undefined]].map(([nombre, c, grupo]) => {
             const ok = true;
             return (
               <div key={nombre as string} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 56, borderTop: "1px solid rgba(24,59,86,.1)" }}>
-                <div><div style={{ fontSize: 15, fontWeight: 800 }}>{nombre}</div><div style={{ fontSize: 12.5, color: "#526574" }}>${c} cada crédito</div></div>
-                <div style={{ fontSize: ok ? 22 : 14, fontWeight: 800, color: ok ? "#102B40" : "#5F7080", textAlign: "right" }}>{precio(qn, c as number)}</div>
+                <div><div style={{ fontSize: 15, fontWeight: 800 }}>{nombre}</div><div style={{ fontSize: 12.5, color: "#526574" }}>{grupo ? "$35 el crédito, menos por grupo" : `$${c} cada crédito`}</div></div>
+                <div style={{ fontSize: ok ? 22 : 14, fontWeight: 800, color: ok ? "#102B40" : "#5F7080", textAlign: "right" }}>{precio(qn, c as number, grupo as number[] | undefined)}</div>
               </div>
             );
           })}

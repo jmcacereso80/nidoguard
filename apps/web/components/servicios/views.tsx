@@ -46,14 +46,14 @@ export function Alerta({ r, act, busy, err }: P) {
   );
 }
 
-const COTIZACIONES = [1, 3, 10] as const; // el costo en créditos sale de costoServicio
-const COTIZACIONES_TITULO: Record<number, string> = { 1: "1 cotización", 3: "Hasta 3", 10: "Hasta 10" };
-const COTIZACIONES_NOTA: Record<number, string> = { 1: "más rápido", 3: "recomendado", 10: "más opciones" };
+const COTIZACIONES = [1, 3, 5] as const; // el costo en créditos sale de costoServicio
+const COTIZACIONES_TITULO: Record<number, string> = { 1: "1 cotización", 3: "Hasta 3", 5: "Hasta 5" };
+const COTIZACIONES_NOTA: Record<number, string> = { 1: "más rápido", 3: "recomendado", 5: "más opciones" };
 
 export function Confirmar({ r, act, busy, err }: P) {
   const [scope, setScope] = useState(r.scope_text ?? "");
   const [ok, setOk] = useState(true);
-  const [meta, setMeta] = useState<number>(3); // cuántas cotizaciones quiere: 1, hasta 3 o hasta 10
+  const [meta, setMeta] = useState<number>(3); // cuántas cotizaciones quiere: 1, hasta 3 o hasta 5
   const [espera, setEspera] = useState<number>(ESPERA_DEFECTO); // horas máximas que espera las cotizaciones
   useEffect(() => setScope(r.scope_text ?? ""), [r.scope_text]);
   const guardar = () => { if (scope.trim() && scope.trim() !== r.scope_text) act("/service-requests/{id}/scope", { scope_text: scope.trim() }); };
@@ -111,7 +111,7 @@ export function Confirmar({ r, act, busy, err }: P) {
           );
         })}
       </div>
-      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Con más cotizaciones comparas mejor, pero tarda un poco más. Mismo precio en todos los planes.</p>
+      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Te mostramos las cotizaciones de los primeros técnicos que responden. Para comparar, elige más de una: con 1 cotización te quedas con la primera que llegue.</p>
       <Label>Cuánto tiempo esperas</Label>
       <div role="radiogroup" aria-label="Tiempo máximo de espera" className="grid min-w-0 grid-cols-5 gap-1.5">
         {ESPERAS.map((h) => {
