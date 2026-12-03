@@ -20,7 +20,8 @@ export function SplashArranque() {
         <p style={{ margin: 0, fontSize: 30, fontWeight: 800, letterSpacing: "-0.6px" }}>NidoGuard</p>
         <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "#9CBBD3" }}>Mejor vida. Más valor.</p>
       </div>
-      <noscript><style>{"#ng-splash{display:none!important}"}</style></noscript>
+      <style id="ng-splash-fondo">{"html{background:#183B56}"}</style>
+      <noscript><style>{"#ng-splash,#ng-splash-fondo{display:none!important}"}</style></noscript>
     </>
   );
 }

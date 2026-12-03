@@ -10,7 +10,8 @@ function quitarSplash() {
   if (!el || el.dataset.saliendo) return;
   el.dataset.saliendo = "1";
   el.style.opacity = "0";
-  window.setTimeout(() => el.remove(), 260);
+  // La franja de la barra de estado estaba azul por el fondo de <html>; se devuelve al fondo normal junto con el splash.
+  window.setTimeout(() => { el.remove(); document.getElementById("ng-splash-fondo")?.remove(); }, 260);
 }
 
 /**
