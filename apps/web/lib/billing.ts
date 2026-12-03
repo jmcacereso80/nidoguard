@@ -2,7 +2,7 @@ export type PlanCode = "free" | "plus" | "concierge";
 export type Interval = "month" | "year";
 export type Summary = {
   plan: { code: PlanCode; name: string; interval: Interval | null; status: "activa" | "pago_pendiente" | "cancelada"; renews_at: string | null; cancel_at_period_end: boolean };
-  limits: { equipos: number; direcciones: number; creditos_por_ano: number; max_por_solicitud: number; solicitudes_activas: number };
+  limits: { equipos: number; direcciones: number; creditos_por_ano: number; max_por_solicitud: number };
   usage: { equipos: number; direcciones: number; solicitudes_activas: number };
   credit_price: number;
   balance: { total: number; compra: number; plan: number; regalo: number; ajuste: number; vence_primero: string | null };
@@ -10,7 +10,7 @@ export type Summary = {
   pending_oxxo: { quantity: number; voucher_url: string; expires_at: string | null }[];
   enforced: boolean;
 };
-export type CatalogPlan = { code: PlanCode; name: string; equipment: number; properties: number; credits_per_year: number; max_per_request: number; active_requests: number; credit_price: number; annual: number; monthly: number };
+export type CatalogPlan = { code: PlanCode; name: string; equipment: number; properties: number; credits_per_year: number; max_per_request: number; credit_price: number; annual: number; monthly: number };
 
 export const CREDIT_MIN = 3;
 export const CREDIT_MAX = 50;

@@ -17,7 +17,7 @@ from ..models import (CreditLot, CreditMovement, EquipmentAsset, Membership, Org
 from . import emails, plans
 
 log = logging.getLogger("nidoguard.billing")
-ACTIVE_STATUSES = ("buscando", "lista", "sin_respuesta", "sin_cita")  # solicitudes que cuentan contra el tope de "activas"
+ACTIVE_STATUSES = ("buscando", "lista", "sin_respuesta", "sin_cita")  # solicitudes en curso (solo se muestran en el resumen de uso; el plan ya no limita cuantas puede haber)
 SETTLED = ("lista", "sin_respuesta", "sin_cita", "agendada", "terminada", "cancelada")  # la busqueda ya termino
 SUB_STATES = {"active": "activa", "trialing": "activa", "past_due": "pago_pendiente", "unpaid": "pago_pendiente", "canceled": "cancelada"}
 
@@ -129,11 +129,7 @@ def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
     if req.target_quotes > p.max_per_request:
         raise HTTPException(402, {"codigo": "limite_plan", "que": "cotizaciones_por_solicitud", "limite": p.max_per_request,
                                   "mensaje": f"Con tu plan {p.name} puedes pedir hasta {p.max_per_request} cotizaciones por solicitud."})
-    activas = db.scalar(select(func.count()).select_from(ServiceRequest).where(
-        ServiceRequest.organization_id == org.id, ServiceRequest.status.in_(ACTIVE_STATUSES), ServiceRequest.id != req.id)) or 0
-    if activas >= p.active_requests:
-        raise HTTPException(402, {"codigo": "limite_plan", "que": "solicitudes_activas", "limite": p.active_requests,
-                                  "mensaje": f"Tu plan {p.name} permite {p.active_requests} solicitudes a la vez. Espera a que termine una."})
+    # Sin tope de solicitudes activas: mientras haya creditos con que pagarlas, el plan no limita cuantas se piden a la vez.
     need = req.target_quotes - _net_used(db, req.id)
     if need <= 0:
         return
@@ -359,7 +355,7 @@ def summary(db: Session, org) -> dict:
                      "status": sub.status if sub else "activa", "renews_at": sub.current_period_end.isoformat() if sub and sub.current_period_end else None,
                      "cancel_at_period_end": bool(sub and sub.cancel_at_period_end)},
             "limits": {"equipos": p.equipment, "direcciones": p.properties, "creditos_por_ano": p.credits_per_year,
-                       "max_por_solicitud": p.max_per_request, "solicitudes_activas": p.active_requests},
+                       "max_por_solicitud": p.max_per_request},
             "usage": u, "credit_price": p.credit_price, "balance": b,
             "movements": [{"kind": m.kind, "delta": m.delta, "note": m.note, "at": m.created_at.isoformat(),
                            "request_id": str(m.request_id) if m.request_id else None} for m in movs],

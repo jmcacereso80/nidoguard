@@ -15,7 +15,6 @@ class Plan:
     properties: int
     credits_per_year: int  # incluidos en el plan
     max_per_request: int
-    active_requests: int
     credit_price: int  # MXN por credito extra
     annual: int  # MXN, 0 si no se vende
     monthly: int
@@ -31,9 +30,9 @@ class Plan:
 
 
 PLANS = {
-    "free": Plan("free", "Free", 3, 1, 0, 3, 1, 35, 0, 0),
-    "plus": Plan("plus", "Plus", 20, 3, 6, 5, 2, 32, 249, 32),
-    "concierge": Plan("concierge", "Concierge", 50, 5, 15, 10, 3, 30, 795, 99),
+    "free": Plan("free", "Free", 3, 1, 0, 3, 35, 0, 0),
+    "plus": Plan("plus", "Plus", 20, 3, 6, 5, 32, 249, 32),
+    "concierge": Plan("concierge", "Concierge", 50, 5, 15, 10, 30, 795, 99),
 }
 INTERVALS = ("month", "year")
 
@@ -62,5 +61,5 @@ def catalog() -> dict:
     return {"credit_min": CREDIT_MIN, "credit_max": CREDIT_MAX, "credit_valid_months": CREDIT_VALID_MONTHS,
             "plans": [{"code": p.code, "name": p.name, "equipment": p.equipment, "properties": p.properties,
                        "credits_per_year": p.credits_per_year, "max_per_request": p.max_per_request,
-                       "active_requests": p.active_requests, "credit_price": p.credit_price,
+                       "credit_price": p.credit_price,
                        "annual": p.annual, "monthly": p.monthly} for p in PLANS.values()]}

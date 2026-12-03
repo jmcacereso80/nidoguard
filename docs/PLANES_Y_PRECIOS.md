@@ -10,7 +10,8 @@ Todos los precios en MXN con IVA incluido. Stripe en modo de prueba; ofertas cre
 | Equipos | 3 | 20 | 50 |
 | Direcciones | 1 | 3 | 5 |
 | Cotizaciones incluidas al año | 1 solicitud de regalo (3) | 6 | 15 |
-| Máx. por solicitud / solicitudes activas | 3 / 1 | 5 / 2 | 10 / 3 |
+| Máx. cotizaciones por solicitud | 3 | 5 | 10 |
+| Solicitudes activas a la vez | Sin tope (las limitan los créditos) | Sin tope | Sin tope |
 | Precio del crédito extra | $35 | $32 | $30 |
 
 - Mensual vs anual: Plus 249×1.5/12 = 31.1 → $32; Concierge 795×1.5/12 = 99.4 → $99.

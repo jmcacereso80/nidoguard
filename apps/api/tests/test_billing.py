@@ -209,7 +209,6 @@ def test_regalo_solo_whatsapp_y_con_creditos_de_pago_tambien_llamadas(caso, db, 
     assert billing.solo_regalo(db, r1) is True
     # Con creditos comprados: tambien llamadas.
     billing.grant(db, org.id, "compra", 3, note="t")
-    r1.status = "cancelada"; db.flush()
     r2 = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="y")
     db.add(r2); db.flush()
     billing.hold_to_target(db, org, r2)
@@ -269,3 +268,19 @@ def test_motivo_del_rechazo_del_aviso_de_didit():
     assert "fuera de tiempo" in didit.signature_problem(b"{}", {"x-timestamp": str(int(ahora.timestamp()) - 900)}, "s", ahora)
     assert "no llego ninguna firma" in didit.signature_problem(b"{}", {"x-timestamp": ts}, "s", ahora)
     assert "no coincide" in didit.signature_problem(b"{}", {"x-timestamp": ts, "x-signature-v2": "mala"}, "s", ahora)
+
+
+def test_sin_tope_de_solicitudes_activas_mientras_haya_creditos(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    billing.grant(db, org.id, "compra", 9, note="t")
+    for i in range(3):  # plan Free: tres solicitudes en curso a la vez
+        r = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom=f"s{i}")
+        db.add(r); db.flush()
+        billing.hold_to_target(db, org, r)
+    assert billing.balance(db, org)["total"] == 0
+    extra = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=3, status="buscando", symptom="s4")
+    db.add(extra); db.flush()
+    with pytest.raises(Exception) as e:  # lo unico que frena es no tener creditos
+        billing.hold_to_target(db, org, extra)
+    assert e.value.detail["codigo"] == "creditos_insuficientes"
