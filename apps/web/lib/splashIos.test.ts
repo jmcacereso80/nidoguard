@@ -10,6 +10,6 @@ test("cada imagen de arranque existe y tiene su regla de pantalla", () => {
     assert.ok(existsSync(new URL(`../public${url}`, import.meta.url)), `falta ${url}`);
     assert.match(media, /device-width: \d+px\) and \(device-height: \d+px\) and \(-webkit-device-pixel-ratio: [23]\) and \(orientation: portrait\)/);
   }
-  const iphone14 = lista.find((i) => i.url.endsWith("1170x2532.jpg"));
+  const iphone14 = lista.find((i) => i.url.endsWith("1170x2532.png"));
   assert.ok(iphone14?.media.includes("390px") && iphone14.media.includes("844px"));
 });

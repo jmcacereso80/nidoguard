@@ -9,6 +9,8 @@ import { imagenesDeArranque } from "@/lib/splashIos";
 export const metadata: Metadata = {
   manifest: "/app.webmanifest",
   appleWebApp: { capable: true, title: "NidoGuard", statusBarStyle: "default", startupImage: imagenesDeArranque() },
+  // Next solo emite "mobile-web-app-capable"; iOS necesita ademas esta para usar las imagenes de arranque.
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {

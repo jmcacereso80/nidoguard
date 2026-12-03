@@ -1,7 +1,8 @@
-"""Genera las imagenes de arranque de iPhone (public/splash/*.jpg): mismo diseno que SplashArranque.tsx.
+"""Genera las imagenes de arranque de iPhone (public/splash/*.png): mismo diseno que SplashArranque.tsx.
 Uso: python3 apps/web/scripts/generar_splash_ios.py   (requiere playwright con chromium)
 Si cambias el logotipo o los colores, vuelve a correrlo y actualiza lib/splashIos.ts si cambian las medidas."""
-import pathlib, tempfile
+import io, pathlib, tempfile
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -36,7 +37,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         pg = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=d)
         pg.goto(f"file://{pagina}"); pg.evaluate("document.fonts.ready")
         pg.wait_for_timeout(150)
-        destino = SALIDA / f"inicio-{w * d}x{h * d}.jpg"
-        pg.screenshot(path=str(destino), type="jpeg", quality=88); pg.close()
+        destino = SALIDA / f"inicio-{w * d}x{h * d}.png"
+        crudo = pg.screenshot(); pg.close()
+        # iOS pide PNG; el degradado en color real pesa ~1.7 MB, en paleta de 256 colores con difuminado ~150 KB y sin bandas visibles.
+        Image.open(io.BytesIO(crudo)).convert("RGB").quantize(colors=256, dither=Image.Dither.FLOYDSTEINBERG).save(destino, optimize=True)
         print(destino.name, destino.stat().st_size // 1024, "KB")
     b.close()
