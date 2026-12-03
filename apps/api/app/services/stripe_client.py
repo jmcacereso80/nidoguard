@@ -3,6 +3,7 @@ Nunca se imprime ni se registra la clave. Los precios se buscan por `lookup_key`
 import hashlib
 import hmac
 import json
+import logging
 import time
 import uuid
 from functools import lru_cache
@@ -58,6 +59,18 @@ def verify(payload: bytes, header: str | None, secret: str, now: float | None = 
     return json.loads(payload)
 
 
+def _log_error(method: str, path: str, r: "httpx.Response") -> None:
+    """Deja en el registro por qué Stripe rechazó la llamada (sin llaves ni datos del cliente)."""
+    try:
+        err = r.json().get("error", {})
+    except ValueError:
+        err = {}
+    msg = "" if r.status_code == 401 else str(err.get("message", ""))[:200]
+    logging.getLogger("nidoguard.stripe").error(
+        "Stripe rechazó %s %s: http=%s tipo=%s codigo=%s param=%s mensaje=%s",
+        method, path, r.status_code, err.get("type"), err.get("code"), err.get("param"), msg)
+
+
 class RealStripe:
     def __init__(self, key: str):
         self._key = key
@@ -69,6 +82,7 @@ class RealStripe:
         except httpx.HTTPError:
             raise HTTPException(502, "No pudimos conectar con el cobro. Inténtalo en unos minutos.")
         if r.status_code >= 400:
+            _log_error(method, path, r)
             raise HTTPException(502, "El cobro no aceptó la operación. Inténtalo de nuevo.")
         return r.json()
 
@@ -123,11 +137,15 @@ class RealStripe:
     def payment_intent(self, intent_id: str) -> dict:
         return self._call("GET", f"/payment_intents/{intent_id}")
 
+    def checkout_session(self, session_id: str) -> dict:
+        return self._call("GET", f"/checkout/sessions/{session_id}")
+
 
 class FakeStripe:
     """No llama a nadie: devuelve enlaces de mentira y guarda lo que se le pidio para que las pruebas lo revisen."""
     def __init__(self):
         self.calls: list[tuple] = []
+        self.sessions: dict[str, dict] = {}  # las pruebas dejan aqui lo que "diria" Stripe de cada sesion
 
     def ensure_customer(self, org_name, email, org_id, existing):
         return existing or f"cus_fake_{org_id[:8]}"
@@ -154,6 +172,10 @@ class FakeStripe:
     def payment_intent(self, intent_id):
         return {"id": intent_id, "next_action": {"oxxo_display_details": {"hosted_voucher_url": "https://payments.stripe.test/voucher",
                                                                           "expires_after": int(time.time()) + 3 * 86400}}}
+
+
+    def checkout_session(self, session_id):
+        return self.sessions.get(session_id) or {"id": session_id, "mode": "payment", "status": "open", "payment_status": "unpaid"}
 
 
 _fake = FakeStripe()

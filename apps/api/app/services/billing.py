@@ -254,6 +254,34 @@ def on_checkout_session(db: Session, session: dict, stripe, event: str) -> None:
                      context={"n": p.quantity, "ficha": p.voucher_url, "vence": p.expires_at.isoformat() if p.expires_at else None})
 
 
+_REVISADAS: dict = {}  # compra -> ultima vez que se le pregunto a Stripe (para no preguntar en cada pantalla)
+
+
+def reconcile_pending(db: Session, org: Organization, stripe, min_gap: int = 20) -> int:
+    """Respaldo del aviso de Stripe: pregunta por las recargas pendientes y abona las que ya estan pagadas.
+    Es seguro repetirlo (fulfill_credits no duplica) y nunca rompe la pantalla si Stripe no responde."""
+    desde = _now() - timedelta(days=4)
+    pend = list(db.scalars(select(Purchase).where(Purchase.organization_id == org.id, Purchase.kind == "creditos", Purchase.status == "pendiente",
+                                                  Purchase.stripe_session_id.is_not(None), Purchase.created_at >= desde)))
+    hecho, ahora = 0, _now().timestamp()
+    for p in pend:
+        if ahora - _REVISADAS.get(p.id, 0) < min_gap:
+            continue
+        _REVISADAS[p.id] = ahora
+        try:
+            ses = stripe.checkout_session(p.stripe_session_id)
+            if ses.get("status") == "complete":
+                on_checkout_session(db, {**ses, "id": p.stripe_session_id}, stripe, "checkout.session.completed")
+            elif ses.get("status") == "expired":
+                on_checkout_session(db, {**ses, "id": p.stripe_session_id}, stripe, "checkout.session.expired")
+            if p.status != "pendiente":
+                hecho += 1
+                log.info("Compra %s conciliada con Stripe: %s", p.id, p.status)
+        except Exception:  # noqa: BLE001 - un fallo de Stripe no debe tumbar el saldo
+            log.warning("No se pudo conciliar la compra %s con Stripe", p.id, exc_info=True)
+    return hecho
+
+
 # ------------------------------------------------------------------ suscripciones
 def _period(sub: dict) -> tuple[datetime | None, datetime | None]:
     item = ((sub.get("items") or {}).get("data") or [{}])[0]

@@ -44,6 +44,10 @@ def catalog():
 
 @router.get("/billing/summary")
 def summary(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    try:  # respaldo del webhook: abona las recargas que Stripe ya cobro aunque su aviso no haya llegado
+        billing.reconcile_pending(db, org, get_stripe())
+    except HTTPException:
+        pass
     out = billing.summary(db, org)
     db.commit()  # el calculo del saldo puede registrar creditos vencidos
     return out

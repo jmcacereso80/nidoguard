@@ -323,3 +323,33 @@ def test_el_cobro_de_la_recarga_usa_el_total_por_grupo(caso, db):
     r = c.post("/billing/credits/checkout", json={"quantity": 3, "method": "card"})
     assert r.status_code == 201 and r.json()["amount"] == 98
     assert db.scalar(select(Purchase.amount_cents).where(Purchase.organization_id == org.id)) == 9800
+
+
+def test_la_recarga_pagada_se_abona_aunque_el_aviso_de_stripe_no_llegue(caso, db):
+    c, org = caso
+    c.post("/billing/credits/checkout", json={"quantity": 3})
+    p = db.scalar(select(Purchase).where(Purchase.organization_id == org.id))
+    billing._REVISADAS.clear()
+    assert c.get("/billing/summary").json()["balance"]["total"] == 0  # Stripe dice que sigue abierta: no se abona
+    billing._REVISADAS.clear()
+    stripe_client._fake.sessions[p.stripe_session_id] = {"id": p.stripe_session_id, "mode": "payment", "status": "complete", "payment_status": "paid", "payment_intent": "pi_9"}
+    assert c.get("/billing/summary").json()["balance"]["compra"] == 3
+    billing._REVISADAS.clear()
+    assert c.get("/billing/summary").json()["balance"]["compra"] == 3  # preguntar otra vez no duplica
+    assert evento(c, "checkout.session.completed", {"id": p.stripe_session_id, "mode": "payment", "payment_status": "paid"}).status_code == 200  # ni el aviso tardio
+    assert c.get("/billing/summary").json()["balance"]["compra"] == 3
+
+
+def test_una_sesion_vencida_se_marca_y_un_fallo_de_stripe_no_rompe_el_saldo(caso, db, monkeypatch):
+    c, org = caso
+    c.post("/billing/credits/checkout", json={"quantity": 3})
+    p = db.scalar(select(Purchase).where(Purchase.organization_id == org.id))
+    billing._REVISADAS.clear()
+    monkeypatch.setattr(stripe_client._fake, "checkout_session", lambda sid: (_ for _ in ()).throw(RuntimeError("stripe caido")))
+    assert c.get("/billing/summary").status_code == 200
+    monkeypatch.undo()
+    billing._REVISADAS.clear()
+    stripe_client._fake.sessions[p.stripe_session_id] = {"id": p.stripe_session_id, "mode": "payment", "status": "expired", "payment_status": "unpaid"}
+    c.get("/billing/summary")
+    db.refresh(p)
+    assert p.status == "vencida"
