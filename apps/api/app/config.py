@@ -118,6 +118,12 @@ class Settings(BaseSettings):
     didit_base_url: str = "https://verification.didit.me"
     didit_valid_months: int = 12  # cuanto dura el sello antes de pedir otra verificacion
     didit_fake_auto_approve: bool = False  # SOLO con el proveedor falso: aprueba al instante para armar y probar el flujo. Apagado por defecto: nunca debe aprobar solo en produccion
+    didit_auth_workflow_id: str = ""  # flujo "Biometric Authentication" de Didit (se crea en su consola): compara una selfie nueva con la cara guardada
+    visit_proximity_required: bool = False  # el tecnico debe estar cerca del domicilio para iniciar el trabajo
+    visit_face_required: bool = False  # el tecnico debe pasar una selfie (Didit) al llegar para iniciar el trabajo
+    visit_max_distance_m: int = 500  # que tan cerca del domicilio cuenta como "en el sitio" (la direccion se ubica por mapa y no es exacta)
+    visit_face_max_attempts: int = 3
+    visit_near_valid_min: int = 90  # la ubicacion confirmada sirve para iniciar durante este tiempo
     verification_wait_hours: int = 48  # si el tecnico no se verifica en este tiempo, se ofrece la siguiente cotizacion
     # Cobros (Stripe). Apagados por defecto: con STRIPE_PROVIDER=fake nunca se llama a Stripe y las pruebas simulan los avisos.
     stripe_provider: str = "fake"  # fake | stripe

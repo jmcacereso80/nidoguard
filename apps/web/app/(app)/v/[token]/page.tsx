@@ -8,7 +8,22 @@ import { hourRange, longDay } from "@/lib/servicios";
 type Vista = {
   equipo: string; marca: string | null; modelo: string | null; falla: string | null; trabajo: string | null; acceso: string | null;
   starts_at: string | null; ends_at: string | null; iniciada: string | null; servicios_previos: { servicio: string | null; fecha: string }[];
+  llegada?: Llegada; verificar_url?: string;
 };
+/** Lo que falta para iniciar: estar en el domicilio y una selfie. cerca: no_requerida | pendiente | ok. cara: no_requerida | pendiente | enviada | rechazada | ok. */
+type Llegada = { requiere_cerca: boolean; requiere_cara: boolean; cerca: string; cara: string; intentos_agotados: boolean };
+
+type Ubicacion = { lat: number; lng: number; accuracy: number };
+function ubicacion(): Promise<Ubicacion> {
+  return new Promise((ok, no) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) { no(new Error("Tu teléfono no permite compartir la ubicación. Pídele a quien te contrató que confirme tu llegada.")); return; }
+    navigator.geolocation.getCurrentPosition(
+      (p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+      () => no(new Error("Necesitamos tu ubicación para confirmar que llegaste. Permite la ubicación en tu teléfono e inténtalo de nuevo.")),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+    );
+  });
+}
 
 /** Sin señal: la petición ni siquiera sale. Se distingue de un "no" del servidor para poder seguir con lo que ya se guardó. */
 class SinSenal extends Error {}
@@ -24,6 +39,31 @@ async function post<T>(path: string, body?: object): Promise<T> {
 
 function leer(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
 function guardar(k: string, v: string | null) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin almacenamiento: solo funciona con señal */ } }
+
+function boton(l?: Llegada): string {
+  if (!l) return "Iniciar trabajo";
+  const listo = (!l.requiere_cerca || l.cerca === "ok") && (!l.requiere_cara || l.cara === "ok");
+  if (listo) return "Iniciar trabajo";
+  if (l.cara === "enviada") return "Continuar mi verificación";
+  return "Verificar mi llegada";
+}
+
+function Llegando({ l }: { l: Llegada }) {
+  const fila = (ok: boolean, texto: string) => (
+    <p className="flex items-center gap-2 text-[13.5px] leading-snug"><Icon name={ok ? "check" : "pin"} size={17} stroke={2.2} />{texto}</p>
+  );
+  return (
+    <Card className="mt-4">
+      <p className="text-[14.5px] font-extrabold">Antes de iniciar</p>
+      <div className="mt-2 grid gap-1.5">
+        {l.requiere_cerca && fila(l.cerca === "ok", l.cerca === "ok" ? "Confirmamos que estás en el domicilio" : "Confirmar que estás en el domicilio")}
+        {l.requiere_cara && fila(l.cara === "ok", l.cara === "ok" ? "Identidad verificada con tu selfie" : l.cara === "enviada" ? "Estamos revisando tu selfie…" : "Verificar tu identidad con una selfie")}
+      </div>
+      {l.cara === "rechazada" && !l.intentos_agotados && <p className="mt-2 text-[13px] leading-snug text-muted">No pudimos comprobar tu selfie. Intenta de nuevo con buena luz y sin lentes ni gorra.</p>}
+      {l.intentos_agotados && <p className="mt-2 text-[13px] leading-snug text-muted">Ya no quedan intentos. Pídele a quien te contrató que confirme tu llegada desde su app.</p>}
+    </Card>
+  );
+}
 
 /** Pase de visita: sin sesión. El enlace se abre una vez; el navegador guarda la clave para poder recargar. Abrir = botón (POST), nunca solo cargar la página. */
 export default function Pase({ params }: { params: Promise<{ token: string }> }) {
@@ -91,18 +131,41 @@ export default function Pase({ params }: { params: Promise<{ token: string }> })
     } catch (e) { setErr(e instanceof Error ? e.message : "Error"); }
     finally { setBusy(false); }
   }
+  /** Antes de iniciar: confirma que está en el domicilio y, si toca, lo manda a tomarse la selfie con Didit (regresa a esta misma página). */
+  async function verificarLlegada() {
+    setBusy(true); setErr(null);
+    try {
+      const l = v?.llegada;
+      const pos = l && l.requiere_cerca && l.cerca !== "ok" ? await ubicacion() : null;
+      const r = await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/arrive`, { key: leer(llave) ?? "", lat: pos?.lat ?? null, lng: pos?.lng ?? null, accuracy: pos?.accuracy ?? null });
+      mostrar(r);
+      if (r.verificar_url) window.location.href = r.verificar_url;
+    } catch (e) {
+      setErr(e instanceof SinSenal ? "Necesitas señal o Wi-Fi para verificar tu llegada." : e instanceof Error ? e.message : "Error");
+    } finally { setBusy(false); }
+  }
   async function iniciar() {
+    const l = v?.llegada;
+    if (l && ((l.requiere_cerca && l.cerca !== "ok") || (l.requiere_cara && l.cara !== "ok"))) return verificarLlegada();
     setBusy(true); setErr(null);
     const toque = new Date().toISOString();
     try { mostrar(await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/start`, { key: leer(llave) ?? "", started_at: toque })); }
     catch (e) {
-      if (e instanceof SinSenal && v) {
-        // Sin señal: la hora del toque queda guardada y se avisa sola cuando vuelva la conexión.
+      if (e instanceof SinSenal && v && !(v.llegada?.requiere_cerca || v.llegada?.requiere_cara)) {
+        // Sin señal: la hora del toque queda guardada y se avisa sola cuando vuelva la conexión. (Si se pide verificar la llegada, se necesita señal.)
         guardar(inicioKey, toque); setPendiente(toque); setV({ ...v, iniciada: toque });
-      } else setErr(e instanceof Error ? e.message : "Error");
+      } else setErr(e instanceof SinSenal ? "Necesitas señal o Wi-Fi para verificar tu llegada." : e instanceof Error ? e.message : "Error");
     }
     finally { setBusy(false); }
   }
+
+  // Al volver de la selfie, Didit avisa a nuestro servidor en unos segundos: mientras tanto se revisa solo.
+  const esperandoSelfie = v?.llegada?.cara === "enviada" && !v.iniciada;
+  useEffect(() => {
+    if (!esperandoSelfie) return;
+    const t = setInterval(() => { const k = leer(llave); if (k) ver(k); }, 4000);
+    return () => clearInterval(t);
+  }, [esperandoSelfie, llave, ver]);
 
   if (!listo) return <Shell title="Visita"><p className="text-muted">Un momento…</p></Shell>;
   if (!v) return (
@@ -140,7 +203,13 @@ export default function Pase({ params }: { params: Promise<{ token: string }> })
         <Card className="mt-4"><p className="flex items-center gap-2 text-[14.5px] font-extrabold"><Icon name="check" size={19} stroke={2.4} />Trabajo iniciado a las {new Date(v.iniciada).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}</p>
           <p className="mt-1 text-[13px] text-muted">Cuando termines, avísale a quien te contrató. Puedes cerrar esta página.</p></Card>
       ) : (
-        <button type="button" className="btn mt-4 w-full" disabled={busy} onClick={iniciar}><Icon name="check" size={19} stroke={2.4} />{busy ? "Iniciando…" : "Iniciar trabajo"}</button>
+        <>
+          {v.llegada && (v.llegada.requiere_cerca || v.llegada.requiere_cara) && <Llegando l={v.llegada} />}
+          <button type="button" className="btn mt-4 w-full" disabled={busy || (v.llegada?.intentos_agotados ?? false)} onClick={iniciar}>
+            <Icon name="check" size={19} stroke={2.4} />
+            {busy ? "Un momento…" : boton(v.llegada)}
+          </button>
+        </>
       )}
       <ErrorNote text={err} />
       <p className="mt-3 text-center text-[12px] leading-snug text-muted">Por su privacidad, la dirección y el teléfono del cliente no aparecen aquí.</p>

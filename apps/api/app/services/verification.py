@@ -182,7 +182,8 @@ def handle_event(db: Session, event: dict) -> str:
     sid, vd = str(event.get("session_id") or ""), str(event.get("vendor_data") or "")
     v = db.scalar(select(ProviderVerification).where(ProviderVerification.session_id == sid)) if sid else None
     if v is None:
-        return "desconocida"
+        from . import visit_pass
+        return visit_pass.handle_face_event(db, event) or "desconocida"  # puede ser la selfie de llegada de una visita
     if vd and vd != str(v.id):
         return "desconocida"  # la sesion no es de esta verificacion
     eid = str(event.get("event_id") or "")
@@ -207,6 +208,9 @@ def handle_event(db: Session, event: dict) -> str:
     else:
         if v.state not in FINAL_STATES:
             v.state = new
+    if new in ("aprobada", "rechazada", "vencida"):
+        from . import visit_pass
+        visit_pass.on_kyc_result(db, v, new)  # si esta verificacion se pidio al llegar a una visita, cuenta como su selfie
     db.flush()
     return new
 

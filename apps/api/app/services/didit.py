@@ -25,17 +25,25 @@ class DiditSession:
 class DiditClient(Protocol):
     name: str
 
-    def create_session(self, vendor_data: str) -> DiditSession: ...
+    def create_session(self, vendor_data: str, callback: str | None = None) -> DiditSession: ...
+
+    def create_auth_session(self, reference_vendor_data: str, callback: str | None = None) -> DiditSession: ...
 
 
 class FakeDidit:
     """Para pruebas y para armar el flujo sin gastar verificaciones."""
     name = "fake"
     CREATED: list[str] = []
+    AUTH_CREATED: list[str] = []
 
-    def create_session(self, vendor_data):
+    def create_session(self, vendor_data, callback=None):
         sid = f"fake-{uuid.uuid4().hex[:12]}"
         FakeDidit.CREATED.append(vendor_data)
+        return DiditSession(id=sid, url=f"{get_settings().app_url.rstrip('/')}/verificar/{sid}")
+
+    def create_auth_session(self, reference_vendor_data, callback=None):
+        sid = f"fake-auth-{uuid.uuid4().hex[:10]}"
+        FakeDidit.AUTH_CREATED.append(reference_vendor_data)
         return DiditSession(id=sid, url=f"{get_settings().app_url.rstrip('/')}/verificar/{sid}")
 
 
@@ -48,16 +56,27 @@ class RealDidit:
         r.raise_for_status()
         return r.json()
 
-    def create_session(self, vendor_data):
+    def _session(self, workflow_id: str, vendor_data: str, callback: str | None) -> DiditSession:
         s = get_settings()
+        body = {"workflow_id": workflow_id, "vendor_data": vendor_data, "language": "es"}
+        if callback:
+            body["callback"] = callback  # a donde regresa a la persona al terminar (hay que confirmarlo con una prueba real)
         r = httpx.post(s.didit_base_url.rstrip("/") + "/v3/session/", headers={"x-api-key": s.didit_api_key, "Content-Type": "application/json"},
-                       json={"workflow_id": s.didit_workflow_id, "vendor_data": vendor_data, "language": "es"}, timeout=20)
+                       json=body, timeout=20)
         r.raise_for_status()
         d = r.json()
         sid, url = d.get("session_id"), d.get("url") or d.get("verification_url")
         if not sid or not url:
             raise RuntimeError("Didit no devolvio la sesion esperada.")
         return DiditSession(id=str(sid), url=str(url))
+
+    def create_session(self, vendor_data, callback=None):
+        return self._session(get_settings().didit_workflow_id, vendor_data, callback)
+
+    def create_auth_session(self, reference_vendor_data, callback=None):
+        """Autenticacion biometrica: selfie con prueba de vida comparada con la cara guardada de la verificacion original.
+        Por eso el `vendor_data` es el mismo con el que se verifico al tecnico."""
+        return self._session(get_settings().didit_auth_workflow_id, reference_vendor_data, callback)
 
 
 class NotConfigured(RuntimeError):
@@ -67,6 +86,11 @@ class NotConfigured(RuntimeError):
 def missing_config() -> list[str]:
     s = get_settings()
     return [n for n, v in (("DIDIT_API_KEY", s.didit_api_key), ("DIDIT_WORKFLOW_ID", s.didit_workflow_id)) if not v]
+
+
+def missing_auth_config() -> list[str]:
+    s = get_settings()
+    return [n for n, v in (("DIDIT_API_KEY", s.didit_api_key), ("DIDIT_AUTH_WORKFLOW_ID", s.didit_auth_workflow_id)) if not v]
 
 
 def get_didit() -> DiditClient:

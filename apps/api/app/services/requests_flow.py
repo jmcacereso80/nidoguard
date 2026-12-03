@@ -474,7 +474,8 @@ def appointment_out(db: Session, ap: ServiceAppointment) -> dict:
            "technician_name": None, "technician_phone": None, "access_notes": ap.access_notes,
            "my_rating": ap.service_rating, "my_rating_comment": ap.rating_comment, "agreed": None,
            "verification": verification.out(db, ap),
-           "started_at": ap.started_at.isoformat() if ap.started_at else None, "pass_state": visit_pass.state(db, ap) if ap.status == "confirmada" and ap.provider_kind == "tecnico" else None}
+           "started_at": ap.started_at.isoformat() if ap.started_at else None, "pass_state": visit_pass.state(db, ap) if ap.status == "confirmada" and ap.provider_kind == "tecnico" else None,
+           "arrival": visit_pass.arrival(db, ap) if ap.status == "confirmada" and ap.provider_kind == "tecnico" else None}
     if ap.quote_id:
         q = db.get(ServiceQuote, ap.quote_id)
         out["agreed"] = {"label": q.label, "scope": q.scope_quoted, "price_min": q.price_min, "price_max": q.price_max,

@@ -30,6 +30,17 @@ def view(token: str, body: KeyIn, db: Session = Depends(get_db)):
     return V.view(db, token, body.key)
 
 
+class ArriveIn(KeyIn):
+    lat: float | None = None
+    lng: float | None = None
+    accuracy: float | None = None  # metros, como lo reporta el telefono
+
+
+@router.post("/visit-pass/{token}/arrive")
+def arrive(token: str, body: ArriveIn, db: Session = Depends(get_db)):
+    return V.arrive(db, token, body.key, body.lat, body.lng, body.accuracy)
+
+
 @router.post("/visit-pass/{token}/start")
 def start(token: str, body: StartIn, db: Session = Depends(get_db)):
     return V.start(db, token, body.key, tapped_at=body.started_at)

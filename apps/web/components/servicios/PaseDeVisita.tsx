@@ -8,8 +8,9 @@ import { passText, passWhatsApp } from "@/lib/servicios";
 type Pase = { url: string; qr: string; expires_at: string };
 
 /** La persona crea un enlace de un solo uso para que el técnico vea el equipo e inicie el trabajo. Lo que se comparte es una URL. */
-export function PaseDeVisita({ appointmentId, state, startedAt, tecnico, onChanged }: {
-  appointmentId: string; state: "sin_abrir" | "abierto" | "iniciada" | null; startedAt: string | null; tecnico: string | null; onChanged?: () => void;
+export function PaseDeVisita({ appointmentId, state, startedAt, tecnico, arrival = null, onChanged }: {
+  appointmentId: string; state: "sin_abrir" | "abierto" | "iniciada" | null; startedAt: string | null; tecnico: string | null;
+  arrival?: { cerca: boolean | null; cara: boolean | null } | null; onChanged?: () => void;
 }) {
   const api = useApi();
   const [pase, setPase] = useState<Pase | null>(null);
@@ -45,16 +46,18 @@ export function PaseDeVisita({ appointmentId, state, startedAt, tecnico, onChang
   }
 
   if (state === "iniciada") {
+    const verificada = [arrival?.cerca === true && "estaba en el domicilio", arrival?.cara === true && "verificó su identidad con una selfie"].filter(Boolean) as string[];
     return (
       <div className="g mt-4 rounded-[26px] p-4">
         <p className="flex items-center gap-2 text-[14.5px] font-extrabold"><Icon name="check" size={19} stroke={2.4} />{nombre} inició el trabajo{startedAt ? ` a las ${new Date(startedAt).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}` : ""}</p>
+        {verificada.length > 0 && <p className="mt-1 text-[13px] leading-snug text-muted">Antes de empezar, {verificada.join(" y ")}.</p>}
       </div>
     );
   }
   return (
     <div className="g mt-4 rounded-[26px] p-4">
       <p className="text-[15px] font-extrabold">Pase de visita</p>
-      <p className="mt-1 text-[13px] leading-snug text-muted">Mándale este enlace al técnico. Al abrirlo ve el equipo y el fallo, sin tu dirección ni tu teléfono, y toca "Iniciar trabajo". Solo lo puede abrir una persona, una vez. Pídele que lo abra antes de llegar, con señal: así le funciona aunque en tu casa no haya.</p>
+      <p className="mt-1 text-[13px] leading-snug text-muted">Mándale este enlace al técnico. Al abrirlo ve el equipo y el fallo, sin tu dirección ni tu teléfono. Al llegar{arrival ? " confirma que está en el domicilio, se toma una selfie para comprobar que es quien se verificó," : ""} y toca "Iniciar trabajo". Solo lo puede abrir una persona, una vez. Pídele que lo abra antes de llegar, con señal: así le funciona aunque en tu casa no haya.</p>
       {state === "abierto" && !pase && <p className="mt-2 text-[13px] font-bold">{nombre} ya abrió el enlace en su teléfono.</p>}
       {!pase ? (
         <button type="button" className="btn mt-3 w-full" disabled={busy} onClick={crear}>

@@ -400,7 +400,7 @@ export function Visita(p: P) {
         </div>
       )}
       {confirmada && ap.kind === "tecnico" && (
-        <PaseDeVisita appointmentId={ap.id} state={ap.pass_state} startedAt={ap.started_at} tecnico={ap.technician_name} />
+        <PaseDeVisita appointmentId={ap.id} state={ap.pass_state} startedAt={ap.started_at} tecnico={ap.technician_name} arrival={ap.arrival} />
       )}
       {!confirmada && ap.status === "por_confirmar" && r.resumes_at && (
         <div className="mt-4"><Callout icon="clock">Ahora no es horario de contacto. Confirmamos con el técnico el <b>{new Date(r.resumes_at).toLocaleString("es-MX", { weekday: "long", hour: "numeric", minute: "2-digit" })}</b>.</Callout></div>

@@ -503,6 +503,16 @@ class VisitPass(Base):
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Llegada verificada: el tecnico esta cerca del domicilio y se tomo una selfie que Didit compara con la de su verificacion.
+    near_ok: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    near_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    near_distance_m: Mapped[float | None] = mapped_column(Float)
+    face_state: Mapped[str | None] = mapped_column(String(12))  # enviada | aprobada | rechazada
+    face_mode: Mapped[str | None] = mapped_column(String(6))  # auth (compara con su cara guardada) | kyc (aun no tenia una: se verifica de cero)
+    face_session_id: Mapped[str | None] = mapped_column(String(100), index=True)
+    face_link: Mapped[str | None] = mapped_column(String(500))
+    face_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    face_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     created_at: Mapped[datetime] = now()
 
 
