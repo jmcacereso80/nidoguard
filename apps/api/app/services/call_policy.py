@@ -12,26 +12,33 @@ TZ = ZoneInfo("America/Mexico_City")
 SPENT_STATUS = ("completada", "sin_respuesta", "rechazo", "llamando", "error")
 
 
-def in_window(now: datetime) -> bool:
+def _hours(weekday: int) -> tuple[int, int]:
+    """Hora de apertura y de cierre de las llamadas ese dia: lunes a viernes, sabado y domingo tienen horarios distintos."""
     s = get_settings()
-    if not s.calls_window_enabled:
+    return s.calls_window_start, (s.calls_window_end, s.calls_window_end, s.calls_window_end, s.calls_window_end, s.calls_window_end,
+                                  s.calls_window_end_sat, s.calls_window_end_sun)[weekday]
+
+
+def in_window(now: datetime) -> bool:
+    if not get_settings().calls_window_enabled:
         return True
     t = now.astimezone(TZ)
-    return t.weekday() < 6 and s.calls_window_start <= t.hour < s.calls_window_end  # lunes a sabado
+    start, end = _hours(t.weekday())
+    return start <= t.hour < end
 
 
 def next_open(now: datetime) -> datetime:
     """Proxima hora en que se puede llamar (ahora mismo si ya se puede)."""
-    s = get_settings()
     if in_window(now):
         return now
     t = now.astimezone(TZ)
-    day = t.replace(hour=s.calls_window_start, minute=0, second=0, microsecond=0)
-    if t >= day:
-        day += timedelta(days=1)
-    while day.weekday() == 6:
-        day += timedelta(days=1)
-    return day.astimezone(timezone.utc)
+    for i in range(8):
+        day = (t + timedelta(days=i)).replace(minute=0, second=0, microsecond=0)
+        start, end = _hours(day.weekday())
+        opens = day.replace(hour=start)
+        if opens > t:
+            return opens.astimezone(timezone.utc)
+    return now  # no deberia pasar: hay horario todos los dias
 
 
 def spent(db: Session, request_id=None, since: datetime | None = None) -> float:

@@ -66,3 +66,12 @@ def test_parse_maps_items_skips_closed_and_no_id():
              {"title": "Sin id"}]
     recs = P.parse_maps_items(items, "CDMX")
     assert [r.source_id for r in recs] == ["maps:A"] and recs[0].lat == 19.4
+
+
+def test_con_la_busqueda_real_nunca_se_llama_a_los_tecnicos_inventados(db, monkeypatch):
+    from app.config import get_settings
+    P.ensure_directory(db, "Ciudad Prueba9", "aire_acondicionado", Counting())
+    monkeypatch.setattr(get_settings(), "provider_source", "fake")
+    assert P.candidates(db, "aire_acondicionado", 19.3869, -99.1693, radius_km=15)  # en pruebas si se usan
+    monkeypatch.setattr(get_settings(), "provider_source", "apify")
+    assert P.candidates(db, "aire_acondicionado", 19.3869, -99.1693, radius_km=15) == []  # en produccion no

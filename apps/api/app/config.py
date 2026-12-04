@@ -55,9 +55,11 @@ class Settings(BaseSettings):
     retell_from_number: str = ""  # numero E.164 desde el que se llama
     retell_agent_id_cancelar: str = ""  # agente que avisa una cancelacion (usa el de agenda o el cotizador si falta)
     retell_agent_id_agenda: str = ""  # agente que agenda la visita y hace el recordatorio (usa el cotizador si falta)
-    calls_window_enabled: bool = False  # PRUEBAS: 24 horas. ANTES DE PRODUCCION poner True (solo lunes a sabado de 9:00 a 19:00, hora de Mexico)
+    calls_window_enabled: bool = False  # PRUEBAS: 24 horas. ANTES DE PRODUCCION poner True (lunes a viernes 9:00-19:00, sabado 9:00-17:00, domingo 9:00-14:00, hora de Mexico)
     calls_window_start: int = 9
-    calls_window_end: int = 19
+    calls_window_end: int = 19  # lunes a viernes
+    calls_window_end_sat: int = 17  # sabados de 9:00 a 17:00
+    calls_window_end_sun: int = 14  # domingos de 9:00 a 14:00
     calls_retry_after_min: int = 120  # segundo intento a quien no contesto
     request_ttl_hours: int = 24  # la busqueda se cierra con lo que haya
     max_cost_per_request_usd: float = 3.0

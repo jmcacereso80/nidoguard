@@ -229,3 +229,8 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - La llamada de confirmación es la misma para técnicos nuevos y verificados: avisar que el cliente aceptó su propuesta, pedir (o confirmar) su WhatsApp y despedirse. Sin dirección, hora, nombre ni "¿tiene dónde anotar?" por teléfono.
 - La dirección y el acceso salen solo por WhatsApp: al aprobarse la verificación (técnico nuevo) o al confirmar la cita (técnico ya verificado).
 - Sin WhatsApp no hay trabajo: la cita se cancela y se devuelven los créditos al cliente.
+
+## 2026-12-04 · Salida a producción real
+- Búsqueda de técnicos real (Google Maps vía Apify): `PROVIDER_SOURCE=apify`. Con la búsqueda real nunca se llama a técnicos inventados (`source = fake`).
+- Se quitan las listas de números permitidos (llamadas, WhatsApp y correos): vacío = todos.
+- Horario de llamadas con `CALLS_WINDOW_ENABLED=true`: lunes a viernes 9:00–19:00, sábado 9:00–17:00, domingo 9:00–14:00 (hora de México).

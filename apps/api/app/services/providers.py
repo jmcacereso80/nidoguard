@@ -200,10 +200,13 @@ def save_records(db: Session, recs: list[ProviderRecord], specialty: str) -> int
 
 def candidates(db: Session, specialty: str, lat: float, lng: float, radius_km: float, limit: int = 30) -> list[tuple[ServiceProvider, float]]:
     """Tecnicos con telefono, activos y que se pueden llamar, ordenados por mezcla de cercania y calificacion."""
-    rows = db.scalars(select(ServiceProvider).where(
+    q = select(ServiceProvider).where(
         ServiceProvider.status == "activo", ServiceProvider.do_not_call.is_(False),
         ServiceProvider.phone_e164.is_not(None), ServiceProvider.lat.is_not(None),
-        ServiceProvider.specialties.contains([specialty]))).all()
+        ServiceProvider.specialties.contains([specialty]))
+    if get_settings().provider_source != "fake":
+        q = q.where(ServiceProvider.source != "fake")  # con la busqueda real nunca se llama a los tecnicos inventados de las pruebas
+    rows = db.scalars(q).all()
     scored = []
     for p in rows:
         d = distance_km(lat, lng, p.lat, p.lng)

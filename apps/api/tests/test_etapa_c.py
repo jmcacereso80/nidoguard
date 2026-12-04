@@ -26,7 +26,7 @@ def mx(y, m, d, h=10, mi=0):
     return datetime(y, m, d, h, mi, tzinfo=MX).astimezone(timezone.utc)
 
 
-DOMINGO, LUNES = mx(2026, 11, 29, 11), mx(2026, 11, 30, 10)
+DOMINGO, LUNES = mx(2026, 11, 29, 15), mx(2026, 11, 30, 10)  # domingo 15:00: ya cerro (domingo cierra a las 14:00)
 
 
 class Ext(Extractor):
@@ -62,12 +62,16 @@ def dia(n):
 def test_horario_de_llamadas(monkeypatch):
     monkeypatch.setattr(get_settings(), "calls_window_enabled", True)
     assert call_policy.in_window(mx(2026, 11, 28, 10))  # sabado
-    assert not call_policy.in_window(DOMINGO)
+    assert call_policy.in_window(mx(2026, 11, 28, 16, 59)) and not call_policy.in_window(mx(2026, 11, 28, 17))  # sabado hasta las 17:00
+    assert call_policy.in_window(mx(2026, 11, 29, 9)) and call_policy.in_window(mx(2026, 11, 29, 13, 59))  # domingo de 9:00 a 14:00
+    assert not call_policy.in_window(mx(2026, 11, 29, 8, 59)) and not call_policy.in_window(mx(2026, 11, 29, 14)) and not call_policy.in_window(DOMINGO)
     assert not call_policy.in_window(mx(2026, 11, 30, 8, 59)) and call_policy.in_window(mx(2026, 11, 30, 9))
     assert not call_policy.in_window(mx(2026, 11, 30, 19))
     assert call_policy.next_open(DOMINGO) == mx(2026, 11, 30, 9)
     assert call_policy.next_open(mx(2026, 11, 30, 20)) == mx(2026, 12, 1, 9)
-    assert call_policy.next_open(mx(2026, 11, 28, 20)) == mx(2026, 11, 30, 9)  # sabado en la noche: lunes
+    assert call_policy.next_open(mx(2026, 11, 28, 20)) == mx(2026, 11, 29, 9)  # sabado en la noche: domingo a las 9
+    assert call_policy.next_open(mx(2026, 11, 29, 14)) == mx(2026, 11, 30, 9)  # domingo despues de las 14:00: lunes
+    assert call_policy.next_open(mx(2026, 11, 30, 7)) == mx(2026, 11, 30, 9)  # lunes temprano: el mismo dia
     assert call_policy.next_open(LUNES) == LUNES
 
 
