@@ -22,10 +22,13 @@ const textos = {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
+    <>
+    <link rel="preconnect" href="https://clerk.nidoguard.com" crossOrigin="" />
     <ClerkProvider localization={textos} appearance={clerkAppearance} signInUrl="/sign-in" signUpUrl="/sign-up"
       signInFallbackRedirectUrl="/inicio" signUpFallbackRedirectUrl="/inicio">
       <SplashArranque />
       <Providers>{children}</Providers>
     </ClerkProvider>
+    </>
   );
 }

@@ -34,6 +34,11 @@ export default function Equipo({ params }: { params: Promise<{ id: string }> }) 
   // Mientras la IA lee la placa, la ficha se actualiza sola.
   const q = useQuery({
     queryKey: ["asset", id], queryFn: () => api<Detail>(`/assets/${id}`),
+    // Si el equipo ya esta en la lista, la ficha abre al instante con esos datos y se completa por detras.
+    placeholderData: () => {
+      const e = qc.getQueryData<Asset[]>(["assets"])?.find((x) => x.id === id);
+      return e ? ({ ...e, reading: null, events: [] } as Detail) : undefined;
+    },
     refetchInterval: (query) => (query.state.data && STILL_READING.includes(query.state.data.status) ? 3000 : false),
   });
   const spaces = useQuery({ queryKey: ["spaces"], queryFn: () => api<Space[]>("/spaces") });

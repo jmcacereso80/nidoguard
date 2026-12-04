@@ -22,7 +22,7 @@ function revisarVersion() {
 }
 
 export default function Providers({ children }: { children: React.ReactNode }) {
-  const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000 } } }));
+  const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 500, staleTime: 15_000 } } }));
   useEffect(() => {
     revisarVersion();
     const alVolver = () => { if (document.visibilityState === "visible") revisarVersion(); };

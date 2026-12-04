@@ -1,6 +1,6 @@
 "use client";
 import { useAuth } from "@clerk/nextjs";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { busyEnd, busyStart } from "@/lib/busy";
 
 // Por defecto la API va por el mismo host, bajo /api (ver rewrites en next.config.ts).
@@ -11,12 +11,16 @@ export class ApiError extends Error {
 }
 
 export function useApi() {
-  const { getToken } = useAuth();
+  const { getToken, isLoaded } = useAuth();
+  // Clerk tarda en cargar. Si se pide antes, la consulta sale sin sesion, la API responde 401 y se repite 1 s despues.
+  const listo = useRef(isLoaded);
+  listo.current = isLoaded;
   return useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     busyStart();
     try { return await llamar<T>(path, init); } finally { busyEnd(); }
   }, [getToken]);   // eslint-disable-line react-hooks/exhaustive-deps
   async function llamar<T>(path: string, init: RequestInit): Promise<T> {
+    for (let i = 0; !listo.current && i < 200; i++) await new Promise((r) => setTimeout(r, 25));  // hasta 5 s
     const token = await getToken();
     const res = await fetch(`${API_URL}${path}`, {
       ...init,
