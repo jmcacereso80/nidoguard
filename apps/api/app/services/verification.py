@@ -15,7 +15,7 @@ from ..config import get_settings
 from ..models import ProviderVerification, ServiceAppointment, ServiceProvider, ServiceQuote, ServiceRequest
 from . import didit, whatsapp
 from .providers import to_e164_mx
-from .whatsapp_texts import BAJA
+from .whatsapp_texts import BAJA, PLATAFORMA
 
 log = logging.getLogger("nidoguard.verification")
 PENDING = ("esperando_contacto", "enviada", "en_proceso", "en_revision")
@@ -62,7 +62,7 @@ def trust(db: Session, provider_id) -> dict:
 
 # ------------------------------------------------------------------ textos
 def link_text(url: str) -> str:
-    return ("Hola, soy el asistente de NidoGuard. Para confirmar la visita de un cliente necesitamos verificar tu identidad: son 2 minutos, "
+    return (f"Hola, soy el asistente de NidoGuard, {PLATAFORMA}. Para confirmar la visita de un cliente necesitamos verificar tu identidad: son 2 minutos, "
             f"con tu INE, pasaporte o licencia de conducir y una selfie, y se hace una sola vez. Entra aquí: {url}\n{BAJA}")
 
 

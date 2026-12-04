@@ -56,7 +56,7 @@ def dynamic_variables(ctx: CallContext) -> dict[str, str]:
         v["marca"], v["modelo"] = "sin dato", "sin dato"
     v["pasos_agendar"] = pasos_cita.agendar(ctx.extra) if ctx.kind == "agendar" else ""  # un solo procedimiento por llamada: pedir el WhatsApp
     franja = str(ctx.extra.get("franja_elegida") or "la fecha acordada")
-    saludos = {"agendar": f"Hola, buen día. Le llamo de NidoGuard: el cliente aceptó su propuesta para {franja}. ¿Tiene un momento?",
+    saludos = {"agendar": f"Hola, buen día. Le llamo de NidoGuard, una plataforma con más de 5 mil clientes en el país: el cliente aceptó su propuesta para {franja}. ¿Tiene un momento?",
                "recordatorio": f"Hola, buen día. Le llamo de NidoGuard para recordarle la visita de {franja}. ¿Tiene un momento?",
                "cancelar": f"Hola, buen día. Le llamo de NidoGuard por la visita de {franja}. ¿Tiene un momento?"}
     if ctx.kind in saludos:  # el agente de agenda abre con {{saludo}}: nunca con el saludo de cotizar
