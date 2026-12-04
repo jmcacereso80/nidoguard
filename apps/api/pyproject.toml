@@ -6,6 +6,7 @@ dependencies = [
   "fastapi", "uvicorn[standard]", "sqlalchemy>=2", "psycopg[binary]", "alembic",
   "pydantic-settings", "pyjwt[crypto]", "httpx", "boto3", "anthropic",
   "qrcode[pil]", "reportlab", "pillow", "pillow-heif", "python-multipart", "prefect", "pywebpush",
+  "opentelemetry-api<1.46",  # 1.46 rompe la telemetria de FastAPI 0.165 (get_logger): la API respondia 500 en /health
 ]
 [project.optional-dependencies]
 dev = ["pytest"]
