@@ -38,7 +38,7 @@ export default function Inicio() {
   const top = (
     <div className="flex h-11 items-center justify-between">
       <div className="flex items-center gap-2"><Logo size={30} /><span className="text-lg font-extrabold tracking-tight text-navy">NidoGuard</span></div>
-      <div className="g grid h-11 w-11 place-items-center rounded-full"><UserButton /></div>
+      <div className="grid h-11 w-11 place-items-center rounded-full border border-white/80 bg-white/70 shadow-[0_6px_18px_rgba(24,59,86,.14)]"><UserButton /></div>
     </div>
   );
   const pill = (

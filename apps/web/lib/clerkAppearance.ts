@@ -42,5 +42,14 @@ export const clerkAppearance = {
     formResendCodeLink: { color: "#183B56", fontWeight: 800 },
     identityPreview: { borderRadius: "999px", background: "rgba(255,255,255,0.7)", border: "1px solid rgba(255,255,255,0.85)" },
     footer: { background: "transparent" },
+    // Menu de la cuenta (el circulo de arriba): fondo solido para que no se transparente con la pantalla de atras.
+    userButtonPopoverCard: {
+      background: "#F6F2EC", backdropFilter: "none", WebkitBackdropFilter: "none", borderRadius: "26px",
+      border: "1px solid rgba(24,59,86,0.12)", boxShadow: "0 18px 44px rgba(24,59,86,0.28)", overflow: "hidden",
+    },
+    userButtonPopoverMain: { background: "#F6F2EC" },
+    userButtonPopoverActions: { background: "#F6F2EC" },
+    userButtonPopoverActionButton: { minHeight: "52px", fontWeight: 700 },
+    userButtonPopoverFooter: { background: "#F6F2EC", backdropFilter: "none", WebkitBackdropFilter: "none" },
   },
 };
