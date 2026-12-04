@@ -7,13 +7,31 @@ const glass = {
   boxShadow: "0 14px 36px rgba(24,59,86,0.18), inset 0 1px 0 rgba(255,255,255,0.95)",
 };
 
+const crema = "#F6F2EC";
+const sinVidrio = { backdropFilter: "none", WebkitBackdropFilter: "none" };
+
 export const clerkAppearance = {
+  // Ventana "Cuenta" (Administrar cuenta): todo sobre fondo crema solido, sin vidrio.
+  userProfile: {
+    elements: {
+      cardBox: { background: crema, borderRadius: "28px", border: "1px solid rgba(24,59,86,0.12)", boxShadow: "0 24px 60px rgba(24,59,86,0.35)", overflow: "hidden", ...sinVidrio },
+      card: { background: crema, boxShadow: "none", border: "none", borderRadius: "0", padding: "0", ...sinVidrio },
+      navbar: { background: crema, ...sinVidrio },
+      navbarMobileMenuRow: { background: crema },
+      navbarMobileMenuButton: { background: crema },
+      scrollBox: { background: crema },
+      pageScrollBox: { background: crema },
+      page: { background: crema },
+      profileSection: { background: "transparent" },
+      footer: { background: crema, ...sinVidrio },
+    },
+  },
   layout: { logoPlacement: "none" as const, socialButtonsVariant: "blockButton" as const },
   variables: {
     colorPrimary: "#183B56",
     colorText: "#102B40",
     colorTextSecondary: "#526574",
-    colorBackground: "transparent",
+    colorBackground: "#F6F2EC", // solido: con transparente, los menus y la ventana "Cuenta" se mezclaban con la pantalla de atras
     colorInputBackground: "rgba(255,255,255,0.7)",
     colorInputText: "#102B40",
     colorDanger: "#B3402F",
@@ -42,6 +60,8 @@ export const clerkAppearance = {
     formResendCodeLink: { color: "#183B56", fontWeight: 800 },
     identityPreview: { borderRadius: "999px", background: "rgba(255,255,255,0.7)", border: "1px solid rgba(255,255,255,0.85)" },
     footer: { background: "transparent" },
+    modalBackdrop: { background: "rgba(16,43,64,0.45)" },
+    modalContent: { background: "transparent", ...sinVidrio },
     // Menu de la cuenta (el circulo de arriba): fondo solido para que no se transparente con la pantalla de atras.
     userButtonPopoverCard: {
       background: "#F6F2EC", backdropFilter: "none", WebkitBackdropFilter: "none", borderRadius: "26px",
