@@ -390,3 +390,102 @@ def test_el_resultado_de_la_llamada_con_numero_dictado_lo_guarda_como_su_whatsap
     db.expire_all()
     assert db.get(ServiceProvider, v.provider_id).whatsapp_e164 == "+525511223344"
     assert fila(db, vista["appointment"]["id"]).contact_source == "llamada"
+
+
+# ------------------------------------------------------------------ sin WhatsApp / sin verificar: la cita cae y se devuelve el credito
+def _con_creditos(db, ap, monkeypatch):
+    from app.models import ServiceQuote, ServiceRequest
+    from app.services import billing
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    req = db.get(ServiceRequest, ap.request_id)
+    org = F.org_of(db, req)
+    billing.grant(db, org.id, "compra", 3, note="prueba")
+    billing.hold_to_target(db, org, req)  # lo que ya gasto la solicitud
+    db.query(ServiceQuote).filter(ServiceQuote.request_id == req.id, ServiceQuote.id != ap.quote_id).update({"declined": True})  # solo queda esta cotizacion
+    db.commit()
+    return req, org
+
+
+def _llamada_agendar(db, ap):
+    from app.models import ServiceCall
+    call = ServiceCall(request_id=ap.request_id, provider_id=ap.provider_id, purpose="agendar", label="Técnico", status="completada", channel="telefono")
+    db.add(call)
+    db.flush()
+    return call
+
+
+def test_sin_whatsapp_la_cita_cae_al_instante_y_se_devuelven_los_creditos(vf, db, monkeypatch):
+    from datetime import date
+    from app.models import EmailOutbox, ServiceRequest
+    from app.services import billing, call_results
+    from app.services.quote_extractor import AppointmentDraft
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
+    req, org = _con_creditos(db, ap, monkeypatch)
+    antes = billing.balance(db, org)["total"]
+    call_results.apply_appointment(db, req, _llamada_agendar(db, ap), ap, AppointmentDraft(outcome="confirma", sin_whatsapp=True), date.today())
+    db.commit()
+    db.expire_all()
+    ap = db.get(ServiceAppointment, ap.id)
+    assert ap.status == "cancelada" and ap.address_shared_at is None  # no se confirma ni se comparte nada
+    assert db.get(ServiceRequest, req.id).status == "sin_respuesta"
+    assert billing.balance(db, org)["total"] > antes  # el credito regreso al saldo
+    mail = db.scalar(select(EmailOutbox).where(EmailOutbox.template == "visita_rechazada", EmailOutbox.dedupe_key == f"rechazada:{ap.id}"))
+    if mail is not None:  # los correos pueden estar apagados en la prueba
+        assert mail.context.get("sin_verificar") is True and mail.context.get("devueltos", 0) >= 1
+
+
+def test_sin_whatsapp_pero_con_numero_dictado_sigue_el_flujo_normal(vf, db, monkeypatch):
+    from datetime import date
+    from app.models import ServiceRequest
+    from app.services import call_results
+    from app.services.quote_extractor import AppointmentDraft
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
+    req = db.get(ServiceRequest, ap.request_id)
+    call_results.apply_appointment(db, req, _llamada_agendar(db, ap), ap, AppointmentDraft(outcome="confirma", verify_contact="5599887766", sin_whatsapp=True), date.today())
+    db.commit()
+    db.expire_all()
+    assert db.get(ServiceAppointment, ap.id).status == "por_confirmar"  # dio numero: queda esperando su verificacion
+
+
+def test_si_la_verificacion_se_rechaza_se_devuelve_el_credito(vf, db, monkeypatch):
+    from app.services import billing
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
+    req, org = _con_creditos(db, ap, monkeypatch)
+    antes = billing.balance(db, org)["total"]
+    assert aviso(c, fila(db, vista["appointment"]["id"]), status="Declined").status_code == 200
+    db.expire_all()
+    assert billing.balance(db, org)["total"] > antes
+
+
+def test_si_la_espera_de_verificacion_vence_se_devuelve_el_credito(vf, db, monkeypatch):
+    from app.services import billing
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
+    req, org = _con_creditos(db, ap, monkeypatch)
+    antes = billing.balance(db, org)["total"]
+    verification.expire_stale(db, datetime.now(timezone.utc) + timedelta(hours=get_settings().verification_wait_hours + 1))
+    db.commit()
+    db.expire_all()
+    assert billing.balance(db, org)["total"] > antes
+
+
+def test_que_el_tecnico_diga_que_no_puede_ir_no_devuelve_el_credito(vf, db, monkeypatch):
+    from datetime import date
+    from app.services import billing, call_results
+    from app.services.quote_extractor import AppointmentDraft
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
+    req, org = _con_creditos(db, ap, monkeypatch)
+    antes = billing.balance(db, org)["total"]
+    call_results.apply_appointment(db, req, _llamada_agendar(db, ap), ap, AppointmentDraft(outcome="rechaza"), date.today())
+    db.commit()
+    assert billing.balance(db, org)["total"] == antes  # la regla de siempre: el credito pago la cotizacion
+

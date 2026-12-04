@@ -211,6 +211,14 @@ def visita_reprogramar(c: dict) -> Page:
 
 def visita_rechazada(c: dict) -> Page:
     quedan = int(c.get("quedan") or 0)
+    if c.get("sin_verificar"):  # no es culpa de la persona: se le devuelve el crédito y puede buscar con otros técnicos
+        dev = int(c.get("devueltos") or 0)
+        sigue = (f"Todavía tienes {quedan} cotización{'es' if quedan != 1 else ''} para elegir." if quedan
+                 else (f"Te devolvimos {_creditos(dev)} a tu saldo para que busques con otros técnicos." if dev else "Puedes buscar con otros técnicos."))
+        return Page(f"Ese técnico no pudo verificarse: {c.get('equipo') or 'tu equipo'}", "No confirmamos la visita.",
+                    "Ese técnico no pudo verificarse",
+                    [f"Antes de confirmar una visita verificamos la identidad de cada técnico, y el que cotizó <b>{_equipo(c)}</b> no pudo completarla, así que no confirmamos su visita. {sigue}"],
+                    ("Elegir otro técnico" if quedan else "Buscar otro técnico", f"/servicios/{c['rid']}"))
     sigue = (f"Todavía tienes {quedan} cotización{'es' if quedan != 1 else ''} para elegir." if quedan
              else "Ya no quedan cotizaciones: puedes ampliar la búsqueda y volvemos a buscar.")
     return Page(f"El técnico no pudo confirmar la visita: {c.get('equipo') or 'tu equipo'}", "Puedes elegir a otro técnico.",

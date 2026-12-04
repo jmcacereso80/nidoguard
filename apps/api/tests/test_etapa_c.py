@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import update, func, select
 
 from app.config import get_settings
 from app.main import app
@@ -268,6 +268,8 @@ def test_confirma_revela_nombre_y_marca_recordatorio_el_dia_anterior(real, db):
     assert ap["status"] == "confirmada" and ap["technician_name"] == "Luis" and ap["starts_at"].startswith(d) and ap["technician_phone"] and ap["access_notes"]  # quien irá, solo el nombre de pila
     row = db.scalar(select(ServiceAppointment).where(ServiceAppointment.id == uuid.UUID(ap["id"])))
     inicio = row.starts_at
+    db.execute(update(ServiceAppointment).where(ServiceAppointment.id != row.id).values(status="cancelada"))  # la base se comparte: que las citas de otras pruebas no cuenten
+    db.commit()
     n = len(enviados)
     assert call_results.send_reminders(db, RetellCaller(), inicio - timedelta(hours=30)) == 0  # todavía no es el día anterior
     assert call_results.send_reminders(db, RetellCaller(), inicio - timedelta(hours=20)) == 1

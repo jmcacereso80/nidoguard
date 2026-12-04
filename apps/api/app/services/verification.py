@@ -187,7 +187,7 @@ def reject(db: Session, v: ProviderVerification) -> None:
     ap = db.get(ServiceAppointment, v.appointment_id) if v.appointment_id else None
     if ap is not None and ap.status == "por_confirmar":
         from . import call_results
-        call_results._decline(db, db.get(ServiceRequest, ap.request_id), ap)
+        call_results._decline(db, db.get(ServiceRequest, ap.request_id), ap, "sin_verificar")
 
 
 STATUS_MAP = {"Approved": "aprobada", "Declined": "rechazada", "In Review": "en_revision", "In Progress": "en_proceso", "Resubmitted": "en_proceso",

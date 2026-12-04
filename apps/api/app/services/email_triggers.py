@@ -74,10 +74,11 @@ def appointment(db: Session, req: ServiceRequest, ap: ServiceAppointment) -> Non
         _to_request_owner(db, "visita_reprogramar", f"reprog:{ap.id}:{ap.proposal_round}", req, propuesta=ap.proposed_slot)
 
 
-def appointment_declined(db: Session, req: ServiceRequest, ap: ServiceAppointment) -> None:
-    """El técnico no pudo o no quiso ir (o no contestó la confirmación). Lo llama `_decline` con la solicitud ya actualizada."""
+def appointment_declined(db: Session, req: ServiceRequest, ap: ServiceAppointment, motivo: str | None = None, devueltos: int = 0) -> None:
+    """El técnico no pudo o no quiso ir (o no contestó la confirmación). Lo llama `_decline` con la solicitud ya actualizada.
+    motivo "sin_whatsapp" o "sin_verificar": no se pudo verificar; `devueltos` son los créditos que regresaron a su saldo."""
     quedan = db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req.id, ServiceQuote.declined.is_(False))) or 0
-    _to_request_owner(db, "visita_rechazada", f"rechazada:{ap.id}", req, quedan=quedan)
+    _to_request_owner(db, "visita_rechazada", f"rechazada:{ap.id}", req, quedan=quedan, sin_verificar=bool(motivo), devueltos=devueltos)
 
 
 # ------------------------------------------------------------------ ola 2: cuenta

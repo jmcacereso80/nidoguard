@@ -545,6 +545,7 @@ def request_out(db: Session, req: ServiceRequest, detail: bool = True) -> dict:
         "address_name": prop.name if prop else None, "address_text": prop.address if prop else None, "radius_km": req.radius_km, "target_quotes": req.target_quotes, "max_wait_hours": wait_hours_of(req),
         "wait_until": (req.started_at + timedelta(hours=wait_hours_of(req))).isoformat() if req.started_at else None,
         "created_at": req.created_at.isoformat(), "quote_count": len(quotes),
+        "credit_returned": req.status == "sin_respuesta" and billing.unverified_refund_pending(db, req),  # el tecnico no pudo verificarse y el credito regreso al saldo
         "resumes_at": (lambda t: t.isoformat() if t else None)(call_results.resumes_at(db, req, get_settings().voice)),
         "appointment": appointment_out(db, ap) if ap else None,
         "manufacturer": _manufacturer_out(db, req, prop) if req.route == "fabricante" else None,

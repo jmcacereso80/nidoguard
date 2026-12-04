@@ -106,9 +106,58 @@ def _net_used(db: Session, req_id) -> int:
     return -(db.scalar(select(func.coalesce(func.sum(CreditMovement.delta), 0)).where(CreditMovement.request_id == req_id)) or 0)
 
 
+UNVERIFIED_NOTE = "Técnico sin verificar: crédito devuelto"
+
+
+def _last_unverified_refund(db: Session, req_id):
+    return db.scalar(select(func.max(CreditMovement.created_at)).where(CreditMovement.request_id == req_id, CreditMovement.kind == "devolucion",
+                                                                      CreditMovement.note == UNVERIFIED_NOTE))
+
+
 def _received(db: Session, req_id) -> int:
-    """Cotizaciones recibidas. Cuentan aunque el tecnico despues no pueda ir: el credito paga la cotizacion, no la visita."""
-    return db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req_id)) or 0
+    """Cotizaciones recibidas. Cuentan aunque el tecnico despues no pueda ir: el credito paga la cotizacion, no la visita.
+    Salvo las de antes de una devolucion por tecnico sin verificar: esas ya se devolvieron y no vuelven a contar."""
+    q = select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req_id)
+    last = _last_unverified_refund(db, req_id)
+    if last is not None:
+        q = q.where(ServiceQuote.created_at > last)
+    return db.scalar(q) or 0
+
+
+def refund_unverified(db: Session, req: ServiceRequest) -> int:
+    """El tecnico no dio su WhatsApp o no pudo verificarse: la cita cae por algo que la persona no controla. Si ya no le quedan
+    cotizaciones que elegir, se le devuelven los creditos de la solicitud para que busque con otros tecnicos. Devuelve cuantos."""
+    if not enforced() or req.route != "tecnico":
+        return 0
+    if db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req.id, ServiceQuote.declined.is_(False))):
+        return 0  # todavia puede elegir a otro tecnico de los que cotizaron: no hace falta devolver nada
+    net = _net_used(db, req.id)
+    if net <= 0:
+        return 0
+    back = net
+    usos = list(db.scalars(select(CreditMovement).where(CreditMovement.request_id == req.id, CreditMovement.kind == "uso").order_by(CreditMovement.created_at.desc())))
+    for m in usos:
+        if back <= 0:
+            break
+        give = min(-m.delta, back)
+        lot = db.get(CreditLot, m.lot_id)
+        if lot.expires_at <= _now():  # el bloque ya vencio: lo devuelto se guarda 30 dias para que se alcance a usar
+            lot = CreditLot(organization_id=req.organization_id, source="ajuste", amount=give, remaining=give, expires_at=_add_months(_now(), 1), note="Devolución")
+            db.add(lot)
+            db.flush()
+        else:
+            lot.remaining += give
+        db.add(CreditMovement(organization_id=req.organization_id, lot_id=lot.id, request_id=req.id, kind="devolucion", delta=give, note=UNVERIFIED_NOTE))
+        back -= give
+    return net - back
+
+
+def unverified_refund_pending(db: Session, req: ServiceRequest) -> bool:
+    """True si la ultima devolucion por tecnico sin verificar sigue vigente (la persona aun no volvio a buscar)."""
+    last = _last_unverified_refund(db, req.id)
+    if last is None:
+        return False
+    return not db.scalar(select(CreditMovement.id).where(CreditMovement.request_id == req.id, CreditMovement.kind == "uso", CreditMovement.created_at > last).limit(1))
 
 
 def solo_regalo(db: Session, req: ServiceRequest) -> bool:

@@ -353,3 +353,54 @@ def test_una_sesion_vencida_se_marca_y_un_fallo_de_stripe_no_rompe_el_saldo(caso
     c.get("/billing/summary")
     db.refresh(p)
     assert p.status == "vencida"
+
+
+# ------------------------------------------------------------------ tecnico sin verificar
+def _solicitud_con_cotizacion(db, org, target=1):
+    req = ServiceRequest(organization_id=org.id, origin="libre", route="tecnico", target_quotes=target, status="buscando", symptom="x", equipment_label="Aire")
+    db.add(req); db.flush()
+    billing.hold_to_target(db, org, req)
+    db.execute(ServiceQuote.__table__.insert().values(**_quote_row(db, req)))
+    req.status = "lista"
+    db.commit()
+    return req
+
+
+def test_tecnico_sin_verificar_devuelve_el_credito_y_el_cierre_no_lo_vuelve_a_cobrar(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    billing.grant(db, org.id, "compra", 1, note="t")
+    req = _solicitud_con_cotizacion(db, org)
+    assert billing.balance(db, org)["total"] == 0
+    db.execute(ServiceQuote.__table__.update().where(ServiceQuote.request_id == req.id).values(declined=True))  # la cita cayo: la cotizacion se descarta
+    assert billing.refund_unverified(db, req) == 1 and billing.balance(db, org)["total"] == 1
+    req.status = "sin_respuesta"
+    assert billing.unverified_refund_pending(db, req) is True
+    assert billing.settle(db, req) == 0 and billing.balance(db, org)["total"] == 1  # el cierre de la busqueda no lo cobra otra vez
+    assert billing.refund_unverified(db, req) == 0  # y no se devuelve dos veces
+
+
+def test_con_otras_cotizaciones_por_elegir_no_se_devuelve_nada(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    billing.grant(db, org.id, "compra", 2, note="t")
+    req = _solicitud_con_cotizacion(db, org, target=3)  # 2 creditos
+    db.execute(ServiceQuote.__table__.insert().values(**{**_quote_row(db, req), "label": "Técnico 2"}))
+    one = db.scalars(select(ServiceQuote).where(ServiceQuote.request_id == req.id).order_by(ServiceQuote.created_at)).first()
+    one.declined = True
+    db.commit()
+    assert billing.refund_unverified(db, req) == 0 and billing.balance(db, org)["total"] == 0
+
+
+def test_al_volver_a_buscar_se_usa_el_credito_devuelto_y_si_nadie_cotiza_regresa(caso, db, monkeypatch):
+    c, org = caso
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    billing.grant(db, org.id, "compra", 1, note="t")
+    req = _solicitud_con_cotizacion(db, org)
+    db.execute(ServiceQuote.__table__.update().where(ServiceQuote.request_id == req.id).values(declined=True))
+    billing.refund_unverified(db, req)
+    req.status = "sin_respuesta"
+    db.commit()  # la persona vuelve a buscar en otra peticion
+    billing.hold_to_target(db, org, req)  # lo que hace "Buscar otro tecnico"
+    assert billing.balance(db, org)["total"] == 0 and billing.unverified_refund_pending(db, req) is False
+    assert billing.settle(db, req) == 1 and billing.balance(db, org)["total"] == 1  # nadie cotizo: regresa, y la cotizacion vieja no cuenta

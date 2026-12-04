@@ -367,6 +367,10 @@ def apply_appointment(db: Session, req: ServiceRequest, call: ServiceCall, ap: S
             ap.visit_person = who
         ap.proposed_slot = None
         from . import verification
+        prov = db.get(ServiceProvider, ap.provider_id) if ap.provider_kind == "tecnico" and ap.provider_id else None
+        if prov is not None and verification.needs(prov) and draft.sin_whatsapp and not draft.verify_contact:
+            _decline(db, req, ap, "sin_whatsapp")  # sin WhatsApp no hay verificacion ni seguimiento: no toma el trabajo, y a la persona se le devuelve su credito
+            return
         if verification.hold(db, req, ap, call, draft.verify_contact):  # sin sello vigente: la direccion espera a que se verifique
             return
         ap.status, ap.address_shared_at = "confirmada", _now()
@@ -378,7 +382,8 @@ def apply_appointment(db: Session, req: ServiceRequest, call: ServiceCall, ap: S
         _decline(db, req, ap)
 
 
-def _decline(db: Session, req: ServiceRequest, ap: ServiceAppointment) -> None:
+def _decline(db: Session, req: ServiceRequest, ap: ServiceAppointment, motivo: str | None = None) -> None:
+    """motivo: None (el tecnico no pudo o no quiso ir) | "sin_whatsapp" | "sin_verificar": las dos ultimas no son culpa de la persona."""
     ap.status = "cancelada"
     if ap.quote_id:
         q = db.get(ServiceQuote, ap.quote_id)
@@ -387,7 +392,8 @@ def _decline(db: Session, req: ServiceRequest, ap: ServiceAppointment) -> None:
     left = db.scalar(select(func.count()).select_from(ServiceQuote).where(ServiceQuote.request_id == req.id, ServiceQuote.declined.is_(False))) or 0
     if left == 0:
         req.status = "sin_respuesta"
-    email_triggers.appointment_declined(db, req, ap)  # el credito ya pago la cotizacion: que el tecnico no pueda ir no lo devuelve
+    devueltos = billing.refund_unverified(db, req) if motivo else 0  # que el tecnico no pueda ir no devuelve el credito, salvo si no se verifico o no dio WhatsApp
+    email_triggers.appointment_declined(db, req, ap, motivo=motivo, devueltos=devueltos)
 
 
 # ------------------------------------------------------------------ guardar resultados

@@ -30,7 +30,7 @@ export type ServiceRequest = {
   id: string; origin: "tarea" | "libre"; route: Route; status: ReqStatus; equipment_label: string | null; asset_id: string | null;
   care_task_id: string | null; symptom: string | null; scope_text: string | null; specialty: string | null; urgency: Urgency;
   safety: Safety | null; warranty: { ends_on: string; days_left: number; provider: string | null } | null;
-  resumes_at: string | null; zone: string | null; property_id: string | null; address_name: string | null; address_text: string | null; address_complete: boolean; radius_km: number; target_quotes: number; max_wait_hours: number; wait_until: string | null; created_at: string; quote_count: number;
+  resumes_at: string | null; zone: string | null; property_id: string | null; address_name: string | null; address_text: string | null; address_complete: boolean; radius_km: number; target_quotes: number; max_wait_hours: number; wait_until: string | null; created_at: string; quote_count: number; credit_returned?: boolean;
   appointment: Appointment | null; quotes?: Quote[]; calls?: CallRow[];
   manufacturer: { reason: "sin_linea" | "linea_por_verificar" | "garantia_tienda" | "no_se_llamo" | "no_contestaron" | "no_se_pudo" | null; contacts: ServiceContacts | null; feedback: boolean | null; candidate: { phone: string; hours: string | null; requires_holder: boolean; source_domain: string | null } | null; line: { phone: string; hours: string | null; requires_holder: boolean } | null; brand: string | null; model: string | null; serial: string | null; holder_name: string | null; phone: string | null; address: string | null; warranty_ends_on: string | null } | null;
 };

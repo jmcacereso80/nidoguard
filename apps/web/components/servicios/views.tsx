@@ -235,6 +235,24 @@ export function FabricanteLlamando({ r, act }: P) {
 }
 
 export function SinRespuesta({ r, act, busy, err }: P) {
+  if (r.credit_returned) {
+    return (
+      <div>
+        <Summary title={r.scope_text ?? ""} sub={r.equipment_label} />
+        <div className="g mt-3 rounded-[26px] p-5 text-center">
+          <span className="icon-tile mx-auto"><Icon name="shield" size={22} /></span>
+          <p className="mt-3 text-[20px] font-extrabold">Ese técnico no pudo verificarse</p>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-muted">Antes de confirmar una visita verificamos la identidad de cada técnico y este no pudo completarla, así que no confirmamos su visita.</p>
+        </div>
+        <p className="mx-1 mt-3 text-[13px] leading-snug text-muted">Te devolvimos tus créditos. Úsalos para buscar con otros técnicos: si nadie cotiza, regresan.</p>
+        <ErrorNote text={err} />
+        <Actions>
+          <Btn disabled={busy} onClick={() => act("/service-requests/{id}/expand")}><Icon name="pin" size={19} />Buscar otro técnico</Btn>
+          <ConfirmLink kind="solicitud" onConfirm={() => act("/service-requests/{id}/cancel")}>Cancelar búsqueda</ConfirmLink>
+        </Actions>
+      </div>
+    );
+  }
   const calls = r.calls ?? [];
   // "omitida" = no se llamo (p. ej. el tecnico pidio no recibir llamadas o aun no hay llamadas activas): no cuenta como llamado.
   const llamados = calls.filter((c) => c.status !== "omitida");
