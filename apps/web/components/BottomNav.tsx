@@ -14,7 +14,8 @@ function Item({ href, label, icon, active }: { href: string; label: string; icon
 
 export function BottomNav({ active }: { active: NavKey }) {
   return (
-    <nav aria-label="Principal" className="gs fixed inset-x-4 bottom-5 z-10 mx-auto flex h-[74px] max-w-[398px] items-center justify-between rounded-[37px] px-2.5">
+    <nav aria-label="Principal" className="gs fixed inset-x-4 bottom-5 z-10 mx-auto flex h-[74px] max-w-[398px] items-center justify-between rounded-[37px] px-2.5"
+      style={{ transform: "translateZ(0)", WebkitTransform: "translateZ(0)" }}>
       <Item href="/inicio" label="Inicio" icon="home" active={active === "inicio"} />
       <Item href="/equipos" label="Equipos" icon="grid" active={active === "equipos"} />
       <Link href="/escanear" aria-label="Agregar equipo con foto"

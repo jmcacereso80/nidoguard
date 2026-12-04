@@ -2,12 +2,14 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { BottomNav, NavKey } from "./BottomNav";
 import { Icon } from "./Icon";
+import { ReanclarMenu } from "./ReanclarMenu";
 
 /** Marco comun. `big` = titulo grande de pestana (Equipos, Cuidado); sin `big` = encabezado con volver o logotipo. */
 export function Shell({ title, subtitle, back, nav, big, right, children }: {
   title?: string; subtitle?: string; back?: string; nav?: NavKey; big?: boolean; right?: React.ReactNode; children: React.ReactNode;
 }) {
   return (
+    <>
     <main className={`mx-auto w-full max-w-md px-4 pt-6 ${nav ? "pb-32" : "pb-10"}`}>
       <header className={`flex min-h-11 items-center gap-3 ${big ? "" : "mb-5"}`}>
         {back ? (
@@ -19,8 +21,10 @@ export function Shell({ title, subtitle, back, nav, big, right, children }: {
       <p suppressHydrationWarning className="-mt-3 mb-3 text-[10px] tracking-wide text-muted/80">NidoGuard · {process.env.NEXT_PUBLIC_APP_VERSION ?? "sin versión"}</p>
       {subtitle && <p className="mb-4 mt-1 text-sm text-muted">{subtitle}</p>}
       {children}
-      {nav && <BottomNav active={nav} />}
     </main>
+    {/* El menú va fuera de <main> para que ningún contenedor lo mueva al hacer scroll. */}
+    {nav && <><BottomNav active={nav} /><ReanclarMenu /></>}
+    </>
   );
 }
 
