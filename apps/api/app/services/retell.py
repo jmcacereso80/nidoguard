@@ -54,12 +54,9 @@ def dynamic_variables(ctx: CallContext) -> dict[str, str]:
          "urgencia": ctx.urgency or "", "zona": ctx.zone, "negocio": ctx.business_name or ""}
     if ctx.kind in ("cotizar", "agendar", "recordatorio"):  # el agente siempre ve estos dos datos; si faltan, lo dice y no inventa
         v["marca"], v["modelo"] = "sin dato", "sin dato"
-    pedir = ctx.extra.get("pedir_whatsapp") == "si"
-    v["pedir_whatsapp"] = "si" if pedir else "no"  # el agente de agenda pide el WhatsApp solo si falta verificar al tecnico
-    v["pasos_agendar"] = (pasos_cita.verificar(ctx.extra) if pedir else pasos_cita.normal(ctx.extra)) if ctx.kind == "agendar" else ""  # un solo procedimiento por llamada
+    v["pasos_agendar"] = pasos_cita.agendar(ctx.extra) if ctx.kind == "agendar" else ""  # un solo procedimiento por llamada: pedir el WhatsApp
     franja = str(ctx.extra.get("franja_elegida") or "la fecha acordada")
-    saludos = {"agendar": (f"Hola, buen día. Le llamo de NidoGuard: el cliente aceptó su propuesta para {franja}. ¿Tiene un momento?" if pedir
-                           else f"Hola, buen día. Le llamo de NidoGuard para dejar confirmada la visita que usted ofreció, {franja}. ¿Tiene un momento?"),
+    saludos = {"agendar": f"Hola, buen día. Le llamo de NidoGuard: el cliente aceptó su propuesta para {franja}. ¿Tiene un momento?",
                "recordatorio": f"Hola, buen día. Le llamo de NidoGuard para recordarle la visita de {franja}. ¿Tiene un momento?",
                "cancelar": f"Hola, buen día. Le llamo de NidoGuard por la visita de {franja}. ¿Tiene un momento?"}
     if ctx.kind in saludos:  # el agente de agenda abre con {{saludo}}: nunca con el saludo de cotizar
@@ -67,6 +64,8 @@ def dynamic_variables(ctx: CallContext) -> dict[str, str]:
     for k, val in ctx.extra.items():
         if isinstance(val, str) and k.startswith("fecha"):
             val = spoken.speak_iso(val)  # una fecha suelta se dice con palabras, no como "2026-12-03"
+        if ctx.kind == "agendar" and k in ("direccion", "nombre", "telefono_cliente", "acceso"):
+            continue  # por telefono no se dicta nada del cliente: la direccion le llega al tecnico por WhatsApp
         if k in {"marca", "modelo", "serie", "fecha_compra", "titular", "direccion", "telefono_titular", "franja_elegida", "precio", "nombre", "telefono_cliente", "acceso"} and val:
             v[k] = str(val)
     return v

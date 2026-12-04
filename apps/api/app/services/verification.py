@@ -90,8 +90,10 @@ def hold(db: Session, req: ServiceRequest, ap: ServiceAppointment, call=None, co
         number, source = None, None
         if call is not None and call.channel == "whatsapp":
             number, source = p.whatsapp_e164 or p.phone_e164, "whatsapp"  # ya nos esta contestando por ahi: ese es su numero
-        elif contact:
+        elif contact and to_e164_mx(contact):
             number, source = to_e164_mx(contact), "llamada"
+        elif p.whatsapp_e164:
+            number, source = p.whatsapp_e164, "whatsapp"  # ya lo teniamos y lo confirmo en la llamada
         if number:
             _set_contact(v, number, source, "whatsapp")
             if source == "llamada":
@@ -171,12 +173,8 @@ def _release(db: Session, v: ProviderVerification) -> None:
         return
     ap.status, ap.address_shared_at = "confirmada", _now()
     req = db.get(ServiceRequest, ap.request_id)
-    p = db.get(ServiceProvider, v.provider_id)
-    if p is not None and p.whatsapp_e164 and not p.do_not_call and whatsapp.enabled() and whatsapp.allowed(p.whatsapp_e164)[0]:
-        from . import spoken, whatsapp_texts
-        from zoneinfo import ZoneInfo
-        when = spoken.when(ap.starts_at.astimezone(ZoneInfo("America/Mexico_City")))
-        whatsapp.queue(db, None, p.whatsapp_e164, "visita_ok", whatsapp_texts.visita_confirmada(when=when), provider_id=p.id)  # desde aqui todo sigue por WhatsApp
+    from . import call_results
+    call_results.send_address_by_whatsapp(db, req, ap, db.get(ServiceProvider, v.provider_id), "Su verificación quedó aprobada.")  # desde aqui todo sigue por WhatsApp
     from . import email_triggers
     email_triggers.sync(db, req)
 

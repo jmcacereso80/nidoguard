@@ -54,6 +54,36 @@ def _equipo_datos(db: Session, req: ServiceRequest) -> dict:
     return {"marca": a.brand if a else None, "modelo": a.model if a else None}
 
 
+def address_data(db: Session, req: ServiceRequest, ap: ServiceAppointment | None) -> dict:
+    """Lo que el tecnico recibe por WhatsApp cuando la visita queda confirmada: direccion, nombre de pila, acceso y, si la persona quiso, su telefono."""
+    prop = db.get(Property, req.property_id) if req.property_id else None
+    user = db.get(User, req.created_by) if req.created_by else None
+    out = {"direccion": prop.address if prop else None, "nombre": given_name(user)}
+    if ap and ap.access_notes:
+        out["acceso"] = ap.access_notes
+    if ap and ap.share_phone and user and user.phone_e164:
+        out["telefono_cliente"] = user.phone_e164
+    return out
+
+
+def send_address_by_whatsapp(db: Session, req: ServiceRequest, ap: ServiceAppointment, prov: ServiceProvider | None, prefix: str = "") -> bool:
+    """Visita confirmada: la direccion y lo demas le llegan al tecnico por WhatsApp (nunca por telefono). False si no hay forma de mandarlo."""
+    from ..models import WhatsappMessage
+    from . import whatsapp, whatsapp_texts as texts
+    number = prov.whatsapp_e164 if prov else None
+    if not number or prov.do_not_call or ap.starts_at is None or not whatsapp.enabled() or not whatsapp.allowed(number)[0]:
+        return False
+    x = address_data(db, req, ap)
+    cold = not db.scalar(select(WhatsappMessage.id).where(WhatsappMessage.direction == "ent", WhatsappMessage.phone_e164 == number).limit(1))
+    body = texts.direccion(when=spoken.when(ap.starts_at.astimezone(MX)), address=x.get("direccion"), access=x.get("acceso"), name=x.get("nombre"), phone=x.get("telefono_cliente"))
+    if prefix:
+        body = f"{prefix} {body}"
+    if cold:
+        body = f"{body}\n{texts.BAJA}"  # primer mensaje a este numero
+    whatsapp.queue(db, None, number, "direccion", body, provider_id=prov.id, cold=cold)
+    return True
+
+
 def _ctx(db: Session, req: ServiceRequest, call: ServiceCall) -> tuple[CallContext, str | None]:
     zone = ", ".join(x for x in [req.zone_colony, req.zone_city] if x)
     if call.purpose == "fabricante":
@@ -71,19 +101,10 @@ def _ctx(db: Session, req: ServiceRequest, call: ServiceCall) -> tuple[CallConte
                        .order_by(ServiceAppointment.created_at.desc()))
         q = db.get(ServiceQuote, ap.quote_id) if ap and ap.quote_id else None
         extra = {"precio": _money(q) if q else "", "franja_elegida": _slot_text(ap.requested_slot if ap else None), **_equipo_datos(db, req)}
-        if call.purpose == "agendar":  # la direccion exacta y el nombre de pila solo salen aqui, despues de que la persona eligio
-            from . import verification
-            if verification.needs(p):  # sin sello vigente: en la llamada solo se pide su WhatsApp; la direccion no se dicta hasta que se verifique
-                extra["pedir_whatsapp"] = "si"
-            else:
-                prop = db.get(Property, req.property_id) if req.property_id else None
-                user = db.get(User, req.created_by) if req.created_by else None
-                extra["direccion"] = prop.address if prop else None
-                extra["nombre"] = given_name(user)
-                if ap and ap.access_notes:
-                    extra["acceso"] = ap.access_notes
-                if ap and ap.share_phone and user and user.phone_e164:
-                    extra["telefono_cliente"] = user.phone_e164
+        if call.purpose == "agendar":  # la direccion exacta y el nombre de pila solo salen de aqui; por telefono no se dictan (van por WhatsApp)
+            extra.update(address_data(db, req, ap))
+            if p.whatsapp_e164:
+                extra["whatsapp_terminacion"] = p.whatsapp_e164[-4:]
         else:
             extra["franja_elegida"] = spoken.when(ap.starts_at.astimezone(MX)) if ap and ap.starts_at else ""
         return CallContext(kind=call.purpose, service=q.scope_quoted if q else req.scope_text, equipment=req.equipment_label or "equipo", symptom=req.symptom if call.purpose == "agendar" else None,
@@ -367,13 +388,19 @@ def apply_appointment(db: Session, req: ServiceRequest, call: ServiceCall, ap: S
             ap.visit_person = who
         ap.proposed_slot = None
         from . import verification
+        from .providers import to_e164_mx
         prov = db.get(ServiceProvider, ap.provider_id) if ap.provider_kind == "tecnico" and ap.provider_id else None
-        if prov is not None and verification.needs(prov) and draft.sin_whatsapp and not draft.verify_contact:
-            _decline(db, req, ap, "sin_whatsapp")  # sin WhatsApp no hay verificacion ni seguimiento: no toma el trabajo, y a la persona se le devuelve su credito
+        numero = to_e164_mx(draft.verify_contact) if draft.verify_contact else None
+        if prov is not None and call.channel != "whatsapp" and not numero and not prov.whatsapp_e164 and (draft.sin_whatsapp or not verification.needs(prov)):
+            _decline(db, req, ap, "sin_whatsapp")  # sin WhatsApp no hay verificacion ni forma de mandarle la direccion: no toma el trabajo, y a la persona se le devuelve su credito
             return
+        if prov is not None and numero and not verification.needs(prov):
+            verification._mark_whatsapp(prov, numero)  # ya verificado: el numero que dicto es su canal desde ahora (si falta verificar, lo marca hold)
         if verification.hold(db, req, ap, call, draft.verify_contact):  # sin sello vigente: la direccion espera a que se verifique
             return
         ap.status, ap.address_shared_at = "confirmada", _now()
+        if call.channel != "whatsapp":  # confirmo por telefono: la direccion le llega por WhatsApp (por WhatsApp ya se le contesta en la conversacion)
+            send_address_by_whatsapp(db, req, ap, prov)
     elif draft.outcome == "propone_otra" and ok_day and ap.proposal_round < MAX_ROUNDS:
         ap.proposed_slot = {"date": day.isoformat(), "start_hour": draft.start_hour, "end_hour": draft.end_hour}
         ap.proposal_round += 1

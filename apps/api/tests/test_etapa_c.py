@@ -156,11 +156,13 @@ def agendada(c, db, tokens, enviados, ext, quote_n=1):
     c.put("/me/phone", json={"phone": "55 1234 5678"})
     s = c.post(f"/service-requests/{r['id']}/schedule", json={"quote_id": r["quotes"][0]["id"], "slot_index": 0, "consent": True, "share_phone": True, "access_notes": "Caseta: registrar INE"})
     assert s.status_code == 200, s.text
+    db.execute(update(ServiceProvider).values(whatsapp_e164="+525500001111"))  # todo tecnico da su WhatsApp: sin el, la visita no se confirma
+    db.commit()
     usar(ext)
     return r["id"], s.json()
 
 
-def test_la_direccion_solo_sale_en_la_llamada_de_agendar(real, db):
+def test_la_direccion_nunca_sale_por_telefono_ni_antes_de_la_confirmacion(real, db):
     c, tokens, enviados = real
     rid, s = agendada(c, db, tokens, enviados, Ext(appt=AppointmentDraft(outcome="confirma")))
     antes, agenda = enviados[:-1], enviados[-1]
@@ -168,7 +170,8 @@ def test_la_direccion_solo_sale_en_la_llamada_de_agendar(real, db):
     cot = antes[0]["retell_llm_dynamic_variables"]
     assert cot["marca"] == "Carrier" and cot["modelo"] == "X1" and "serie" not in cot  # el tecnico recibe marca y modelo; nunca la serie
     v = agenda["retell_llm_dynamic_variables"]
-    assert v["tipo"] == "agendar" and "Gabriel Mancera" in v["direccion"] and v["telefono_cliente"] == "+525512345678" and v["franja_elegida"] and v["acceso"] == "Caseta: registrar INE"
+    assert v["tipo"] == "agendar" and v["franja_elegida"] and "WhatsApp" in v["pasos_agendar"]
+    assert not any(k in v for k in ("direccion", "telefono_cliente", "acceso", "nombre")) and "Gabriel Mancera" not in json.dumps(agenda)  # por telefono no se dicta nada del cliente
     assert s["appointment"]["status"] == "por_confirmar" and s["appointment"]["technician_name"] is None
     assert s["appointment"]["technician_phone"] is None  # el telefono del tecnico solo se ve con la visita confirmada
 
@@ -441,8 +444,8 @@ def test_reglas_del_agente_explican_fallo_y_dictado():
     from admin import agentes
     assert "el cliente reporta que" in agentes.REGLAS_FALLO and "{{sintoma}}" in agentes.REGLAS_FALLO
     from app.services import pasos_cita
-    assert "dónde anotar o lo espero" in pasos_cita.normal({})  # el dictado ahora vive en los pasos que recibe cada llamada
-    assert "{{pasos_agendar}}" in agentes.REGLAS_AGENDA
+    assert "dónde anotar" in pasos_cita.agendar({}) and "NO preguntes" in pasos_cita.agendar({})  # solo para prohibirlo: por telefono no se dicta nada
+    assert "{{pasos_agendar}}" in agentes.REGLAS_AGENDA and "dónde anotar" not in agentes.REGLAS_AGENDA
     assert agentes.MARCA_FALLO in agentes.REGLAS_FALLO
 
 
@@ -457,7 +460,7 @@ def test_bloque_de_tipo_impide_cotizar_en_la_confirmacion():
 def test_saludo_de_cita_nunca_es_el_de_cotizar():
     from app.services.voice import CallContext
     from app.services.retell import dynamic_variables
-    for kind, palabra in (("agendar", "confirmada la visita"), ("recordatorio", "recordarle"), ("cancelar", "por la visita")):
+    for kind, palabra in (("agendar", "aceptó su propuesta"), ("recordatorio", "recordarle"), ("cancelar", "por la visita")):
         v = dynamic_variables(CallContext(kind=kind, service="x", equipment="refri", symptom=None, urgency="normal", zone="Roma", extra={"franja_elegida": "lunes 9 a 11"}))
         assert palabra in v["saludo"] and "lunes 9 a 11" in v["saludo"] and "cotiz" not in v["saludo"].lower()
     assert "saludo" not in dynamic_variables(CallContext(kind="cotizar", service="x", equipment="refri", symptom=None, urgency="normal", zone="Roma"))

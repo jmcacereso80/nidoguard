@@ -224,3 +224,8 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Cambio en Retell solo en el agente de agenda (`python -m admin.agentes ajustar --solo cita --aplicar`); cotizador y cancelacion no se tocaron. Respaldo del guion anterior en el servidor (`~/agenda_prompt_antes_*.txt`).
 - Pendiente (no construido): llamada de respaldo que pida el WhatsApp si la cita queda en `esperando_contacto`.
 - 2026-12-04: si el tecnico no da WhatsApp en la llamada de agenda (`sin_whatsapp`), la cita cae al instante. Si la verificacion se rechaza o vence la espera, tambien. En esos casos, y solo si ya no quedan cotizaciones por elegir, se devuelven los creditos de la solicitud (`billing.refund_unverified`); que el tecnico diga "no puedo ir" sigue sin devolver (el credito paga la cotizacion). Al buscar otro tecnico se usan y, si nadie cotiza, regresan; las cotizaciones anteriores a la devolucion ya no cuentan como recibidas.
+
+## 2026-12-04 · Una sola llamada de agenda para todos los técnicos
+- La llamada de confirmación es la misma para técnicos nuevos y verificados: avisar que el cliente aceptó su propuesta, pedir (o confirmar) su WhatsApp y despedirse. Sin dirección, hora, nombre ni "¿tiene dónde anotar?" por teléfono.
+- La dirección y el acceso salen solo por WhatsApp: al aprobarse la verificación (técnico nuevo) o al confirmar la cita (técnico ya verificado).
+- Sin WhatsApp no hay trabajo: la cita se cancela y se devuelven los créditos al cliente.

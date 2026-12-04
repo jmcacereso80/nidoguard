@@ -89,11 +89,6 @@ def visita_no() -> str:
     return "Entendido, gracias por avisar."
 
 
-def visita_confirmada(*, when: str) -> str:
-    return (f"Listo, su verificación quedó aprobada y la visita de NidoGuard quedó confirmada para {when}. "
-            f"A partir de ahora le escribiremos por este WhatsApp. La familia le compartirá el enlace de la visita; al llegar le pedirá el PIN que ella le dé.\n{BAJA}")
-
-
 def recordatorio(*, when: str) -> str:
     return f"Hola, le recordamos la visita de NidoGuard de {when}. Si hay algún cambio, avísenos por aquí."
 

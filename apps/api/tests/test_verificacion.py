@@ -326,53 +326,6 @@ def test_un_numero_de_mensaje_de_texto_no_lo_marca_como_de_whatsapp(vf, db, monk
     assert db.get(ServiceProvider, v.provider_id).whatsapp_e164 is None
 
 
-def test_al_aprobar_se_le_confirma_la_visita_por_whatsapp(vf, db, monkeypatch):
-    c, tokens = vf
-    s = get_settings()
-    for k, val in dict(whatsapp_enabled=True, whatsapp_provider="fake", whatsapp_allowlist="", whatsapp_gap_min_s=0, whatsapp_gap_max_s=0).items():
-        monkeypatch.setattr(s, k, val)
-    r, vista = pedir_visita(c, db, tokens, monkeypatch)
-    v = fila(db, vista["appointment"]["id"])
-    p = db.get(ServiceProvider, v.provider_id)
-    p.whatsapp_e164 = "+525599887766"
-    db.commit()
-    assert aviso(c, v).status_code == 200
-    db.expire_all()
-    m = db.scalar(select(WhatsappMessage).where(WhatsappMessage.kind == "visita_ok", WhatsappMessage.phone_e164 == "+525599887766"))
-    assert m is not None and "confirmada" in m.body and "BAJA" in m.body
-    assert "Gabriel Mancera" not in m.body  # nunca lleva la direccion
-
-
-def test_la_llamada_de_agenda_pide_whatsapp_y_no_lleva_la_direccion_si_el_tecnico_no_esta_verificado(vf, db, monkeypatch):
-    from app.models import ServiceCall
-    from app.services import call_results, retell
-    c, tokens = vf
-    r, vista = pedir_visita(c, db, tokens, monkeypatch)
-    from app.models import ServiceRequest
-    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
-    call = ServiceCall(request_id=ap.request_id, provider_id=ap.provider_id, purpose="agendar", label="Técnico", status="en_cola", channel="telefono")
-    db.add(call)
-    db.commit()
-    req = db.get(ServiceRequest, ap.request_id)
-    ctx, _ = call_results._ctx(db, req, call)
-    v = retell.dynamic_variables(ctx)
-    assert v["pedir_whatsapp"] == "si"
-    assert not any(k in v for k in ("direccion", "nombre", "telefono_cliente", "acceso"))
-    p = db.get(ServiceProvider, call.provider_id)
-    verification.revoke(db, p)
-    from datetime import datetime as _d
-    p.verified_at, p.verified_until = _d.now(timezone.utc), _d.now(timezone.utc) + timedelta(days=100)  # ya verificado: se comporta como siempre
-    db.commit()
-    ctx, _ = call_results._ctx(db, req, call)
-    v = retell.dynamic_variables(ctx)
-    assert v["pedir_whatsapp"] == "no" and v.get("direccion")
-
-
-def test_las_demas_llamadas_siempre_llevan_pedir_whatsapp_no():
-    from app.services.retell import dynamic_variables
-    from app.services.voice import CallContext
-    for kind in ("cotizar", "recordatorio", "cancelar", "fabricante"):
-        assert dynamic_variables(CallContext(kind=kind, service="x", equipment="y", symptom=None, urgency=None, zone="z", extra={}))["pedir_whatsapp"] == "no"
 
 
 def test_el_resultado_de_la_llamada_con_numero_dictado_lo_guarda_como_su_whatsapp(vf, db, monkeypatch):
@@ -423,6 +376,8 @@ def test_sin_whatsapp_la_cita_cae_al_instante_y_se_devuelven_los_creditos(vf, db
     r, vista = pedir_visita(c, db, tokens, monkeypatch)
     ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
     req, org = _con_creditos(db, ap, monkeypatch)
+    db.get(ServiceProvider, ap.provider_id).whatsapp_e164 = None
+    db.commit()
     antes = billing.balance(db, org)["total"]
     call_results.apply_appointment(db, req, _llamada_agendar(db, ap), ap, AppointmentDraft(outcome="confirma", sin_whatsapp=True), date.today())
     db.commit()
@@ -497,26 +452,8 @@ def _ctx_agendar(extra):
     return CallContext(kind="agendar", service="Revisar", equipment="Microondas", symptom="No calienta", urgency="semana", zone="Del Valle", business_name="Tec", extra=extra)
 
 
-def test_tecnico_sin_verificar_recibe_solo_el_procedimiento_del_whatsapp():
-    from app.services.retell import dynamic_variables
-    v = dynamic_variables(_ctx_agendar({"franja_elegida": "el viernes 11 de diciembre por la tarde", "precio": "200 pesos", "pedir_whatsapp": "si"}))
-    pasos = v["pasos_agendar"]
-    assert "WhatsApp" in pasos and "el viernes 11 de diciembre por la tarde" in pasos and "200 pesos" in pasos
-    assert "¿Tiene dónde anotar" in pasos  # solo para prohibirlo
-    assert "NO preguntes" in pasos and "Paso 5" in pasos  # sin WhatsApp no toma el trabajo
-    assert "dicta, DESPACIO" not in pasos and "Gabriel" not in pasos  # no hay procedimiento de direccion
-    assert "aceptó su propuesta" in v["saludo"]
-    assert "direccion" not in v and v["pedir_whatsapp"] == "si"
 
 
-def test_tecnico_verificado_recibe_el_procedimiento_de_siempre_con_la_direccion():
-    from app.services.retell import dynamic_variables
-    v = dynamic_variables(_ctx_agendar({"franja_elegida": "el viernes 11 de diciembre por la tarde", "precio": "200 pesos", "direccion": "Gabriel Mancera 123, Del Valle",
-                                        "nombre": "Ana", "telefono_cliente": "+525512345678", "acceso": "Casa con portón negro"}))
-    pasos = v["pasos_agendar"]
-    assert "Gabriel Mancera 123, Del Valle" in pasos and "Ana" in pasos and "+525512345678" in pasos and "Casa con portón negro" in pasos
-    assert "¿Tiene dónde anotar o lo espero?" in pasos and "PROHIBIDO dar la dirección antes del paso 3" in pasos
-    assert "WhatsApp" not in pasos and v["pedir_whatsapp"] == "no" and "dejar confirmada la visita" in v["saludo"]
 
 
 def test_las_demas_llamadas_no_llevan_procedimiento_de_agenda():
@@ -532,3 +469,114 @@ def test_el_guion_de_agenda_no_trae_pasos_propios_y_remite_a_la_variable():
     assert "{{pasos_agendar}}" in REGLAS_AGENDA
     assert "ORDEN OBLIGATORIO" not in REGLAS_AGENDA and "¿Tiene dónde anotar" not in REGLAS_AGENDA  # un solo lugar para los pasos
     assert "{{pasos_agendar}}" in componer("cita", "base", get_settings())
+
+
+def test_al_aprobar_se_le_manda_la_direccion_por_whatsapp(vf, db, monkeypatch):
+    c, tokens = vf
+    s_ = get_settings()
+    for k, val in dict(whatsapp_enabled=True, whatsapp_provider="fake", whatsapp_allowlist="", whatsapp_gap_min_s=0, whatsapp_gap_max_s=0).items():
+        monkeypatch.setattr(s_, k, val)
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    p = db.get(ServiceProvider, v.provider_id)
+    p.whatsapp_e164 = "+525599887766"
+    db.commit()
+    assert db.scalar(select(WhatsappMessage).where(WhatsappMessage.kind == "direccion", WhatsappMessage.phone_e164 == "+525599887766")) is None  # antes de verificar no sale
+    assert aviso(c, v).status_code == 200
+    db.expire_all()
+    m = db.scalar(select(WhatsappMessage).where(WhatsappMessage.kind == "direccion", WhatsappMessage.phone_e164 == "+525599887766"))
+    assert m is not None and "verificación quedó aprobada" in m.body and "confirmada" in m.body and "Gabriel Mancera" in m.body  # ahora si: la direccion, y por WhatsApp
+
+
+def test_la_llamada_de_agenda_es_la_misma_para_todos_y_no_lleva_nada_del_cliente():
+    from app.services.retell import dynamic_variables
+    from app.services.voice import CallContext
+    for extra in ({"franja_elegida": "el viernes 11 de diciembre por la tarde", "precio": "200 pesos"},
+                  {"franja_elegida": "el viernes 11 de diciembre por la tarde", "precio": "200 pesos", "direccion": "Gabriel Mancera 123, Del Valle", "nombre": "Ana",
+                   "telefono_cliente": "+525512345678", "acceso": "Casa con portón negro"}):  # el segundo: tecnico ya verificado
+        v = dynamic_variables(CallContext(kind="agendar", service="Revisar", equipment="Microondas", symptom="No calienta", urgency="semana", zone="Del Valle", business_name="Tec", extra=extra))
+        pasos = v["pasos_agendar"]
+        assert "WhatsApp" in pasos and "el viernes 11 de diciembre por la tarde" in pasos and "200 pesos" in pasos and "Paso 5" in pasos  # sin WhatsApp no toma el trabajo
+        assert "NO preguntes" in pasos and "dicta, DESPACIO" not in pasos
+        assert not any(k in v for k in ("direccion", "nombre", "telefono_cliente", "acceso"))
+        assert "Gabriel Mancera" not in json.dumps(v) and "+525512345678" not in json.dumps(v) and "portón" not in json.dumps(v)
+        assert "aceptó su propuesta" in v["saludo"]
+
+
+def test_si_ya_tenemos_su_whatsapp_la_llamada_solo_lo_confirma():
+    from app.services import pasos_cita
+    con = pasos_cita.agendar({"franja_elegida": "mañana", "whatsapp_terminacion": "7724"})
+    sin = pasos_cita.agendar({"franja_elegida": "mañana"})
+    assert "terminado en 7724" in con and "¿Cuál es su número de WhatsApp?" not in con
+    assert "¿Cuál es su número de WhatsApp?" in sin and "terminado en" not in sin
+
+
+def test_las_demas_llamadas_no_llevan_procedimiento_de_agenda():
+    from app.services.retell import dynamic_variables
+    from app.services.voice import CallContext
+    for kind in ("cotizar", "recordatorio", "cancelar"):
+        assert dynamic_variables(CallContext(kind=kind, service="x", equipment="y", symptom=None, urgency="semana", zone="z", extra={}))["pasos_agendar"] == ""
+
+
+def test_tecnico_verificado_que_no_da_whatsapp_tampoco_confirma_y_se_devuelve_el_credito(vf, db, monkeypatch):
+    from datetime import date
+    from app.models import ServiceRequest
+    from app.services import billing, call_results
+    from app.services.quote_extractor import AppointmentDraft
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
+    req, org = _con_creditos(db, ap, monkeypatch)
+    p = db.get(ServiceProvider, ap.provider_id)
+    p.whatsapp_e164 = None
+    p.verified_at, p.verified_until = datetime.now(timezone.utc), datetime.now(timezone.utc) + timedelta(days=100)  # ya verificado
+    db.commit()
+    antes = billing.balance(db, org)["total"]
+    call_results.apply_appointment(db, req, _llamada_agendar(db, ap), ap, AppointmentDraft(outcome="confirma"), date.today())
+    db.commit()
+    db.expire_all()
+    assert db.get(ServiceAppointment, ap.id).status == "cancelada" and billing.balance(db, org)["total"] > antes
+
+
+def test_tecnico_verificado_que_da_su_whatsapp_confirma_y_la_direccion_va_por_whatsapp(vf, db, monkeypatch):
+    from datetime import date
+    from app.services import call_results
+    from app.services.quote_extractor import AppointmentDraft
+    c, tokens = vf
+    s_ = get_settings()
+    for k, val in dict(whatsapp_enabled=True, whatsapp_provider="fake", whatsapp_allowlist="", whatsapp_gap_min_s=0, whatsapp_gap_max_s=0).items():
+        monkeypatch.setattr(s_, k, val)
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
+    p = db.get(ServiceProvider, ap.provider_id)
+    p.whatsapp_e164 = None
+    p.verified_at, p.verified_until = datetime.now(timezone.utc), datetime.now(timezone.utc) + timedelta(days=100)
+    db.commit()
+    from app.models import ServiceRequest
+    req = db.get(ServiceRequest, ap.request_id)
+    call_results.apply_appointment(db, req, _llamada_agendar(db, ap), ap, AppointmentDraft(outcome="confirma", verify_contact="5599887766"), date.today())
+    db.commit()
+    db.expire_all()
+    assert db.get(ServiceAppointment, ap.id).status == "confirmada"
+    assert db.get(ServiceProvider, ap.provider_id).whatsapp_e164 == "+525599887766"
+    m = db.scalar(select(WhatsappMessage).where(WhatsappMessage.kind == "direccion", WhatsappMessage.phone_e164 == "+525599887766"))
+    assert m is not None and "Gabriel Mancera" in m.body and "BAJA" in m.body  # primer mensaje a ese numero
+
+
+def test_con_el_whatsapp_ya_registrado_no_hace_falta_dictarlo(vf, db, monkeypatch):
+    from datetime import date
+    from app.models import ServiceRequest
+    from app.services import call_results
+    from app.services.quote_extractor import AppointmentDraft
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
+    fila(db, vista["appointment"]["id"]).contact_e164 = None  # aun sin contacto de verificacion
+    db.get(ServiceProvider, ap.provider_id).whatsapp_e164 = "+525544332211"
+    db.commit()
+    call_results.apply_appointment(db, db.get(ServiceRequest, ap.request_id), _llamada_agendar(db, ap), ap, AppointmentDraft(outcome="confirma"), date.today())
+    db.commit()
+    db.expire_all()
+    v = fila(db, vista["appointment"]["id"])
+    assert v.contact_e164 == "+525544332211" and v.state in ("enviada", "esperando_contacto")  # se le mandara el enlace de verificacion a ese numero
+
