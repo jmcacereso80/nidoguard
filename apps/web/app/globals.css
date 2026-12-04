@@ -79,3 +79,6 @@ input, textarea, select { scroll-margin-top: 112px; }
 .ng-barra { animation: ng-barra 1.1s ease-in-out infinite; }
 .ng-giro { animation: ng-giro .8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .ng-barra, .ng-giro { animation-duration: 2.4s; } }
+
+/* Clerk: ocultar "API keys" del menu de la cuenta (NidoGuard no las usa) */
+.cl-navbarButton__apiKeys, .cl-navbarMobileMenuButton__apiKeys { display: none !important; }

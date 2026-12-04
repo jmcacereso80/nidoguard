@@ -17,6 +17,7 @@ export const clerkAppearance = {
       cardBox: { background: crema, borderRadius: "28px", border: "1px solid rgba(24,59,86,0.12)", boxShadow: "0 24px 60px rgba(24,59,86,0.35)", overflow: "hidden", ...sinVidrio },
       card: { background: crema, boxShadow: "none", border: "none", borderRadius: "0", padding: "0", ...sinVidrio },
       navbar: { background: crema, ...sinVidrio },
+      navbarButton__apiKeys: { display: "none" }, // NidoGuard no usa claves de API de usuario
       navbarMobileMenuRow: { background: crema },
       navbarMobileMenuButton: { background: crema },
       scrollBox: { background: crema },
