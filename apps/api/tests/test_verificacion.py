@@ -489,3 +489,46 @@ def test_que_el_tecnico_diga_que_no_puede_ir_no_devuelve_el_credito(vf, db, monk
     db.commit()
     assert billing.balance(db, org)["total"] == antes  # la regla de siempre: el credito pago la cotizacion
 
+
+
+# ------------------------------------------------------------------ el agente de agenda ve un solo procedimiento
+def _ctx_agendar(extra):
+    from app.services.voice import CallContext
+    return CallContext(kind="agendar", service="Revisar", equipment="Microondas", symptom="No calienta", urgency="semana", zone="Del Valle", business_name="Tec", extra=extra)
+
+
+def test_tecnico_sin_verificar_recibe_solo_el_procedimiento_del_whatsapp():
+    from app.services.retell import dynamic_variables
+    v = dynamic_variables(_ctx_agendar({"franja_elegida": "el viernes 11 de diciembre por la tarde", "precio": "200 pesos", "pedir_whatsapp": "si"}))
+    pasos = v["pasos_agendar"]
+    assert "WhatsApp" in pasos and "el viernes 11 de diciembre por la tarde" in pasos and "200 pesos" in pasos
+    assert "¿Tiene dónde anotar" in pasos  # solo para prohibirlo
+    assert "NO preguntes" in pasos and "Paso 5" in pasos  # sin WhatsApp no toma el trabajo
+    assert "dicta, DESPACIO" not in pasos and "Gabriel" not in pasos  # no hay procedimiento de direccion
+    assert "aceptó su propuesta" in v["saludo"]
+    assert "direccion" not in v and v["pedir_whatsapp"] == "si"
+
+
+def test_tecnico_verificado_recibe_el_procedimiento_de_siempre_con_la_direccion():
+    from app.services.retell import dynamic_variables
+    v = dynamic_variables(_ctx_agendar({"franja_elegida": "el viernes 11 de diciembre por la tarde", "precio": "200 pesos", "direccion": "Gabriel Mancera 123, Del Valle",
+                                        "nombre": "Ana", "telefono_cliente": "+525512345678", "acceso": "Casa con portón negro"}))
+    pasos = v["pasos_agendar"]
+    assert "Gabriel Mancera 123, Del Valle" in pasos and "Ana" in pasos and "+525512345678" in pasos and "Casa con portón negro" in pasos
+    assert "¿Tiene dónde anotar o lo espero?" in pasos and "PROHIBIDO dar la dirección antes del paso 3" in pasos
+    assert "WhatsApp" not in pasos and v["pedir_whatsapp"] == "no" and "dejar confirmada la visita" in v["saludo"]
+
+
+def test_las_demas_llamadas_no_llevan_procedimiento_de_agenda():
+    from app.services.retell import dynamic_variables
+    from app.services.voice import CallContext
+    for kind in ("cotizar", "recordatorio", "cancelar"):
+        assert dynamic_variables(CallContext(kind=kind, service="x", equipment="y", symptom=None, urgency="semana", zone="z", extra={}))["pasos_agendar"] == ""
+
+
+def test_el_guion_de_agenda_no_trae_pasos_propios_y_remite_a_la_variable():
+    from admin.agentes import REGLAS_AGENDA, componer
+    from app.config import get_settings
+    assert "{{pasos_agendar}}" in REGLAS_AGENDA
+    assert "ORDEN OBLIGATORIO" not in REGLAS_AGENDA and "¿Tiene dónde anotar" not in REGLAS_AGENDA  # un solo lugar para los pasos
+    assert "{{pasos_agendar}}" in componer("cita", "base", get_settings())

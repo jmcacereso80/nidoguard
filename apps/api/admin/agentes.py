@@ -56,26 +56,9 @@ REGLAS_AGENDA = """
 ## REGLAS DE LA CITA (NidoGuard)
 Aplican SOLO cuando {{tipo}} es agendar o recordatorio. Si es cotizar o cancelar, ignora todo este bloque.
 - Si {{tipo}} es recordatorio: solo recuérdale la visita de {{franja_elegida}}, pregunta si sigue en pie y despídete. NO dictes dirección ni datos del cliente.
-- Si {{tipo}} es agendar: la visita YA está acordada: el técnico dio esa disponibilidad al cotizar y el cliente la eligió. NO preguntes si puede ir. Di algo como: "Le llamo para dejar confirmada la visita que usted ofreció, {{franja_elegida}}, por {{precio}}."
-- Si {{tipo}} es agendar y {{pedir_whatsapp}} es "si": este técnico todavía no está verificado y la dirección NO se dicta en la llamada. Ignora el ORDEN OBLIGATORIO de más abajo y sigue SOLO esto, paso por paso:
-  Paso A: confirma la visita y pide la hora aproximada de llegada y el nombre de quien irá. Espera la respuesta.
-  Paso B: di: "Para dejar confirmada la visita necesito su número de WhatsApp. Por ahí le llega una verificación rápida de identidad y le seguimos escribiendo." Pregunta: "¿Cuál es su WhatsApp?". Espera.
-  Paso C: repite el número dígito por dígito, en grupos de tres o cuatro, y pregunta: "¿Es correcto?". Si lo corrige, repítelo otra vez hasta que diga que sí. Si dicta menos de diez dígitos, pídele el número completo con lada.
-  Paso D: explica en una o dos frases: "Le llegará un mensaje por WhatsApp con un enlace para verificarse con una foto de su rostro y un documento. Al terminar, la visita queda confirmada y todo lo demás le llega por ahí." Pregunta si tiene dudas y despídete. NO dictes dirección, nombre del cliente ni teléfono del cliente: no los tienes.
-  Si dice que no usa WhatsApp o no quiere darlo: explica con amabilidad que sin WhatsApp no puede tomar este trabajo, que no hay problema, agradece su tiempo y despídete. No insistas más de una vez.
-- Si {{pedir_whatsapp}} es "no" (o {{tipo}} es recordatorio): NO pidas WhatsApp y sigue el orden de abajo.
-- Pide solo la hora aproximada de llegada y el nombre de la persona que irá.
-- ORDEN OBLIGATORIO para la cita, paso por paso, sin saltarte ninguno (solo cuando {{pedir_whatsapp}} es "no"):
-  Paso 1: confirma la visita y pide la hora aproximada y el nombre de quien irá. Espera la respuesta.
-  Paso 2: pregunta EXACTAMENTE "¿Tiene dónde anotar o lo espero?" y NO digas nada más. Espera la respuesta.
-  Paso 3: si dice que sí, espera en silencio hasta que diga que está listo. Si dice que no, di "Sin prisa, aquí lo espero" y vuelve a preguntar cuando regrese.
-  Paso 4: solo entonces dicta la dirección. PROHIBIDO dar la dirección antes del paso 3.
-- Ya que esté listo, dicta DESPACIO, en partes cortas y haciendo una pausa breve entre cada una: calle y número, colonia, ciudad y referencias. Dicta ({{direccion}}), el nombre de pila del cliente ({{nombre}}) y, si hay {{telefono_cliente}}, ese teléfono dígito por dígito, en grupos de tres o cuatro. Deletrea nombres de calle poco comunes si te lo piden.
-- Al terminar pregunta: "¿Se lo repito o lo anotó completo?". Pídele que repita la dirección para asegurarte de que la tiene bien. Si algo le falta, repítelo sin molestarte.
+- Si {{tipo}} es agendar: la visita YA está acordada: el técnico dio esa disponibilidad al cotizar y el cliente la eligió. NO preguntes si puede ir. Sigue EXACTAMENTE, paso por paso y sin añadir ni saltarte nada, el procedimiento que viene en la siguiente variable. Es el único procedimiento de esta llamada; no existe otro y no debes inventar pasos:
+{{pasos_agendar}}
 - Si pregunta por el fallo del equipo: es lo que el cliente reportó ({{sintoma}}); preséntalo como "el cliente reporta que…" y no lo inventes.
-- Si hay {{acceso}}, díselo tal cual (cómo se entra, qué identificación llevar). Si hay {{telefono_cliente}}, dile que puede hablar o escribir directo al cliente a ese número para coordinar el acceso o avisar al llegar. Si no hay teléfono, dile que NidoGuard le avisa al cliente.
-- Solo si dice que ya no puede, pide otra fecha y hora concretas.
-- Cierra diciendo que le avisas al cliente quién va y a qué hora.
 """
 MARCA_CANCEL = "## AVISO DE CANCELACIÓN (NidoGuard)"
 REGLAS_CANCELAR = f"""
