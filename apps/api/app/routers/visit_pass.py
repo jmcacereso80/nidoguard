@@ -41,6 +41,15 @@ def arrive(token: str, body: ArriveIn, db: Session = Depends(get_db)):
     return V.arrive(db, token, body.key, body.lat, body.lng, body.accuracy)
 
 
+class PinIn(KeyIn):
+    pin: str = ""
+
+
+@router.post("/visit-pass/{token}/pin")
+def pin(token: str, body: PinIn, db: Session = Depends(get_db)):
+    return V.check_pin(db, token, body.key, body.pin)
+
+
 @router.post("/visit-pass/{token}/start")
 def start(token: str, body: StartIn, db: Session = Depends(get_db)):
     return V.start(db, token, body.key, tapped_at=body.started_at)

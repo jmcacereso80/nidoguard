@@ -513,6 +513,10 @@ class VisitPass(Base):
     face_link: Mapped[str | None] = mapped_column(String(500))
     face_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     face_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    # PIN de la visita: 6 digitos que la persona ve en su pantalla y le da al tecnico al llegar. Dura lo que el pase (se guarda en claro para poder mostrarlo).
+    pin: Mapped[str | None] = mapped_column(String(6))
+    pin_ok: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    pin_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     created_at: Mapped[datetime] = now()
 
 

@@ -265,6 +265,13 @@ def create_visit_pass(appointment_id: uuid.UUID, org: Organization = Depends(cur
     return visit_pass.create(db, _appointment(db, org, appointment_id))
 
 
+@router.get("/appointments/{appointment_id}/visit-pass/pin")
+def visit_pass_pin(appointment_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """La persona ve el PIN de la visita para dictarselo al tecnico cuando llegue."""
+    from ..services import visit_pass
+    return visit_pass.current_pin(db, _appointment(db, org, appointment_id))
+
+
 @router.post("/appointments/{appointment_id}/start-manual")
 def start_visit_manually(appointment_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     """La persona avisa que el tecnico ya llego, por si el tecnico no tiene senal para abrir el pase."""

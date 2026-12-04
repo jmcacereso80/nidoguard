@@ -196,7 +196,7 @@ export const mapsLink = (address: string) => `https://www.google.com/maps/search
 
 /** Texto y enlaces para compartir el pase de visita. Lo que se manda es una URL; el texto solo dice para que sirve. */
 export function passText(url: string): string {
-  return `Visita a domicilio con NidoGuard. Ábrelo ahora en tu teléfono, con señal o Wi-Fi y antes de llegar, para ver el equipo y empezar el trabajo (solo se puede abrir una vez; después funciona sin señal): ${url}`;
+  return `Visita a domicilio con NidoGuard. Ábrelo ahora en tu teléfono, con señal o Wi-Fi y antes de llegar, para ver el equipo y empezar el trabajo (solo se puede abrir una vez; después funciona sin señal). Al llegar te pedirá el PIN de la visita: te lo da el cliente en persona. ${url}`;
 }
 export function passWhatsApp(url: string): string {
   return `https://wa.me/?text=${encodeURIComponent(passText(url))}`;

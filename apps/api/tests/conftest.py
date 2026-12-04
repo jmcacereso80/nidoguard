@@ -93,6 +93,13 @@ def verificacion_apagada(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def pin_de_visita_apagado(monkeypatch):
+    """Las pruebas viejas de la visita inician el trabajo sin PIN; las del PIN lo encienden ellas mismas."""
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "visit_pin_required", False)
+
+
+@pytest.fixture(autouse=True)
 def cobros_de_prueba(monkeypatch):
     """Las pruebas usan el cobro de prueba aunque el .env apunte a Stripe real."""
     from app.config import get_settings

@@ -11,7 +11,7 @@ type Vista = {
   llegada?: Llegada; verificar_url?: string;
 };
 /** Lo que falta para iniciar: estar en el domicilio y una selfie. cerca: no_requerida | pendiente | ok. cara: no_requerida | pendiente | enviada | rechazada | ok. */
-type Llegada = { requiere_cerca: boolean; requiere_cara: boolean; cerca: string; cara: string; intentos_agotados: boolean };
+type Llegada = { requiere_cerca: boolean; requiere_cara: boolean; requiere_pin?: boolean; cerca: string; cara: string; pin?: string; intentos_agotados: boolean; pin_intentos_agotados?: boolean };
 
 type Ubicacion = { lat: number; lng: number; accuracy: number };
 function ubicacion(): Promise<Ubicacion> {
@@ -40,15 +40,18 @@ async function post<T>(path: string, body?: object): Promise<T> {
 function leer(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
 function guardar(k: string, v: string | null) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin almacenamiento: solo funciona con señal */ } }
 
+const falta = (l?: Llegada) => !!l && ((l.requiere_pin === true && l.pin !== "ok") || (l.requiere_cerca && l.cerca !== "ok") || (l.requiere_cara && l.cara !== "ok"));
+
 function boton(l?: Llegada): string {
   if (!l) return "Iniciar trabajo";
-  const listo = (!l.requiere_cerca || l.cerca === "ok") && (!l.requiere_cara || l.cara === "ok");
+  const listo = !falta(l);
   if (listo) return "Iniciar trabajo";
+  if (l.requiere_pin && l.pin !== "ok") return "Confirmar PIN";
   if (l.cara === "enviada") return "Continuar mi verificación";
   return "Verificar mi llegada";
 }
 
-function Llegando({ l }: { l: Llegada }) {
+function Llegando({ l, pin, setPin }: { l: Llegada; pin: string; setPin: (v: string) => void }) {
   const fila = (ok: boolean, texto: string) => (
     <p className="flex items-center gap-2 text-[13.5px] leading-snug"><Icon name={ok ? "check" : "pin"} size={17} stroke={2.2} />{texto}</p>
   );
@@ -56,9 +59,18 @@ function Llegando({ l }: { l: Llegada }) {
     <Card className="mt-4">
       <p className="text-[14.5px] font-extrabold">Antes de iniciar</p>
       <div className="mt-2 grid gap-1.5">
+        {l.requiere_pin && fila(l.pin === "ok", l.pin === "ok" ? "PIN de la visita confirmado" : "Escribir el PIN de la visita")}
         {l.requiere_cerca && fila(l.cerca === "ok", l.cerca === "ok" ? "Confirmamos que estás en el domicilio" : "Confirmar que estás en el domicilio")}
         {l.requiere_cara && fila(l.cara === "ok", l.cara === "ok" ? "Identidad verificada con tu selfie" : l.cara === "enviada" ? "Estamos revisando tu selfie…" : "Verificar tu identidad con una selfie")}
       </div>
+      {l.requiere_pin && l.pin !== "ok" && !l.pin_intentos_agotados && (
+        <div className="mt-3">
+          <label htmlFor="pin-visita" className="text-[13px] leading-snug text-muted">Pídele a quien te contrató el PIN de 6 dígitos que ve en su pantalla.</label>
+          <input id="pin-visita" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000"
+            className="mt-1 w-full rounded-2xl bg-white/80 px-4 py-3 text-center text-[26px] font-extrabold tracking-[0.35em] text-ink outline-none focus:ring-2 focus:ring-navy" />
+        </div>
+      )}
+      {l.pin_intentos_agotados && <p className="mt-2 text-[13px] leading-snug text-muted">Ya no quedan intentos con este PIN. Pídele a quien te contrató un enlace nuevo.</p>}
       {l.cara === "rechazada" && !l.intentos_agotados && <p className="mt-2 text-[13px] leading-snug text-muted">No pudimos comprobar tu selfie. Intenta de nuevo con buena luz y sin lentes ni gorra.</p>}
       {l.intentos_agotados && <p className="mt-2 text-[13px] leading-snug text-muted">Ya no quedan intentos. Pídele a quien te contrató que confirme tu llegada desde su app.</p>}
     </Card>
@@ -76,6 +88,7 @@ export default function Pase({ params }: { params: Promise<{ token: string }> })
   const [pendiente, setPendiente] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState("");
   const [listo, setListo] = useState(false); // ya revisamos si este teléfono tenía la clave
 
   const mostrar = useCallback((x: Vista) => { setV(x); setOffline(false); guardar(vistaKey, JSON.stringify(x)); }, [vistaKey]);
@@ -135,7 +148,13 @@ export default function Pase({ params }: { params: Promise<{ token: string }> })
   async function verificarLlegada() {
     setBusy(true); setErr(null);
     try {
-      const l = v?.llegada;
+      let l = v?.llegada;
+      if (l?.requiere_pin && l.pin !== "ok") {
+        if (pin.length !== 6) throw new Error("Escribe el PIN de 6 dígitos que te da quien te contrató.");
+        const r0 = await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/pin`, { key: leer(llave) ?? "", pin });
+        mostrar(r0); setPin(""); l = r0.llegada;
+        if (!falta(l)) return;  // con el PIN ya está todo: el botón pasa a "Iniciar trabajo"
+      }
       const pos = l && l.requiere_cerca && l.cerca !== "ok" ? await ubicacion() : null;
       const r = await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/arrive`, { key: leer(llave) ?? "", lat: pos?.lat ?? null, lng: pos?.lng ?? null, accuracy: pos?.accuracy ?? null });
       mostrar(r);
@@ -146,12 +165,12 @@ export default function Pase({ params }: { params: Promise<{ token: string }> })
   }
   async function iniciar() {
     const l = v?.llegada;
-    if (l && ((l.requiere_cerca && l.cerca !== "ok") || (l.requiere_cara && l.cara !== "ok"))) return verificarLlegada();
+    if (falta(l)) return verificarLlegada();
     setBusy(true); setErr(null);
     const toque = new Date().toISOString();
     try { mostrar(await post<Vista>(`/visit-pass/${encodeURIComponent(token)}/start`, { key: leer(llave) ?? "", started_at: toque })); }
     catch (e) {
-      if (e instanceof SinSenal && v && !(v.llegada?.requiere_cerca || v.llegada?.requiere_cara)) {
+      if (e instanceof SinSenal && v && !(v.llegada?.requiere_cerca || v.llegada?.requiere_cara || v.llegada?.requiere_pin)) {
         // Sin señal: la hora del toque queda guardada y se avisa sola cuando vuelva la conexión. (Si se pide verificar la llegada, se necesita señal.)
         guardar(inicioKey, toque); setPendiente(toque); setV({ ...v, iniciada: toque });
       } else setErr(e instanceof SinSenal ? "Necesitas señal o Wi-Fi para verificar tu llegada." : e instanceof Error ? e.message : "Error");
@@ -204,8 +223,8 @@ export default function Pase({ params }: { params: Promise<{ token: string }> })
           <p className="mt-1 text-[13px] text-muted">Cuando termines, avísale a quien te contrató. Puedes cerrar esta página.</p></Card>
       ) : (
         <>
-          {v.llegada && (v.llegada.requiere_cerca || v.llegada.requiere_cara) && <Llegando l={v.llegada} />}
-          <button type="button" className="btn mt-4 w-full" disabled={busy || (v.llegada?.intentos_agotados ?? false)} onClick={iniciar}>
+          {v.llegada && (v.llegada.requiere_cerca || v.llegada.requiere_cara || v.llegada.requiere_pin) && <Llegando l={v.llegada} pin={pin} setPin={setPin} />}
+          <button type="button" className="btn mt-4 w-full" disabled={busy || (v.llegada?.intentos_agotados ?? false) || (v.llegada?.pin_intentos_agotados ?? false)} onClick={iniciar}>
             <Icon name="check" size={19} stroke={2.4} />
             {busy ? "Un momento…" : boton(v.llegada)}
           </button>

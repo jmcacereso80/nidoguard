@@ -7,6 +7,8 @@
 - Llegada verificada (cada parte se enciende por separado en la configuracion): antes de iniciar, el tecnico debe estar cerca del domicilio
   (la ubicacion del telefono contra la direccion de la visita) y pasar una selfie con prueba de vida que Didit compara con la de su verificacion.
   Si la persona avisa que el tecnico llego (`manual_start`), esa es la salida cuando no hay senal o la selfie no pasa.
+- PIN de la visita: sea por el enlace o por el QR, el tecnico siempre escribe el PIN de 6 digitos que la persona ve en su pantalla
+  ("Mostrar PIN de la visita"). Sin PIN no se abre la selfie ni se activa "Iniciar trabajo". Compartirlo con quien no esta ahi es riesgo de la persona.
 """
 import base64
 import hashlib
@@ -53,10 +55,18 @@ def create(db: Session, ap: ServiceAppointment, now: datetime | None = None) -> 
         old.revoked_at = now  # un solo enlace vigente por visita
     fin = ap.ends_at or ap.starts_at or now
     token = secrets.token_urlsafe(24)
-    p = VisitPass(appointment_id=ap.id, token_hash=_h(token), expires_at=_utc(fin) + timedelta(hours=GRACIA_H))
+    p = VisitPass(appointment_id=ap.id, token_hash=_h(token), expires_at=_utc(fin) + timedelta(hours=GRACIA_H), pin=f"{secrets.randbelow(10**6):06d}")
     db.add(p); db.commit()
     url = f"{get_settings().app_url.rstrip('/')}/v/{token}"
-    return {"url": url, "qr": _qr(url), "expires_at": p.expires_at.isoformat()}
+    return {"url": url, "qr": _qr(url), "expires_at": p.expires_at.isoformat(), "pin": p.pin}
+
+
+def current_pin(db: Session, ap: ServiceAppointment) -> dict:
+    """Para la persona: el PIN del pase vigente de esta visita, para dictarselo al tecnico al llegar."""
+    p = db.scalar(select(VisitPass).where(VisitPass.appointment_id == ap.id, VisitPass.revoked_at.is_(None)).order_by(VisitPass.created_at.desc()))
+    if p is None or not p.pin or ap.started_at:
+        raise HTTPException(404, "Esta visita no tiene un PIN vigente. Crea el enlace para el técnico.")
+    return {"pin": p.pin}
 
 
 def state(db: Session, ap: ServiceAppointment) -> str | None:
@@ -140,12 +150,16 @@ def _llegada(p: VisitPass, ap: ServiceAppointment, now: datetime) -> dict:
         cara = "no_requerida"
     else:
         cara = "ok" if p.face_state == "aprobada" else (p.face_state or "pendiente")
-    return {"requiere_cerca": cerca != "no_requerida", "requiere_cara": cara != "no_requerida", "cerca": cerca, "cara": cara,
-            "intentos_agotados": bool(p.face_attempts >= s.visit_face_max_attempts and p.face_state != "aprobada")}
+    pin = "no_requerido" if not (s.visit_pin_required and p.pin) else ("ok" if p.pin_ok else "pendiente")
+    return {"requiere_cerca": cerca != "no_requerida", "requiere_cara": cara != "no_requerida", "requiere_pin": pin != "no_requerido", "cerca": cerca, "cara": cara, "pin": pin,
+            "intentos_agotados": bool(p.face_attempts >= s.visit_face_max_attempts and p.face_state != "aprobada"),
+            "pin_intentos_agotados": bool(pin == "pendiente" and p.pin_attempts >= s.visit_pin_max_attempts)}
 
 
 def _falta(p: VisitPass, ap: ServiceAppointment, now: datetime) -> str | None:
     ll = _llegada(p, ap, now)
+    if ll["pin"] == "pendiente":
+        return "Primero escribe el PIN de la visita. Te lo da quien te contrató."
     if ll["cerca"] in ("pendiente",):
         return "Primero confirma que estás en el domicilio."
     if ll["cara"] not in ("no_requerida", "ok"):
@@ -220,12 +234,33 @@ def _start_face(db: Session, p: VisitPass, ap: ServiceAppointment, token: str, n
         p.face_state = "aprobada"
 
 
+def check_pin(db: Session, token: str, key: str, pin: str, now: datetime | None = None) -> dict:
+    """El tecnico escribe el PIN que la persona le dicta. Con varios fallos se bloquea: hay que crear un enlace nuevo (y trae otro PIN)."""
+    now = now or datetime.now(timezone.utc)
+    p, ap = _authorized(db, token, key, now)
+    if ap.started_at or p.pin_ok or not p.pin or not get_settings().visit_pin_required:
+        return view(db, token, key, now)
+    maximo = get_settings().visit_pin_max_attempts
+    if p.pin_attempts >= maximo:
+        raise HTTPException(429, "Ya no quedan intentos. Pídele a quien te contrató un enlace nuevo.")
+    if not secrets.compare_digest(p.pin, "".join(ch for ch in (pin or "") if ch.isdigit())):
+        p.pin_attempts += 1
+        db.commit()
+        quedan = maximo - p.pin_attempts
+        raise HTTPException(422, "Ese PIN no es correcto. " + (f"Te quedan {quedan} intentos." if quedan > 1 else "Te queda 1 intento." if quedan == 1 else "Ya no quedan intentos. Pídele a quien te contrató un enlace nuevo."))
+    p.pin_ok = True
+    db.commit()
+    return view(db, token, key, now)
+
+
 def arrive(db: Session, token: str, key: str, lat: float | None, lng: float | None, accuracy: float | None = None, now: datetime | None = None) -> dict:
     """El tecnico dice que llego: se revisa la cercania y, si hace falta, se le da el enlace de la selfie. Devuelve la visita y, si toca, `verificar_url`."""
     now = now or datetime.now(timezone.utc)
     p, ap = _authorized(db, token, key, now)
     if ap.started_at:
         return view(db, token, key, now)
+    if _llegada(p, ap, now)["pin"] == "pendiente":
+        raise HTTPException(409, "Primero escribe el PIN de la visita. Te lo da quien te contrató.")
     if get_settings().visit_proximity_required:
         _check_near(db, p, ap, lat, lng, accuracy, now)
     if _face_applies(ap) and p.face_state != "aprobada":
@@ -299,8 +334,8 @@ def start(db: Session, token: str, key: str, now: datetime | None = None, tapped
             if offline:
                 payload["sin_conexion"] = True  # el telefono aviso despues: se anota que la hora es la del toque
             llegada = _llegada(p, ap, now)
-            if llegada["requiere_cerca"] or llegada["requiere_cara"]:
-                payload["llegada"] = {"cerca": llegada["cerca"], "cara": llegada["cara"]}
+            if llegada["requiere_cerca"] or llegada["requiere_cara"] or llegada["requiere_pin"]:
+                payload["llegada"] = {"cerca": llegada["cerca"], "cara": llegada["cara"], "pin": llegada["pin"]}
             db.add(AssetEvent(asset_id=req.asset_id, organization_id=req.organization_id, type="visita_iniciada", payload=payload))
         db.commit()
     return view(db, token, key, now)
