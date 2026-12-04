@@ -84,7 +84,7 @@ export function PaseDeVisita({ appointmentId, state, startedAt, tecnico, arrival
           <button type="button" className="mt-2 w-full text-center text-[13px] font-bold text-navy underline" disabled={busy} onClick={crear}>Crear un enlace nuevo</button>
         </div>
       )}
-      {state && (
+      {(state || pase) && (  // `state` viene de la solicitud y no se refresca al crear el enlace: por eso también cuenta `pase`
         <div className="mt-3 border-t border-navy/10 pt-3">
           {pinVisible ? (
             <>
