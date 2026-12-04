@@ -240,3 +240,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Al cotizar, la persona puede elegir a su técnico: se le pide 1 cotización (1 crédito) y luego se agenda igual que siempre, en nombre del cliente.
 - A los técnicos de confianza NO se les verifica identidad ni se les pide selfie de llegada (`source = "confianza"`). Si es línea normal, para confirmar la visita se les pide WhatsApp; si no lo dan, se cancela y se devuelven los créditos.
 - Migración 0027 (`trusted_providers`, `service_requests.trusted_provider_id`).
+
+## Versión visible (dic 2026)
+- La versión que ve la persona es `VERSION_APP` en `apps/web/lib/release.ts` (hoy 1.0), solo al final de "Mi casa". Se sube a mano al publicar algo importante. GitHub aún no tiene tags ni releases.
+- El commit sigue por dentro (`NEXT_PUBLIC_APP_VERSION`, ruta `/version`) solo para detectar versiones nuevas; ya no se muestra.

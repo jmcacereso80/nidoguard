@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import jsQR from "jsqr";
 import { parseNidoUrl } from "@/lib/nidoUrl";
-import { AppVersion } from "@/components/AppVersion";
 import { Icon } from "@/components/Icon";
 import { setPlateDraft } from "@/lib/plateDraft";
 
@@ -87,7 +86,6 @@ export default function Escanear() {
       <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#02264D]/80 to-transparent" />
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#02264D]/90 to-transparent" />
-      <AppVersion className="absolute inset-x-0 bottom-1 text-white/70" />
       <div className="absolute inset-x-0 top-0 mx-auto flex max-w-md items-center justify-between px-4 pt-6">
         <Link href="/inicio" aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full border border-white/30 bg-white/15 backdrop-blur-xl"><Icon name="x" size={20} /></Link>
         <h1 className="text-lg font-extrabold">Foto de la placa</h1>

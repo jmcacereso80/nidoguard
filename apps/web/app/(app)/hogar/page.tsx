@@ -4,6 +4,7 @@ import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { Chip } from "@/components/servicios/ui";
 import { useMe } from "@/components/useHome";
+import { AppVersion } from "@/components/AppVersion";
 import { InfoDatos } from "@/components/InfoDatos";
 import { useTecnicos } from "@/lib/trusted";
 import { iniciales, lineaDireccion, pendientes } from "@/lib/micasa";
@@ -89,6 +90,7 @@ export default function MiCasa() {
         <span className="flex-1"><span className="block text-[15px] font-extrabold">Mis técnicos de confianza</span><span className="block text-[12.5px] text-muted">{(tecnicos.data?.providers.length ?? 0) > 0 ? `${tecnicos.data?.providers.length} ${tecnicos.data?.providers.length === 1 ? "técnico guardado" : "técnicos guardados"}` : "Los que ya conoces: les pides cotización directo"}</span></span>
         <Icon name="chevron" size={18} stroke={2.4} />
       </Link>
+      <AppVersion className="mb-2 mt-6 text-muted/80" />
     </Shell>
   );
 }

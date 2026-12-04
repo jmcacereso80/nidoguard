@@ -1,0 +1,3 @@
+// Version que ve la persona (Mi casa). Se sube a mano al publicar algo importante: 1.0, 1.1, 2.0...
+// El commit sigue existiendo por dentro (NEXT_PUBLIC_APP_VERSION) solo para avisar cuando hay una version nueva.
+export const VERSION_APP = "1.0";
