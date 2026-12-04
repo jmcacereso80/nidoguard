@@ -26,7 +26,7 @@ def _equipo(equipment: str, extra: dict) -> str:
 
 def cotizar(seed: str, *, zone: str, service: str, equipment: str, symptom: str | None, extra: dict) -> str:
     detalle = f" Detalle: {scrub(symptom)[:160]}." if symptom else ""
-    cuerpo = f"Una familia en {zona(zone)} necesita: {service.rstrip('.')}. Equipo: {_equipo(equipment, extra)}.{detalle}"
+    cuerpo = f"Un cliente en {zona(zone)} necesita: {service.rstrip('.')}. Equipo: {_equipo(equipment, extra)}.{detalle}"
     pedir = ("¿Puede cotizarlo? Por favor indíquenos:\n"
              "1. Precio (o un rango) y qué incluye.\n"
              "2. Si cobra la revisión o la visita, y cuánto.\n"
@@ -52,7 +52,7 @@ def aclarar(kind: str) -> str:
 
 
 def cotizacion_registrada() -> str:
-    return "Gracias, ya quedó registrada su cotización. Si la familia la elige, le avisamos por este medio."
+    return "Gracias, ya quedó registrada su cotización. Si el cliente la elige, le avisamos por este medio."
 
 
 def sin_cotizacion() -> str:
@@ -62,8 +62,8 @@ def sin_cotizacion() -> str:
 def agendar(seed: str, *, price: str, when: str, nombre: str | None = None) -> str:
     precio = f" ({price})" if price else ""
     return _v(seed, [
-        f"Hola, buen día. Le escribimos de NidoGuard: la familia eligió su cotización{precio} y quiere la visita {when}. ¿Puede confirmarla? Si necesita otra fecha u hora, indíquenos cuál. {BAJA}",
-        f"Buen día. De NidoGuard: la familia aceptó su cotización{precio} y pide la visita {when}. ¿Nos confirma? Si no le acomoda, proponga otro día y hora. {BAJA}",
+        f"Hola, buen día. Le escribimos de NidoGuard: el cliente eligió su cotización{precio} y quiere la visita {when}. ¿Puede confirmarla? Si necesita otra fecha u hora, indíquenos cuál. {BAJA}",
+        f"Buen día. De NidoGuard: el cliente aceptó su cotización{precio} y pide la visita {when}. ¿Nos confirma? Si no le acomoda, proponga otro día y hora. {BAJA}",
     ])
 
 
@@ -76,13 +76,13 @@ def direccion(*, when: str, address: str | None, access: str | None, name: str |
     if name:
         partes.append(f"Le atenderá {name}.")
     if phone:
-        partes.append(f"Teléfono de la familia: {phone}.")
+        partes.append(f"Teléfono del cliente: {phone}.")
     partes.append("Al llegar, la persona le compartirá su pase de visita para iniciar el trabajo.")
     return " ".join(partes)
 
 
-def espera_familia() -> str:
-    return "Gracias. Le confirmamos en cuanto la familia responda a esa otra hora."
+def espera_cliente() -> str:
+    return "Gracias. Le confirmamos en cuanto el cliente responda a esa otra hora."
 
 
 def visita_no() -> str:
@@ -94,11 +94,11 @@ def recordatorio(*, when: str) -> str:
 
 
 def cancelar(*, when: str) -> str:
-    return f"Hola, le avisamos que la familia canceló la visita de {when}. Disculpe las molestias y gracias."
+    return f"Hola, le avisamos que el cliente canceló la visita de {when}. Disculpe las molestias y gracias."
 
 
 def cierre() -> str:
-    return "Gracias por responder. La familia ya recibió las cotizaciones que necesitaba, así que por esta vez no hará falta la suya. Esperamos poder contar con usted en otra ocasión."
+    return "Gracias por responder. El cliente ya recibió las cotizaciones que necesitaba, así que por esta vez no hará falta la suya. Esperamos poder contar con usted en otra ocasión."
 
 
 def baja_confirmada() -> str:

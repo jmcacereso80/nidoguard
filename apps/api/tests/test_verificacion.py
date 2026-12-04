@@ -226,7 +226,7 @@ def test_numero_dado_en_la_llamada_recibe_el_enlace_por_whatsapp(vf, db, monkeyp
     assert v.state == "enviada" and v.channel == "whatsapp"  # el numero que ya teniamos del tecnico
     m = db.scalar(select(WhatsappMessage).where(WhatsappMessage.kind == "verificacion", WhatsappMessage.phone_e164 == v.contact_e164).order_by(WhatsappMessage.created_at.desc()))
     assert m is not None and "BAJA" in m.body and v.session_id in m.body and m.cold is True  # a un numero que dio en llamada es primer mensaje
-    assert "Gabriel Mancera" not in m.body  # el mensaje nunca lleva la direccion de la familia
+    assert "Gabriel Mancera" not in m.body  # el mensaje nunca lleva la direccion del cliente
 
 
 def test_set_contact_valida_el_numero_y_manda_el_enlace(vf, db, monkeypatch):

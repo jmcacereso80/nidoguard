@@ -62,7 +62,7 @@ def trust(db: Session, provider_id) -> dict:
 
 # ------------------------------------------------------------------ textos
 def link_text(url: str) -> str:
-    return ("Hola, soy el asistente de NidoGuard. Para confirmar la visita de una familia necesitamos verificar tu identidad: son 2 minutos, "
+    return ("Hola, soy el asistente de NidoGuard. Para confirmar la visita de un cliente necesitamos verificar tu identidad: son 2 minutos, "
             f"con tu INE, pasaporte o licencia de conducir y una selfie, y se hace una sola vez. Entra aquí: {url}\n{BAJA}")
 
 

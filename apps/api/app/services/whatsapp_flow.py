@@ -214,7 +214,7 @@ def _read_appointment(db, req, call, number, pid, extractor, today) -> str:
             when=spoken.when(ap.starts_at.astimezone(MX)), address=x.get("direccion"), access=x.get("acceso"), name=x.get("nombre"), phone=x.get("telefono_cliente")), pid)
         return "confirmada"
     if ap.status == "por_reprogramar":
-        _reply(db, call, number, "gracias", texts.espera_familia(), pid)
+        _reply(db, call, number, "gracias", texts.espera_cliente(), pid)
         return "propone_otra"
     _reply(db, call, number, "gracias", texts.visita_no(), pid)
     return "rechaza"
