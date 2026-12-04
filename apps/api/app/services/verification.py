@@ -94,6 +94,8 @@ def hold(db: Session, req: ServiceRequest, ap: ServiceAppointment, call=None, co
             number, source = to_e164_mx(contact), "llamada"
         if number:
             _set_contact(v, number, source, "whatsapp")
+            if source == "llamada":
+                _mark_whatsapp(p, number)  # lo dicto en la llamada: desde ahora es tecnico de WhatsApp
     db.flush()
     if v.contact_e164 and v.state == "esperando_contacto":
         send(db, v, p, call)
@@ -104,12 +106,21 @@ def _set_contact(v: ProviderVerification, number: str, source: str, channel: str
     v.contact_e164, v.contact_source, v.channel, v.contact_at = number, source, channel, _now()
 
 
+def _mark_whatsapp(p: ServiceProvider | None, number: str) -> None:
+    """El tecnico nos dio su WhatsApp: ese es su canal desde ahora (el telefono de llamadas no se toca). Las llamadas quedan solo de respaldo."""
+    if p is None or not number:
+        return
+    p.whatsapp_e164, p.whatsapp_source_url, p.whatsapp_checked_at = number, "dictado por el tecnico en la llamada", _now()
+
+
 def set_contact(db: Session, v: ProviderVerification, number: str, source: str = "llamada", channel: str = "whatsapp") -> bool:
     """El tecnico dio un numero (WhatsApp o mensaje de texto) para recibir el enlace. Devuelve False si no es un numero valido."""
     n = to_e164_mx(number)
     if not n or v.state in FINAL_STATES:
         return False
     _set_contact(v, n, source, channel if channel in ("whatsapp", "sms") else "whatsapp")
+    if v.channel == "whatsapp" and source != "whatsapp":
+        _mark_whatsapp(db.get(ServiceProvider, v.provider_id), n)
     if v.state == "esperando_contacto":
         send(db, v, db.get(ServiceProvider, v.provider_id), None)
     return True
@@ -160,6 +171,12 @@ def _release(db: Session, v: ProviderVerification) -> None:
         return
     ap.status, ap.address_shared_at = "confirmada", _now()
     req = db.get(ServiceRequest, ap.request_id)
+    p = db.get(ServiceProvider, v.provider_id)
+    if p is not None and p.whatsapp_e164 and not p.do_not_call and whatsapp.enabled() and whatsapp.allowed(p.whatsapp_e164)[0]:
+        from . import spoken, whatsapp_texts
+        from zoneinfo import ZoneInfo
+        when = spoken.when(ap.starts_at.astimezone(ZoneInfo("America/Mexico_City")))
+        whatsapp.queue(db, None, p.whatsapp_e164, "visita_ok", whatsapp_texts.visita_confirmada(when=when), provider_id=p.id)  # desde aqui todo sigue por WhatsApp
     from . import email_triggers
     email_triggers.sync(db, req)
 

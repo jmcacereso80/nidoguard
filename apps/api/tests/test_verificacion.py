@@ -293,3 +293,100 @@ def test_quitar_el_sello_deja_al_tecnico_como_nuevo_para_repetir_la_prueba(vf, d
     assert not verification.is_valid(p) and p.verified_first_name is None
     assert verification.trust(db, p.id)["verified"] is False
     assert fila(db, vista["appointment"]["id"]).state == "vencida"
+
+
+# ------------------------------------------------------------------ WhatsApp dictado en la llamada
+def test_whatsapp_dictado_en_la_llamada_marca_al_tecnico_como_de_whatsapp(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    p = db.get(ServiceProvider, v.provider_id)
+    telefono = p.phone_e164
+    p.whatsapp_e164 = None
+    db.commit()
+    assert verification.set_contact(db, v, "55 9988 7766", source="llamada", channel="whatsapp") is True
+    db.commit()
+    db.expire_all()
+    p = db.get(ServiceProvider, v.provider_id)
+    assert p.whatsapp_e164 == "+525599887766"  # su canal desde ahora
+    assert p.phone_e164 == telefono  # el telefono de llamadas no se pisa
+    assert p.whatsapp_source_url and p.whatsapp_checked_at is not None
+
+
+def test_un_numero_de_mensaje_de_texto_no_lo_marca_como_de_whatsapp(vf, db, monkeypatch):
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    p = db.get(ServiceProvider, v.provider_id)
+    p.whatsapp_e164 = None
+    db.commit()
+    assert verification.set_contact(db, v, "55 9988 7766", channel="sms") is True
+    db.commit()
+    db.expire_all()
+    assert db.get(ServiceProvider, v.provider_id).whatsapp_e164 is None
+
+
+def test_al_aprobar_se_le_confirma_la_visita_por_whatsapp(vf, db, monkeypatch):
+    c, tokens = vf
+    s = get_settings()
+    for k, val in dict(whatsapp_enabled=True, whatsapp_provider="fake", whatsapp_allowlist="", whatsapp_gap_min_s=0, whatsapp_gap_max_s=0).items():
+        monkeypatch.setattr(s, k, val)
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    p = db.get(ServiceProvider, v.provider_id)
+    p.whatsapp_e164 = "+525599887766"
+    db.commit()
+    assert aviso(c, v).status_code == 200
+    db.expire_all()
+    m = db.scalar(select(WhatsappMessage).where(WhatsappMessage.kind == "visita_ok", WhatsappMessage.phone_e164 == "+525599887766"))
+    assert m is not None and "confirmada" in m.body and "BAJA" in m.body
+    assert "Gabriel Mancera" not in m.body  # nunca lleva la direccion
+
+
+def test_la_llamada_de_agenda_pide_whatsapp_y_no_lleva_la_direccion_si_el_tecnico_no_esta_verificado(vf, db, monkeypatch):
+    from app.models import ServiceCall
+    from app.services import call_results, retell
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    from app.models import ServiceRequest
+    ap = db.get(ServiceAppointment, uuid.UUID(vista["appointment"]["id"]))
+    call = ServiceCall(request_id=ap.request_id, provider_id=ap.provider_id, purpose="agendar", label="Técnico", status="en_cola", channel="telefono")
+    db.add(call)
+    db.commit()
+    req = db.get(ServiceRequest, ap.request_id)
+    ctx, _ = call_results._ctx(db, req, call)
+    v = retell.dynamic_variables(ctx)
+    assert v["pedir_whatsapp"] == "si"
+    assert not any(k in v for k in ("direccion", "nombre", "telefono_cliente", "acceso"))
+    p = db.get(ServiceProvider, call.provider_id)
+    verification.revoke(db, p)
+    from datetime import datetime as _d
+    p.verified_at, p.verified_until = _d.now(timezone.utc), _d.now(timezone.utc) + timedelta(days=100)  # ya verificado: se comporta como siempre
+    db.commit()
+    ctx, _ = call_results._ctx(db, req, call)
+    v = retell.dynamic_variables(ctx)
+    assert v["pedir_whatsapp"] == "no" and v.get("direccion")
+
+
+def test_las_demas_llamadas_siempre_llevan_pedir_whatsapp_no():
+    from app.services.retell import dynamic_variables
+    from app.services.voice import CallContext
+    for kind in ("cotizar", "recordatorio", "cancelar", "fabricante"):
+        assert dynamic_variables(CallContext(kind=kind, service="x", equipment="y", symptom=None, urgency=None, zone="z", extra={}))["pedir_whatsapp"] == "no"
+
+
+def test_el_resultado_de_la_llamada_con_numero_dictado_lo_guarda_como_su_whatsapp(vf, db, monkeypatch):
+    from app.models import ServiceRequest
+    c, tokens = vf
+    r, vista = pedir_visita(c, db, tokens, monkeypatch)
+    v = fila(db, vista["appointment"]["id"])
+    ap = db.get(ServiceAppointment, v.appointment_id)
+    p = db.get(ServiceProvider, v.provider_id)
+    p.whatsapp_e164 = None
+    v.contact_e164 = None
+    db.commit()
+    assert verification.hold(db, db.get(ServiceRequest, ap.request_id), ap, None, "55 1122 3344") is True  # lo que pasa al terminar la llamada de agenda
+    db.commit()
+    db.expire_all()
+    assert db.get(ServiceProvider, v.provider_id).whatsapp_e164 == "+525511223344"
+    assert fila(db, vista["appointment"]["id"]).contact_source == "llamada"

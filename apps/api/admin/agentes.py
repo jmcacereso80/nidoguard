@@ -57,8 +57,15 @@ REGLAS_AGENDA = """
 Aplican SOLO cuando {{tipo}} es agendar o recordatorio. Si es cotizar o cancelar, ignora todo este bloque.
 - Si {{tipo}} es recordatorio: solo recuérdale la visita de {{franja_elegida}}, pregunta si sigue en pie y despídete. NO dictes dirección ni datos del cliente.
 - Si {{tipo}} es agendar: la visita YA está acordada: el técnico dio esa disponibilidad al cotizar y el cliente la eligió. NO preguntes si puede ir. Di algo como: "Le llamo para dejar confirmada la visita que usted ofreció, {{franja_elegida}}, por {{precio}}."
+- Si {{tipo}} es agendar y {{pedir_whatsapp}} es "si": este técnico todavía no está verificado y la dirección NO se dicta en la llamada. Ignora el ORDEN OBLIGATORIO de más abajo y sigue SOLO esto, paso por paso:
+  Paso A: confirma la visita y pide la hora aproximada de llegada y el nombre de quien irá. Espera la respuesta.
+  Paso B: di: "Para dejar confirmada la visita necesito su número de WhatsApp. Por ahí le llega una verificación rápida de identidad y le seguimos escribiendo." Pregunta: "¿Cuál es su WhatsApp?". Espera.
+  Paso C: repite el número dígito por dígito, en grupos de tres o cuatro, y pregunta: "¿Es correcto?". Si lo corrige, repítelo otra vez hasta que diga que sí. Si dicta menos de diez dígitos, pídele el número completo con lada.
+  Paso D: explica en una o dos frases: "Le llegará un mensaje por WhatsApp con un enlace para verificarse con una foto de su rostro y un documento. Al terminar, la visita queda confirmada y todo lo demás le llega por ahí." Pregunta si tiene dudas y despídete. NO dictes dirección, nombre del cliente ni teléfono del cliente: no los tienes.
+  Si dice que no usa WhatsApp o no quiere darlo: explica con amabilidad que sin WhatsApp no puede tomar este trabajo, que no hay problema, agradece su tiempo y despídete. No insistas más de una vez.
+- Si {{pedir_whatsapp}} es "no" (o {{tipo}} es recordatorio): NO pidas WhatsApp y sigue el orden de abajo.
 - Pide solo la hora aproximada de llegada y el nombre de la persona que irá.
-- ORDEN OBLIGATORIO para la cita, paso por paso, sin saltarte ninguno:
+- ORDEN OBLIGATORIO para la cita, paso por paso, sin saltarte ninguno (solo cuando {{pedir_whatsapp}} es "no"):
   Paso 1: confirma la visita y pide la hora aproximada y el nombre de quien irá. Espera la respuesta.
   Paso 2: pregunta EXACTAMENTE "¿Tiene dónde anotar o lo espero?" y NO digas nada más. Espera la respuesta.
   Paso 3: si dice que sí, espera en silencio hasta que diga que está listo. Si dice que no, di "Sin prisa, aquí lo espero" y vuelve a preguntar cuando regrese.
@@ -164,6 +171,7 @@ def crear_agente(rol: str, aplicar: bool):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("cmd", choices=["ajustar", "crear-cita", "crear-cancelacion", "crear-agenda"]); ap.add_argument("--aplicar", action="store_true")
+    ap.add_argument("--solo", choices=["cita"], help="toca solo el guion del agente de agenda (RETELL_AGENT_ID_AGENDA); los demas agentes quedan como estan")
     a = ap.parse_args()
     if a.cmd in ("crear-cita", "crear-agenda"):
         return crear_agente("cita", a.aplicar)
@@ -173,6 +181,10 @@ def main():
     if not s.retell_api_key:
         raise SystemExit("Falta RETELL_API_KEY en el .env.")
     ids = {x for x in (s.retell_agent_id, s.retell_agent_id_fabricante, s.retell_agent_id_agenda, s.retell_agent_id_cancelar) if x}
+    if a.solo == "cita":
+        if not s.retell_agent_id_agenda or s.retell_agent_id_agenda == s.retell_agent_id:
+            raise SystemExit("No hay un agente de agenda propio (RETELL_AGENT_ID_AGENDA distinto del cotizador): con --solo cita no toco el cotizador.")
+        ids = {s.retell_agent_id_agenda}
     if not ids:
         raise SystemExit("No hay ningún RETELL_AGENT_ID en el .env.")
     h = {"Authorization": f"Bearer {s.retell_api_key}"}
@@ -195,7 +207,8 @@ def main():
             print("  Este agente no usa Retell LLM: agrega las reglas de voz a mano (están en admin/agentes.py).")
         if not a.aplicar:
             continue
-        httpx.patch(f"{API}/update-agent/{aid}", json=AJUSTES, headers=h, timeout=20).raise_for_status()
+        if a.solo != "cita":  # con --solo cita no se cambia ningun ajuste de voz: solo el guion
+            httpx.patch(f"{API}/update-agent/{aid}", json=AJUSTES, headers=h, timeout=20).raise_for_status()
         if llm_id:
             orig = prompt or ""
             nuevo = componer(rol_de(aid, s), limpiar(orig), s)

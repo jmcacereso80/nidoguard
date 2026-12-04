@@ -72,14 +72,18 @@ def _ctx(db: Session, req: ServiceRequest, call: ServiceCall) -> tuple[CallConte
         q = db.get(ServiceQuote, ap.quote_id) if ap and ap.quote_id else None
         extra = {"precio": _money(q) if q else "", "franja_elegida": _slot_text(ap.requested_slot if ap else None), **_equipo_datos(db, req)}
         if call.purpose == "agendar":  # la direccion exacta y el nombre de pila solo salen aqui, despues de que la persona eligio
-            prop = db.get(Property, req.property_id) if req.property_id else None
-            user = db.get(User, req.created_by) if req.created_by else None
-            extra["direccion"] = prop.address if prop else None
-            extra["nombre"] = given_name(user)
-            if ap and ap.access_notes:
-                extra["acceso"] = ap.access_notes
-            if ap and ap.share_phone and user and user.phone_e164:
-                extra["telefono_cliente"] = user.phone_e164
+            from . import verification
+            if verification.needs(p):  # sin sello vigente: en la llamada solo se pide su WhatsApp; la direccion no se dicta hasta que se verifique
+                extra["pedir_whatsapp"] = "si"
+            else:
+                prop = db.get(Property, req.property_id) if req.property_id else None
+                user = db.get(User, req.created_by) if req.created_by else None
+                extra["direccion"] = prop.address if prop else None
+                extra["nombre"] = given_name(user)
+                if ap and ap.access_notes:
+                    extra["acceso"] = ap.access_notes
+                if ap and ap.share_phone and user and user.phone_e164:
+                    extra["telefono_cliente"] = user.phone_e164
         else:
             extra["franja_elegida"] = spoken.when(ap.starts_at.astimezone(MX)) if ap and ap.starts_at else ""
         return CallContext(kind=call.purpose, service=q.scope_quoted if q else req.scope_text, equipment=req.equipment_label or "equipo", symptom=req.symptom if call.purpose == "agendar" else None,

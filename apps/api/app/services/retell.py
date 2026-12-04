@@ -54,6 +54,7 @@ def dynamic_variables(ctx: CallContext) -> dict[str, str]:
          "urgencia": ctx.urgency or "", "zona": ctx.zone, "negocio": ctx.business_name or ""}
     if ctx.kind in ("cotizar", "agendar", "recordatorio"):  # el agente siempre ve estos dos datos; si faltan, lo dice y no inventa
         v["marca"], v["modelo"] = "sin dato", "sin dato"
+    v["pedir_whatsapp"] = "si" if ctx.extra.get("pedir_whatsapp") == "si" else "no"  # el agente de agenda pide el WhatsApp solo si falta verificar al tecnico
     franja = str(ctx.extra.get("franja_elegida") or "la fecha acordada")
     saludos = {"agendar": f"Hola, buen día. Le llamo de NidoGuard para dejar confirmada la visita que usted ofreció, {franja}. ¿Tiene un momento?",
                "recordatorio": f"Hola, buen día. Le llamo de NidoGuard para recordarle la visita de {franja}. ¿Tiene un momento?",
