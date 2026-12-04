@@ -90,6 +90,7 @@ export default function MiCasa() {
         <span className="flex-1"><span className="block text-[15px] font-extrabold">Mis técnicos de confianza</span><span className="block text-[12.5px] text-muted">{(tecnicos.data?.providers.length ?? 0) > 0 ? `${tecnicos.data?.providers.length} ${tecnicos.data?.providers.length === 1 ? "técnico guardado" : "técnicos guardados"}` : "Los que ya conoces: les pides cotización directo"}</span></span>
         <Icon name="chevron" size={18} stroke={2.4} />
       </Link>
+      <Link href="/inicio?tutorial=1" className="mt-4 flex min-h-11 items-center justify-center gap-2 text-[14px] font-extrabold text-navy underline"><Icon name="info" size={17} stroke={2.2} />Ver el tutorial otra vez</Link>
       <AppVersion className="mb-2 mt-6 text-muted/80" />
     </Shell>
   );

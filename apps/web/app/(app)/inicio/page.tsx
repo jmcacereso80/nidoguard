@@ -9,6 +9,7 @@ import { CreateHome } from "@/components/CreateHome";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { AyudaCapu } from "@/components/AyudaCapu";
+import { Tutorial } from "@/components/Tutorial";
 import { InstalarApp } from "@/components/InstalarApp";
 import { useMe } from "@/components/useHome";
 import { Asset, Space, useApi } from "@/lib/api";
@@ -49,6 +50,7 @@ export default function Inicio() {
   if (assets.isSuccess && list.length === 0) {
     return (
       <main className="mx-auto w-full max-w-md px-4 pb-32 pt-6">
+        <Tutorial />
         {top}{pill}
         <div className="g mt-4 flex flex-col items-center rounded-[34px] px-6 py-8 text-center">
           <span className="grid h-28 w-28 place-items-center rounded-full bg-white/70"><Logo size={64} /></span>
@@ -70,6 +72,7 @@ export default function Inicio() {
   list.forEach((a) => a.space_id && counts.set(a.space_id, (counts.get(a.space_id) ?? 0) + 1));
   return (
     <main className="mx-auto w-full max-w-md px-4 pb-32 pt-6">
+      <Tutorial />
       {top}{pill}
       <div className="mt-5">
         <h2 className="text-[32px] font-extrabold leading-[1.1] tracking-[-0.8px]">Cuida lo tuyo.</h2>
