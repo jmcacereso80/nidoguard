@@ -39,6 +39,8 @@ def is_valid(p: ServiceProvider, now: datetime | None = None) -> bool:
 
 
 def needs(p: ServiceProvider | None, now: datetime | None = None) -> bool:
+    if p is not None and p.source == "confianza":
+        return False  # lo trajo la persona: no se le verifica la identidad
     return bool(enabled() and p is not None and not is_valid(p, now))
 
 
@@ -53,11 +55,15 @@ def for_appointment(db: Session, ap: ServiceAppointment) -> ProviderVerification
 
 def trust(db: Session, provider_id) -> dict:
     """Lo que se le muestra a la persona de cada cotizacion: si el tecnico ya esta verificado o si trabaja por primera vez."""
-    if not enabled() or provider_id is None:
-        return {"verified": False, "first_time": False}
+    if provider_id is None:
+        return {"verified": False, "first_time": False, "trusted": False}
     p = db.get(ServiceProvider, provider_id)
+    if p is not None and p.source == "confianza":
+        return {"verified": False, "first_time": False, "trusted": True, "name": p.name}
+    if not enabled():
+        return {"verified": False, "first_time": False, "trusted": False}
     ok = bool(p and is_valid(p))
-    return {"verified": ok, "first_time": (not ok) and first_time(db, provider_id)}
+    return {"verified": ok, "first_time": (not ok) and first_time(db, provider_id), "trusted": False}
 
 
 # ------------------------------------------------------------------ textos

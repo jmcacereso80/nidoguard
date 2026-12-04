@@ -13,9 +13,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..models import (Space, User, AssetEvent, CareTask, Consent, EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider,
+from ..models import (Space, TrustedProvider, User, AssetEvent, CareTask, Consent, EquipmentAsset, Property, ServiceAppointment, ServiceCall, ServiceProvider,
                       ServiceQuote, ServiceRequest, Warranty)
-from . import billing, provider_ranking, call_results, email_triggers, safety, service_contacts, verification, visit_pass, whatsapp_finder, whatsapp_flow
+from . import billing, provider_ranking, call_results, email_triggers, safety, service_contacts, trusted, verification, visit_pass, whatsapp_finder, whatsapp_flow
 from .manufacturers import candidate_line, verified_line
 from .providers import SPECIALTIES, candidates, ensure_directory, get_source, specialty_for, to_e164_mx
 from .scope import ScopeWriter
@@ -124,7 +124,7 @@ def wait_hours_of(req: ServiceRequest) -> int:
 
 
 def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: VoiceCaller, phone: str | None = None, target_quotes: int | None = None,
-          max_wait_hours: int | None = None) -> ServiceRequest:
+          max_wait_hours: int | None = None, trusted_id=None) -> ServiceRequest:
     if req.status != "borrador":
         raise HTTPException(409, "Esta solicitud ya está en marcha.")
     if req.safety_alert and not req.safety_acknowledged:
@@ -135,6 +135,12 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
         raise HTTPException(422, "Falta decir qué vamos a cotizar.")
     if req.route == "fabricante":
         return _start_manufacturer(db, req, user, org, voice, phone)
+    tp = None
+    if trusted_id is not None:
+        tp = trusted.get(db, org, trusted_id)
+        if not trusted.handles(tp, req.asset_id):
+            raise HTTPException(422, "Ese técnico no atiende este equipo.")
+        target_quotes = 1  # se le pide cotizacion solo a el: cuesta 1 credito
     if target_quotes is not None:
         if target_quotes not in provider_ranking.TARGETS:
             raise HTTPException(422, "Elige 1, 3 o 5 cotizaciones.")
@@ -151,12 +157,27 @@ def start(db: Session, req: ServiceRequest, user, org, consent: bool, voice: Voi
     _consent(db, user, org, req, "llamar_en_su_nombre")
     req.zone_city, req.zone_colony, req.lat, req.lng, req.radius_km = prop.city, prop.colony, prop.lat, prop.lng, prop.search_radius_km
     req.status, req.started_at = "buscando", utcnow()
-    ensure_directory(db, prop.city or "Ciudad de México", spec, get_source())
-    _queue_calls(db, req, voice, spec)
+    if tp is not None:
+        req.trusted_provider_id = tp.id
+        _queue_trusted(db, req, voice, tp)  # sin buscar a nadie mas
+    else:
+        ensure_directory(db, prop.city or "Ciudad de México", spec, get_source())
+        _queue_calls(db, req, voice, spec)
     _dispatch(db, req, voice)
     email_triggers.request_started(db, req)
     db.commit()
     return req
+
+
+def _queue_trusted(db: Session, req: ServiceRequest, voice: VoiceCaller, tp) -> None:
+    """Una sola llamada o mensaje: al tecnico de confianza que eligio la persona (por WhatsApp si lo marco asi, si no por telefono)."""
+    p = db.get(ServiceProvider, tp.provider_id)
+    call = ServiceCall(request_id=req.id, provider_id=p.id, purpose="cotizar", label="Técnico 1", channel=whatsapp_flow.pick_channel(db, p, req.id))
+    db.add(call)
+    voice.place(db, call, CallContext(kind="cotizar", service=req.scope_text, equipment=req.equipment_label or "equipo",
+                                      symptom=req.symptom, urgency=req.urgency,
+                                      zone=", ".join(x for x in [req.zone_colony, req.zone_city] if x),
+                                      business_name=p.name, extra={"slot": 0, "confianza": True}))
 
 
 def _queue_calls(db: Session, req: ServiceRequest, voice: VoiceCaller, spec: str) -> int:
@@ -191,6 +212,7 @@ def expand(db: Session, req: ServiceRequest, voice: VoiceCaller) -> ServiceReque
     if req.status not in ("sin_respuesta", "lista", "buscando") or req.route != "tecnico":
         raise HTTPException(409, "Esta solicitud no se puede ampliar.")
     req.radius_km = 25
+    req.trusted_provider_id = None  # si pide buscar a otros, ya no es solo su tecnico de confianza
     spec = req.specialty if req.specialty in SPECIALTIES else "electrodomesticos"
     ensure_directory(db, req.zone_city or "Ciudad de México", spec, get_source())
     billing.hold_to_target(db, org_of(db, req), req)
@@ -459,7 +481,7 @@ def _tags(quotes: list[ServiceQuote]) -> dict[uuid.UUID, list[str]]:
 
 def quote_out(q: ServiceQuote, tags: list[str] | None = None, trust: dict | None = None) -> dict:
     trust = trust or {}
-    return {"verified": bool(trust.get("verified")), "first_time": bool(trust.get("first_time")), "id": str(q.id), "label": q.label, "rating": q.rating, "reviews": q.reviews, "distance_km": q.distance_km,
+    return {"verified": bool(trust.get("verified")), "first_time": bool(trust.get("first_time")), "trusted": bool(trust.get("trusted")), "trusted_name": trust.get("name") if trust.get("trusted") else None, "id": str(q.id), "label": q.label, "rating": q.rating, "reviews": q.reviews, "distance_km": q.distance_km,
             "scope_quoted": q.scope_quoted, "includes": q.includes, "excludes": q.excludes,
             "price_min": q.price_min, "price_max": q.price_max, "price_type": q.price_type, "visit_fee": q.visit_fee,
             "availability": q.availability, "warranty_days": q.warranty_days, "invoice": q.invoice,
@@ -547,6 +569,7 @@ def request_out(db: Session, req: ServiceRequest, detail: bool = True) -> dict:
         "created_at": req.created_at.isoformat(), "quote_count": len(quotes),
         "credit_returned": req.status == "sin_respuesta" and billing.unverified_refund_pending(db, req),  # el tecnico no pudo verificarse y el credito regreso al saldo
         "resumes_at": (lambda t: t.isoformat() if t else None)(call_results.resumes_at(db, req, get_settings().voice)),
+        "trusted_provider": (lambda t: {"id": str(t.id), "name": t.name} if t else None)(db.get(TrustedProvider, req.trusted_provider_id) if req.trusted_provider_id else None),
         "appointment": appointment_out(db, ap) if ap else None,
         "manufacturer": _manufacturer_out(db, req, prop) if req.route == "fabricante" else None,
     }

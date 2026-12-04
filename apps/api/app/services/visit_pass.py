@@ -19,10 +19,10 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from ..config import get_settings
-from ..models import AssetEvent, EquipmentAsset, Property, ProviderVerification, ServiceAppointment, ServiceRequest, VisitPass
+from ..models import AssetEvent, EquipmentAsset, Property, ProviderVerification, ServiceAppointment, ServiceProvider, ServiceRequest, VisitPass
 from . import didit
 from .providers import distance_km
 
@@ -135,7 +135,11 @@ def view(db: Session, token: str, key: str, now: datetime | None = None) -> dict
 # ------------------------------------------------------------------ llegada verificada
 def _face_applies(ap: ServiceAppointment) -> bool:
     """La cara se compara con la de un tecnico de NidoGuard; si la visita es de alguien que la persona trajo, no hay con que comparar."""
-    return bool(get_settings().visit_face_required and ap.provider_id is not None)
+    if not (get_settings().visit_face_required and ap.provider_id is not None):
+        return False
+    db = object_session(ap)
+    p = db.get(ServiceProvider, ap.provider_id) if db is not None else None
+    return not (p is not None and p.source == "confianza")  # el tecnico de confianza lo trajo la persona: sin selfie
 
 
 def _near_fresh(p: VisitPass, now: datetime) -> bool:

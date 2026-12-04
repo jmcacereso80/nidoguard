@@ -35,6 +35,11 @@ def cotizar(seed: str, *, zone: str, service: str, equipment: str, symptom: str 
              "4. Si da factura.\n"
              "5. Qué formas de pago acepta.\n"
              "6. Qué días y horarios podría ir.")
+    if extra.get("confianza"):  # lo agrego la propia persona como tecnico de confianza: no se le escribe "por su sitio"
+        return _v(seed, [
+            f"Hola, buen día. Le escribe el asistente de NidoGuard, {PLATAFORMA}: un cliente suyo lo tiene como técnico de confianza y le pide una cotización. {cuerpo}\n\n{pedir}\n\n{BAJA}",
+            f"Buen día. Del asistente de NidoGuard, {PLATAFORMA}: un cliente que confía en usted le solicita una cotización. {cuerpo}\n\n{pedir}\n\n{BAJA}",
+        ])
     return _v(seed, [
         f"Hola, buen día. Le escribe el asistente de NidoGuard, {PLATAFORMA}: vimos en su sitio que atienden por WhatsApp. {cuerpo}\n\n{pedir}\n\n{BAJA}",
         f"Hola, buen día. Soy el asistente de NidoGuard, {PLATAFORMA}, y le escribo a este WhatsApp porque aparece en su sitio como medio de contacto. {cuerpo}\n\n{pedir}\n\n{BAJA}",

@@ -234,3 +234,9 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Búsqueda de técnicos real (Google Maps vía Apify): `PROVIDER_SOURCE=apify`. Con la búsqueda real nunca se llama a técnicos inventados (`source = fake`).
 - Se quitan las listas de números permitidos (llamadas, WhatsApp y correos): vacío = todos.
 - Horario de llamadas con `CALLS_WINDOW_ENABLED=true`: lunes a viernes 9:00–19:00, sábado 9:00–17:00, domingo 9:00–14:00 (hora de México).
+
+## Técnicos de confianza (dic 2026)
+- "Mi casa": la pantalla "Quién ve mis datos" pasa a ser solo un icono de info (modal corto). Nueva pantalla `/hogar/tecnicos`: hasta 10 técnicos con nombre, teléfono, WhatsApp o línea normal y equipos que atiende (sin equipos = todos).
+- Al cotizar, la persona puede elegir a su técnico: se le pide 1 cotización (1 crédito) y luego se agenda igual que siempre, en nombre del cliente.
+- A los técnicos de confianza NO se les verifica identidad ni se les pide selfie de llegada (`source = "confianza"`). Si es línea normal, para confirmar la visita se les pide WhatsApp; si no lo dan, se cancela y se devuelven los créditos.
+- Migración 0027 (`trusted_providers`, `service_requests.trusted_provider_id`).

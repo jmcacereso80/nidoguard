@@ -38,6 +38,7 @@ class StartIn(BaseModel):
     phone: str | None = Field(default=None, max_length=30)  # solo para la ruta del fabricante
     target_quotes: int | None = None  # 1, 3 o 5; si no viene se queda en 5
     max_wait_hours: int | None = Field(default=None, ge=1, le=72)  # horas que la persona espera cotizaciones; si no viene, 24
+    trusted_provider_id: uuid.UUID | None = None  # pedir la cotizacion solo a este tecnico de confianza (1 credito)
 
 
 class ScheduleIn(BaseModel):
@@ -196,7 +197,7 @@ def ack_safety(request_id: uuid.UUID, org: Organization = Depends(current_org), 
 def start(request_id: uuid.UUID, body: StartIn, user: User = Depends(current_user), org: Organization = Depends(current_org),
           db: Session = Depends(get_db), voice: VoiceCaller = Depends(get_voice)):
     r = _req(db, org, request_id, advance=False)
-    F.start(db, r, user, org, body.consent, voice, body.phone, body.target_quotes, body.max_wait_hours)
+    F.start(db, r, user, org, body.consent, voice, body.phone, body.target_quotes, body.max_wait_hours, body.trusted_provider_id)
     return F.request_out(db, r)
 
 

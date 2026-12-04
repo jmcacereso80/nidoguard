@@ -36,7 +36,7 @@ function Form() {
           <p className="mx-2 mt-1.5 text-[12.5px] leading-snug text-muted">Es el de tu cuenta. Para cambiarlo, escríbenos.</p></div>
       </div>
       <div className="g mt-5 flex items-start gap-3 rounded-[26px] p-3.5"><span className="mt-0.5 text-navy"><Icon name="eye" size={20} /></span>
-        <p className="text-[13.5px] leading-snug">Así te ve un técnico: <b>“{f.first_name.trim().split(" ")[0] || "tu nombre"}”</b>. Tus apellidos solo los usa el fabricante cuando agenda una cita de garantía. <a href="/hogar/privacidad" className="font-extrabold underline">Ver quién ve qué</a></p></div>
+        <p className="text-[13.5px] leading-snug">Así te ve un técnico: <b>“{f.first_name.trim().split(" ")[0] || "tu nombre"}”</b>. Tus apellidos solo los usa el fabricante cuando agenda una cita de garantía.</p></div>
       <ErrorNote text={guardar.isError ? (guardar.error as Error).message : null} />
       <button type="button" className="btn mt-5 w-full" disabled={!f.first_name.trim() || guardar.isPending} onClick={() => guardar.mutate()}><Icon name="check" size={20} stroke={2.2} />{guardar.isPending ? "Guardando…" : "Guardar mis datos"}</button>
       <button type="button" onClick={() => router.push(volver ?? "/hogar")} className="mt-1 flex min-h-11 w-full items-center justify-center text-[14px] font-extrabold text-navy">Ahora no</button>

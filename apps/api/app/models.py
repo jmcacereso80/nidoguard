@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import date, datetime
 from sqlalchemy import (
-    Date, DateTime, Enum, ForeignKey, Index, Integer, SmallInteger, String, Text, Boolean, Float, func, text,
+    Date, DateTime, Enum, ForeignKey, Index, Integer, UniqueConstraint, SmallInteger, String, Text, Boolean, Float, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -353,6 +353,21 @@ class ServiceProvider(Base):
     scraped_at: Mapped[datetime] = now()
 
 
+class TrustedProvider(Base):
+    """Tecnico de confianza de un hogar: lo agrega la persona (nombre, telefono, si es WhatsApp o linea normal y que equipos le arregla).
+    Va con una fila propia en service_providers (source = confianza) que nunca sale en las busquedas de otros hogares ni se verifica."""
+    __tablename__ = "trusted_providers"
+    __table_args__ = (UniqueConstraint("organization_id", "phone_e164", name="uq_trusted_org_phone"),)
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    provider_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("service_providers.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    phone_e164: Mapped[str] = mapped_column(String(20))
+    is_whatsapp: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    asset_ids: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # equipos que atiende (vacio = todos)
+    created_at: Mapped[datetime] = now()
+
+
 class ProviderSearch(Base):
     """Cada busqueda en el mapa por ciudad y especialidad. La clave unica evita repetirla (y volver a pagar)."""
     __tablename__ = "provider_searches"
@@ -397,6 +412,7 @@ class ServiceRequest(Base):
     target_quotes: Mapped[int] = mapped_column(Integer, default=5, server_default=text("5"))
     max_wait_hours: Mapped[int | None] = mapped_column(Integer)  # tiempo maximo que la persona espera cotizaciones (horas); sin dato, el de la configuracion
     chosen_quote_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    trusted_provider_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # si la persona pidio la cotizacion a su tecnico de confianza
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     line_feedback: Mapped[bool | None] = mapped_column(Boolean)  # la persona dijo si la linea del fabricante le funciono
     created_at: Mapped[datetime] = now()

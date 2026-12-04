@@ -11,6 +11,7 @@ import { ErrorNote } from "@/components/Shell";
 import { useMe } from "@/components/useHome";
 import { PushAsk } from "@/components/PushAsk";
 import { CostoCreditos, useSaldo } from "@/components/servicios/CostoCreditos";
+import { queAtienden, useTecnicos } from "@/lib/trusted";
 import { costoServicio, costoSolicitud, creditos } from "@/lib/billing";
 import {
   Actions, Callout, Chip, ConsentCheck, Hero, Hr, KV, Label, NoCobro, Note, Steps, Summary, TextLink, Timeline, VerificadoBadge,
@@ -55,13 +56,17 @@ export function Confirmar({ r, act, busy, err }: P) {
   const [ok, setOk] = useState(true);
   const [meta, setMeta] = useState<number>(3); // cuántas cotizaciones quiere: 1, hasta 3 o hasta 5
   const [espera, setEspera] = useState<number>(ESPERA_DEFECTO); // horas máximas que espera las cotizaciones
+  const [tec, setTec] = useState<string | null>(null); // técnico de confianza elegido (null = técnicos cercanos)
+  const propios = queAtienden(useTecnicos().data?.providers ?? [], r.asset_id);
+  const elegido = propios.find((t) => t.id === tec) ?? null;
   useEffect(() => setScope(r.scope_text ?? ""), [r.scope_text]);
   const guardar = () => { if (scope.trim() && scope.trim() !== r.scope_text) act("/service-requests/{id}/scope", { scope_text: scope.trim() }); };
   const falla = r.origin === "libre";
   const puedeFabricante = !!r.asset_id;
   const sitios = (useMe().data?.home?.properties ?? []).filter((p) => p.address?.complete);
   const saldo = useSaldo().data;
-  const costo = saldo ? costoSolicitud(saldo, meta) : null;
+  const metaEf = elegido ? 1 : meta; // con un técnico de confianza se pide 1 sola cotización
+  const costo = saldo ? costoSolicitud(saldo, metaEf) : null;
   const sinCreditos = !!costo && costo.cobra && costo.faltan > 0;
   return (
     <div>
@@ -96,6 +101,21 @@ export function Confirmar({ r, act, busy, err }: P) {
       ) : (
         <Callout icon="pin">Para buscar técnicos cercanos necesitamos la dirección de tu hogar. <Link href={`/hogar/direccion?volver=/servicios/${r.id}`} className="font-extrabold underline">Agregar mi dirección</Link></Callout>
       )}
+      {r.route === "tecnico" && (
+        <>
+          <Label>¿Con quién quieres cotizar?</Label>
+          <div role="radiogroup" aria-label="Con quién cotizar" className="flex flex-col gap-2">
+            {[{ id: null as string | null, nombre: "Técnicos cercanos", sub: "Buscamos por ti" }, ...propios.map((t) => ({ id: t.id as string | null, nombre: t.name, sub: "Tu técnico de confianza" }))].map((o) => (
+              <label key={o.id ?? "cercanos"} className="g flex min-h-14 items-center gap-3 rounded-[22px] px-3.5 py-2.5">
+                <input type="radio" name="quien" checked={tec === o.id} onChange={() => setTec(o.id)} className="h-[22px] w-[22px] flex-none accent-[#183B56]" />
+                <span className="min-w-0 flex-1 text-[14.5px] font-extrabold leading-tight">{o.nombre}<span className="block text-[12.5px] font-semibold text-muted">{o.sub}</span></span>
+              </label>
+            ))}
+          </div>
+          {propios.length === 0 && <p className="mx-1.5 mt-2 text-[12.5px] leading-snug text-muted">¿Ya tienes un técnico que conoces? <Link href="/hogar/tecnicos" className="font-extrabold text-navy underline">Agrégalo</Link> y podrás pedirle la cotización directo.</p>}
+        </>
+      )}
+      {!elegido && <>
       <Label>Elige cuántas cotizaciones quieres</Label>
       <div role="radiogroup" aria-label="Cuántas cotizaciones quieres" className="grid min-w-0 grid-cols-3 gap-2">
         {COTIZACIONES.map((n) => {
@@ -112,6 +132,8 @@ export function Confirmar({ r, act, busy, err }: P) {
         })}
       </div>
       <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Te mostramos las cotizaciones de los primeros técnicos que responden. Para comparar, elige más de una: con 1 cotización te quedas con la primera que llegue.</p>
+      </>}
+      {elegido && <Note icon="info">Le pedimos la cotización solo a {elegido.name}, {elegido.is_whatsapp ? "por WhatsApp" : "por llamada"}. No se verifica su identidad porque tú lo conoces. Cuesta 1 crédito.</Note>}
       <Label>Cuánto tiempo esperas</Label>
       <div role="radiogroup" aria-label="Tiempo máximo de espera" className="grid min-w-0 grid-cols-5 gap-1.5">
         {ESPERAS.map((h) => {
@@ -125,14 +147,14 @@ export function Confirmar({ r, act, busy, err }: P) {
         })}
       </div>
       <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Si pasan {esperaLabel(espera)} cerramos la búsqueda con las cotizaciones que hayan llegado. Si no llega ninguna, te devolvemos tus créditos.</p>
-      <CostoCreditos meta={meta} saldo={saldo} />
+      <CostoCreditos meta={metaEf} saldo={saldo} />
       <Note icon="info">{DISCLAIMER_MEJOR_ESFUERZO}</Note>
-      <Steps items={[["phone", "NidoGuard contacta a técnicos cercanos por ti."], ["list", `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
+      <Steps items={[["phone", elegido ? `NidoGuard contacta a ${elegido.name} por ti.` : "NidoGuard contacta a técnicos cercanos por ti."], ["list", elegido ? "Te mostramos su cotización con precio y fecha." : `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
       <div className="mt-4"><NoCobro /></div>
-      <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard contacte a técnicos de mi parte. Tú verás solo un resumen de lo que dijo el técnico, sin su nombre ni sus datos de contacto.</ConsentCheck>
+      <ConsentCheck checked={ok} onChange={setOk}>{elegido ? `Autorizo que NidoGuard contacte a ${elegido.name} de mi parte.` : "Autorizo que NidoGuard contacte a técnicos de mi parte. Tú verás solo un resumen de lo que dijo el técnico, sin su nombre ni sus datos de contacto."}</ConsentCheck>
       <ErrorNote text={err} />
       <Actions>
-        <Btn disabled={busy || !ok || !r.address_complete || sinCreditos} onClick={() => act("/service-requests/{id}/start", { consent: ok, target_quotes: meta, max_wait_hours: espera })}><Icon name="phone" size={19} stroke={2.2} />Buscar cotizaciones</Btn>
+        <Btn disabled={busy || !ok || !r.address_complete || sinCreditos} onClick={() => act("/service-requests/{id}/start", { consent: ok, target_quotes: metaEf, max_wait_hours: espera, trusted_provider_id: elegido?.id ?? null })}><Icon name="phone" size={19} stroke={2.2} />{elegido ? `Pedir cotización a ${elegido.name}` : "Buscar cotizaciones"}</Btn>
         {puedeFabricante && <TextLink onClick={() => act("/service-requests/{id}/scope", { route: "fabricante" })}>Prefiero llevarlo al fabricante</TextLink>}
         <ConfirmLink kind="solicitud" onConfirm={() => act("/service-requests/{id}/cancel")}>Cancelar solicitud</ConfirmLink>
       </Actions>
@@ -285,7 +307,7 @@ export function QuoteCard({ q, rid }: { q: Quote; rid: string }) {
   return (
     <Link href={`/servicios/${rid}/cotizacion/${q.id}`} className="g block rounded-[26px] p-4">
       <div className="flex items-start justify-between gap-2.5">
-        <div className="min-w-0"><p className="text-[15px] font-extrabold">{q.label}</p><p className="mt-0.5 text-[12.5px] text-muted">{distanceLabel(q.distance_km)}</p>
+        <div className="min-w-0"><p className="text-[15px] font-extrabold">{q.trusted_name ?? q.label}</p>{!q.trusted && <p className="mt-0.5 text-[12.5px] text-muted">{distanceLabel(q.distance_km)}</p>}
           {q.verified && <div className="mt-1.5"><VerificadoBadge /></div>}</div>
         {q.rating != null && <span className="flex items-center gap-1 whitespace-nowrap text-[12.5px] font-extrabold text-[#8F5A1F]"><Icon name="star" size={14} fill />{q.rating.toFixed(1)}{q.reviews != null && <span className="font-semibold text-muted">({q.reviews})</span>}</span>}
       </div>

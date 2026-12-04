@@ -4,6 +4,8 @@ import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { Chip } from "@/components/servicios/ui";
 import { useMe } from "@/components/useHome";
+import { InfoDatos } from "@/components/InfoDatos";
+import { useTecnicos } from "@/lib/trusted";
 import { iniciales, lineaDireccion, pendientes } from "@/lib/micasa";
 
 function Paso({ ok, texto, href, accion }: { ok: boolean; texto: string; href: string; accion: string }) {
@@ -19,6 +21,7 @@ function Paso({ ok, texto, href, accion }: { ok: boolean; texto: string; href: s
 
 export default function MiCasa() {
   const me = useMe();
+  const tecnicos = useTecnicos();
   const m = me.data;
   if (!m) return <Shell title="Mi casa" back="/inicio" nav="inicio"><p className="text-sm text-muted">Cargando…</p></Shell>;
   const p = pendientes(m);
@@ -32,6 +35,7 @@ export default function MiCasa() {
             style={{ background: "linear-gradient(145deg,#7399B5,#183B56)", boxShadow: "0 0 0 4px #F6F2EC,0 0 0 6px #C18B58" }}>{iniciales(m)}</span>
           <div className="min-w-0 flex-1"><p className="text-[20px] font-extrabold leading-tight">{nombre}</p><p className="mt-0.5 truncate text-[13px] text-muted">{m.user.email}</p></div>
           <Link href="/hogar/datos" aria-label="Editar mis datos" className="g grid h-11 w-11 flex-none place-items-center rounded-full text-navy"><Icon name="pencil" size={19} stroke={2.2} /></Link>
+          <InfoDatos />
         </div>
         <div className="mt-4 border-t border-[rgba(24,59,86,.1)] pt-3">
           <div className="flex items-baseline justify-between"><h2 className="text-[14px] font-extrabold">Para pedir un servicio necesitas</h2>
@@ -80,9 +84,9 @@ export default function MiCasa() {
         <Icon name="chevron" size={18} stroke={2.4} />
       </Link>
 
-      <Link href="/hogar/privacidad" className="g mt-3 flex items-center gap-3 rounded-[26px] px-4 py-3.5">
-        <span className="icon-tile"><Icon name="lock" size={20} /></span>
-        <span className="flex-1"><span className="block text-[15px] font-extrabold">Quién ve mis datos</span><span className="block text-[12.5px] text-muted">Tú decides qué recibe cada técnico</span></span>
+      <Link href="/hogar/tecnicos" className="g mt-3 flex items-center gap-3 rounded-[26px] px-4 py-3.5">
+        <span className="icon-tile"><Icon name="wrench" size={20} /></span>
+        <span className="flex-1"><span className="block text-[15px] font-extrabold">Mis técnicos de confianza</span><span className="block text-[12.5px] text-muted">{(tecnicos.data?.providers.length ?? 0) > 0 ? `${tecnicos.data?.providers.length} ${tecnicos.data?.providers.length === 1 ? "técnico guardado" : "técnicos guardados"}` : "Los que ya conoces: les pides cotización directo"}</span></span>
         <Icon name="chevron" size={18} stroke={2.4} />
       </Link>
     </Shell>

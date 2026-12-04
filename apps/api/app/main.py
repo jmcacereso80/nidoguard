@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
-from .routers import assets, billing, calendar, push, care, didit_webhook, visit_pass, documents, emails, kits, me, service_requests, tags, webhooks, whatsapp_webhook
+from .routers import assets, billing, calendar, push, care, didit_webhook, visit_pass, documents, emails, kits, me, service_requests, tags, trusted, webhooks, whatsapp_webhook
 
 _h = logging.StreamHandler()
 _h.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
@@ -33,6 +33,7 @@ app.include_router(assets.router)
 app.include_router(documents.router)
 app.include_router(care.router)
 app.include_router(service_requests.router)
+app.include_router(trusted.router)
 app.include_router(webhooks.router)
 app.include_router(whatsapp_webhook.router)
 app.include_router(didit_webhook.router)

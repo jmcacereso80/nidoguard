@@ -13,7 +13,7 @@ export type Quote = {
   price_min: number | null; price_max: number | null; price_type: PriceType | null; visit_fee: number | null;
   availability: Slot[]; warranty_days: number | null; invoice: boolean | null; payment_methods: string[];
   matches: "igual" | "parcial" | "distinto" | null; summary: string | null; excerpt: string | null; tags: ("mas_barata" | "mas_pronto" | "mas_cerca")[];
-  verified: boolean; first_time: boolean;
+  verified: boolean; first_time: boolean; trusted?: boolean; trusted_name?: string | null;
 };
 /** Verificación de identidad del técnico: la dirección se comparte hasta que la aprueba. */
 export type Verification = { state: string; waiting: boolean; needs_contact: boolean; share_url: string | null };
@@ -30,7 +30,7 @@ export type ServiceRequest = {
   id: string; origin: "tarea" | "libre"; route: Route; status: ReqStatus; equipment_label: string | null; asset_id: string | null;
   care_task_id: string | null; symptom: string | null; scope_text: string | null; specialty: string | null; urgency: Urgency;
   safety: Safety | null; warranty: { ends_on: string; days_left: number; provider: string | null } | null;
-  resumes_at: string | null; zone: string | null; property_id: string | null; address_name: string | null; address_text: string | null; address_complete: boolean; radius_km: number; target_quotes: number; max_wait_hours: number; wait_until: string | null; created_at: string; quote_count: number; credit_returned?: boolean;
+  resumes_at: string | null; zone: string | null; property_id: string | null; address_name: string | null; address_text: string | null; address_complete: boolean; radius_km: number; target_quotes: number; max_wait_hours: number; wait_until: string | null; created_at: string; quote_count: number; credit_returned?: boolean; trusted_provider?: { id: string; name: string } | null;
   appointment: Appointment | null; quotes?: Quote[]; calls?: CallRow[];
   manufacturer: { reason: "sin_linea" | "linea_por_verificar" | "garantia_tienda" | "no_se_llamo" | "no_contestaron" | "no_se_pudo" | null; contacts: ServiceContacts | null; feedback: boolean | null; candidate: { phone: string; hours: string | null; requires_holder: boolean; source_domain: string | null } | null; line: { phone: string; hours: string | null; requires_holder: boolean } | null; brand: string | null; model: string | null; serial: string | null; holder_name: string | null; phone: string | null; address: string | null; warranty_ends_on: string | null } | null;
 };
@@ -206,7 +206,8 @@ export function passWhatsApp(url: string): string {
 export const PRIMERA_VEZ = "Este técnico trabaja por primera vez con NidoGuard. Antes de confirmar tu visita tiene que verificar su identidad, con una identificación oficial (INE, pasaporte o licencia) y una selfie. Puede tardar unos minutos y te avisamos.";
 
 /** Lo que se ve junto a una cotización: sello de identidad verificada o aviso de primera vez. Sin nada si la verificación está apagada. */
-export function quoteTrust(q: Pick<Quote, "verified" | "first_time">): { text: string; tone: "green" | "cobre"; icon: string } | null {
+export function quoteTrust(q: Pick<Quote, "verified" | "first_time"> & { trusted?: boolean }): { text: string; tone: "green" | "cobre"; icon: string } | null {
+  if (q.trusted) return { text: "Tu técnico de confianza", tone: "green", icon: "heart" };
   if (q.verified) return { text: "Identidad verificada", tone: "green", icon: "check" };
   if (q.first_time) return { text: "Primera vez en NidoGuard", tone: "cobre", icon: "info" };
   return null;
