@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { GoogleTag } from "@/components/GoogleTag";
 
 // Layout raiz: solo lo comun a la app y a la pagina de inicio publica (nidoguard.com).
 // Clerk, TanStack Query y el manifiesto de la PWA viven en app/(app)/layout.tsx.
@@ -14,7 +15,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     // suppressHydrationWarning: extensiones del navegador (p. ej. Chrome) agregan atributos a <html> antes de hidratar.
     <html lang="es-MX" suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        <GoogleTag />
+        {children}
+      </body>
     </html>
   );
 }
