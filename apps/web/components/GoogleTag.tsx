@@ -3,7 +3,7 @@ import Script from "next/script";
 import { usePathname } from "next/navigation";
 
 // Google Tag Manager para medir visitantes. El ID es publico (va en el HTML de cualquier sitio).
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID ?? "GTM-53TKFD4B";
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID ?? "GTM-KW6BPR6T";
 
 // Rutas con codigos o tokens en la URL (activacion de kit, etiqueta, pase de visita): no se miden,
 // para que un codigo secreto nunca llegue a Google en la direccion de la pagina.
