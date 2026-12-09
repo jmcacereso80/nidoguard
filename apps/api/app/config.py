@@ -90,6 +90,7 @@ class Settings(BaseSettings):
     email_smtp_user: str = "api_token"  # la contrasena es CLOUDFLARE_API_TOKEN (necesita permiso de Email Sending)
     email_secret: str = ""  # firma los enlaces de baja; si falta se usa CLERK_SECRET_KEY
     admin_email: str = ""  # recibe el resumen diario y las alertas internas
+    new_client_email: str = ""  # recibe el aviso de cada persona nueva que se registra (si va vacio, usa ADMIN_EMAIL)
     api_url: str = "https://api.nidoguard.com"  # para el enlace de baja de los correos
 
     # WhatsApp (WasenderAPI). El webhook va en /webhooks/whatsapp y se autentica con la firma de la cabecera.

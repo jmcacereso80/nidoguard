@@ -19,7 +19,7 @@ CATEGORY = {
     "recarga_lista": "cuenta", "recarga_oxxo": "cuenta", "plan_activo": "cuenta", "pago_fallido": "cuenta", "creditos_devueltos": "servicio",
     "por_confirmar": "recordatorios", "garantia_por_vencer": "recordatorios", "resumen_cuidado": "recordatorios",
     "etiquetas_compra": "comercial", "etiquetas_envio": "comercial", "etiquetas_listas": "comercial", "limite_plan": "comercial", "comprobante": "comercial",
-    "resumen_diario": "interno", "tope_gasto": "interno", "whatsapp_caido": "interno", "prueba": "interno",
+    "resumen_diario": "interno", "nuevo_cliente": "interno", "tope_gasto": "interno", "whatsapp_caido": "interno", "prueba": "interno",
 }
 def is_on(template: str) -> bool:
     """Solo se mandan los correos de la lista EMAIL_TEMPLATES_ON (los internos para el equipo siempre). "*" los permite todos (pruebas)."""
@@ -390,6 +390,14 @@ def resumen_diario(c: dict) -> Page:
     f = [(k, str(v)) for k, v in (c.get("filas") or [])]
     return Page(f"NidoGuard · resumen del {_dia_iso(c.get('dia'))}", "Llamadas, costo y pendientes de ayer.", "Resumen de las últimas 24 horas",
                 ["Esto pasó en la operación de servicios y correos."], ("Abrir NidoGuard", "/inicio"), facts=f, bullets=[escape(x) for x in c.get("avisos") or []] or None)
+
+
+def nuevo_cliente(c: dict) -> Page:
+    nombre = escape(str(c.get("nombre") or "Sin nombre"))
+    f = [("Nombre", str(c.get("nombre") or "Sin nombre")), ("Correo", str(c.get("correo") or "No disponible")),
+         ("Se registró", str(c.get("cuando") or "")), ("Clientes en total", str(c.get("total") or ""))]
+    return Page(f"NidoGuard · nuevo cliente: {c.get('nombre') or c.get('correo') or 'sin nombre'}", "Alguien nuevo se registró.", "Llegó un cliente nuevo",
+                [f"<b>{nombre}</b> acaba de crear su cuenta en NidoGuard."], ("Abrir NidoGuard", "/inicio"), facts=f)
 
 
 def tope_gasto(c: dict) -> Page:

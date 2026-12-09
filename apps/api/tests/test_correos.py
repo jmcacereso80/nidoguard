@@ -449,3 +449,26 @@ def test_tick_corre_las_revisiones_y_envia(correo, caso, db, monkeypatch):
     assert out["correos"]["enviados"] >= 2
     asuntos = [m.subject for m in FakeSender.SENT]
     assert any(a.startswith("Ya tienes 5 cotizaciones") for a in asuntos)
+
+
+def test_nuevo_cliente_avisa_a_new_client_email(correo, db, monkeypatch):
+    """Cada persona nueva genera un aviso interno a NEW_CLIENT_EMAIL, una sola vez, aunque no haya ADMIN_EMAIL."""
+    from app.services import email_triggers
+    monkeypatch.setattr(get_settings(), "new_client_email", "dueno@example.com")
+    u = usuario(db, "nuevo-cliente")
+    email_triggers.new_client_alert(db, u)
+    email_triggers.new_client_alert(db, u)
+    db.commit()
+    rows = [r for r in filas(db, "nuevo_cliente") if r.dedupe_key == f"nuevo_cliente:{u.id}"]
+    assert len(rows) == 1 and rows[0].to_email == "dueno@example.com"
+    emails.flush(db)
+    assert [m for m in FakeSender.SENT if m.to == "dueno@example.com"]
+
+
+def test_nuevo_cliente_sin_destino_no_hace_nada(correo, db, monkeypatch):
+    from app.services import email_triggers
+    monkeypatch.setattr(get_settings(), "new_client_email", "")
+    u = usuario(db, "nuevo-sin-destino")
+    email_triggers.new_client_alert(db, u)
+    db.commit()
+    assert not [r for r in filas(db, "nuevo_cliente") if r.dedupe_key == f"nuevo_cliente:{u.id}"]

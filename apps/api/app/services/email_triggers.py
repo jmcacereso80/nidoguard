@@ -6,6 +6,7 @@ Ola 1 (servicio): solicitud recibida, cotizaciones listas, sin cotizaciones, vis
 Ola 2 (cuenta y equipos): bienvenida, kit activado, equipos por confirmar, garantia por vencer, resumen semanal de cuidados.
 Ola 3 (comercial e interno): plantillas listas para etiquetas, plan y comprobantes (cuando existan las compras); resumen diario y tope de gasto para Juan.
 Privacidad: el contexto solo lleva ids y datos cortos. Nunca direccion exacta, telefono de un tecnico ni su nombre completo."""
+import logging
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -18,6 +19,7 @@ from ..models import (AssetStatus, CareTask, EmailOutbox, EquipmentAsset, Manufa
 from . import call_policy, emails, service_contacts
 
 MX = ZoneInfo("America/Mexico_City")
+log = logging.getLogger(__name__)
 RADIO_MAX = 25
 
 
@@ -84,6 +86,22 @@ def appointment_declined(db: Session, req: ServiceRequest, ap: ServiceAppointmen
 # ------------------------------------------------------------------ ola 2: cuenta
 def welcome(db: Session, user: User) -> None:
     emails.queue(db, "bienvenida", f"bienvenida:{user.id}", user_id=user.id)
+    new_client_alert(db, user)
+
+
+def new_client_alert(db: Session, user: User) -> None:
+    """Aviso interno: llegó una persona nueva. Va a NEW_CLIENT_EMAIL (o ADMIN_EMAIL). Nunca debe romper el registro."""
+    s = get_settings()
+    to = (s.new_client_email or s.admin_email or "").strip()
+    if not to:
+        return
+    try:
+        total = db.scalar(select(func.count()).select_from(User)) or 0
+        emails.queue(db, "nuevo_cliente", f"nuevo_cliente:{user.id}", to_email=to,
+                     context={"nombre": user.name, "correo": emails.address_for(db, user),
+                              "cuando": datetime.now(MX).strftime("%d/%m/%Y %H:%M"), "total": total})
+    except Exception as e:
+        log.warning("correo: no se pudo registrar el aviso de cliente nuevo (%s)", type(e).__name__)
 
 
 def kit_claimed(db: Session, user: User, kit, n_tags: int) -> None:

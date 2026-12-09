@@ -37,6 +37,7 @@ SAMPLES: dict[str, dict] = {
     "comprobante": {"concepto": "Plan básico, mensual", "monto": 99, "referencia": "NG-PAY-1"},
     "resumen_diario": {"dia": _T.date().isoformat(), "filas": [["Solicitudes nuevas", 4], ["Cotizaciones recibidas", 9], ["Llamadas", 31], ["Costo de llamadas", "US$6.40"]],
                        "avisos": ["2 líneas de fabricante por verificar"]},
+    "nuevo_cliente": {"nombre": "Ana Pérez", "correo": "ana@example.com", "cuando": "09/12/2026 12:34", "total": 12},
     "tope_gasto": {"gastado": 15.2, "tope": 15.0},
     "whatsapp_caido": {"fallos": 3, "minutos": 30},
     "prueba": {},
