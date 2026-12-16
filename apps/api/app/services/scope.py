@@ -19,7 +19,7 @@ class ScopeDraft(BaseModel):
 
 
 PROMPT = (
-    "Eres el concierge de NidoGuard, para hogares en Mexico. Te doy un equipo y un cuidado pendiente o un problema que "
+    "Eres el concierge de Porfa, para hogares en Mexico. Te doy un equipo y un cuidado pendiente o un problema que "
     "cuenta la persona. Redacta lo que se va a cotizar con un tecnico: claro, concreto y corto, en espanol de Mexico y lenguaje simple. "
     "Si es una falla, el alcance es revisar y diagnosticar el problema y dar un precio aproximado de la reparacion (no inventes la causa). "
     "Elige la especialidad de la lista y la urgencia (hoy, semana, sin_prisa) segun lo que cuente la persona; si no dice, usa semana. "

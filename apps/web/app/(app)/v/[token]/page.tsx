@@ -188,7 +188,7 @@ export default function Pase({ params }: { params: Promise<{ token: string }> })
 
   if (!listo) return <Shell title="Visita"><p className="text-muted">Un momento…</p></Shell>;
   if (!v) return (
-    <Shell title="Visita con NidoGuard">
+    <Shell title="Visita con Porfa">
       <Card>
         <p className="text-[15px] font-extrabold text-ink">Te mandaron una visita a domicilio.</p>
         <p className="mt-1 text-[13.5px] leading-snug text-muted">Al abrirla ves el equipo y el fallo para empezar el trabajo. Solo se puede abrir una vez, en este teléfono.</p>

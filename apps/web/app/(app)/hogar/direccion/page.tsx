@@ -77,7 +77,7 @@ function Form() {
       {(props.length > 0 || creada) && !(prop?.address?.is_primary) && (
         <label className="g mt-4 flex min-h-14 items-center gap-3 rounded-[24px] px-4 py-3">
           <span className="flex-1"><span className="block text-[14.5px] font-extrabold">Es mi dirección principal</span><span className="block text-[12.5px] text-muted">La que usamos si no eliges otra</span></span>
-          <input type="checkbox" role="switch" checked={principal} onChange={(e) => setPrincipal(e.target.checked)} className="h-7 w-7 accent-[#183B56]" />
+          <input type="checkbox" role="switch" checked={principal} onChange={(e) => setPrincipal(e.target.checked)} className="h-7 w-7 accent-[#2B4BF2]" />
         </label>
       )}
       <ErrorNote text={guardar.isError ? (guardar.error as Error).message : null} />
@@ -85,7 +85,7 @@ function Form() {
         <Icon name="check" size={20} stroke={2.2} />{guardar.isPending ? "Buscando tu dirección…" : "Guardar dirección"}</button>
 
       {prop && !esNueva && props.length > 1 && !quitar && (
-        <button type="button" onClick={() => setQuitar(true)} className="mt-1 flex min-h-11 w-full items-center justify-center text-[14px] font-extrabold text-[#8F2F2F]">Eliminar esta dirección</button>
+        <button type="button" onClick={() => setQuitar(true)} className="mt-1 flex min-h-11 w-full items-center justify-center text-[14px] font-extrabold text-[#C4302B]">Eliminar esta dirección</button>
       )}
       {quitar && prop && (
         <div className="g mt-3 rounded-[24px] p-4">

@@ -1,6 +1,6 @@
 """Plantillas de correo (es-MX, lenguaje simple). Funciones puras: reciben el contexto guardado en la cola y devuelven asunto, HTML y texto.
 Nunca llevan direccion exacta, telefono ni nombre completo de un tecnico: eso se ve dentro de la app, con la sesion iniciada.
-Marca: #183B56 / #7399B5 / #C18B58 / #F6F2EC. Los clientes de correo no cargan fuentes web: Manrope va primero y cae a la del sistema."""
+Marca Porfa: #2B4BF2 / #12263F / #FFA683 / #C9DCFF / #F5F7FC. Los clientes de correo no cargan fuentes web: Manrope va primero y cae a la del sistema."""
 from dataclasses import dataclass
 from datetime import date, datetime
 from html import escape
@@ -10,7 +10,8 @@ from ..config import get_settings
 from . import spoken
 
 MX = ZoneInfo("America/Mexico_City")
-NAVY, BLUE, COPPER, CREAM = "#183B56", "#7399B5", "#C18B58", "#F6F2EC"
+NAVY, BLUE, COPPER, CREAM = "#2B4BF2", "#C9DCFF", "#FFA683", "#F5F7FC"  # nombres viejos: NAVY=azul Porfa, BLUE=cielo, COPPER=durazno, CREAM=nube
+TINTA, GRIS = "#12263F", "#4A5B73"  # texto y texto secundario
 CATEGORY = {
     "solicitud_recibida": "servicio", "cotizaciones_listas": "servicio", "sin_cotizaciones": "servicio", "fabricante_sin_cita": "servicio",
     "visita_confirmada": "servicio", "visita_reprogramar": "servicio", "visita_rechazada": "servicio", "cita_fabricante": "servicio",
@@ -88,36 +89,36 @@ def pesos(n: float) -> str:
 # ------------------------------------------------------------------ diseño base
 def _facts_html(rows):
     out = "".join(
-        f'<tr><td style="padding:6px 14px 6px 0;color:{BLUE};font-size:13px;vertical-align:top;white-space:nowrap">{escape(k)}</td>'
-        f'<td style="padding:6px 0;color:{NAVY};font-size:15px;font-weight:700">{escape(v)}</td></tr>' for k, v in rows)
+        f'<tr><td style="padding:6px 14px 6px 0;color:{GRIS};font-size:13px;vertical-align:top;white-space:nowrap">{escape(k)}</td>'
+        f'<td style="padding:6px 0;color:{TINTA};font-size:15px;font-weight:700">{escape(v)}</td></tr>' for k, v in rows)
     return f'<table role="presentation" style="margin:18px 0 6px;border-collapse:collapse">{out}</table>'
 
 
 def layout(p: Page, nombre: str | None, baja_url: str | None) -> Rendered:
     hola = f"Hola, {escape(nombre)}." if nombre else "Hola."
-    paras = "".join(f'<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:{NAVY}">{t}</p>' for t in p.paragraphs)
+    paras = "".join(f'<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:{TINTA}">{t}</p>' for t in p.paragraphs)
     facts = _facts_html(p.facts) if p.facts else ""
     bullets = ("<ul style=\"margin:4px 0 16px;padding-left:20px\">" + "".join(
-        f'<li style="margin:0 0 6px;font-size:15px;line-height:1.5;color:{NAVY}">{t}</li>' for t in p.bullets) + "</ul>") if p.bullets else ""
+        f'<li style="margin:0 0 6px;font-size:15px;line-height:1.5;color:{TINTA}">{t}</li>' for t in p.bullets) + "</ul>") if p.bullets else ""
     button = (f'<p style="margin:22px 0 8px"><a href="{escape(link(p.button[1]))}" style="display:inline-block;background:{NAVY};color:#ffffff;'
               f'text-decoration:none;font-weight:800;font-size:16px;padding:14px 26px;border-radius:999px">{escape(p.button[0])}</a></p>') if p.button else ""
-    note = f'<p style="margin:18px 0 0;font-size:13px;line-height:1.5;color:#5d6f7d">{p.note}</p>' if p.note else ""
+    note = f'<p style="margin:18px 0 0;font-size:13px;line-height:1.5;color:#4A5B73">{p.note}</p>' if p.note else ""
     baja = (f'<p style="margin:10px 0 0;font-size:12px;color:#7d8c98">¿Prefieres no recibir este tipo de avisos? '
-            f'<a href="{escape(baja_url)}" style="color:{BLUE}">Darte de baja</a>.</p>') if baja_url else ""
+            f'<a href="{escape(baja_url)}" style="color:{NAVY}">Darte de baja</a>.</p>') if baja_url else ""
     html = f"""<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><title>{escape(p.subject)}</title></head>
 <body style="margin:0;padding:0;background:{CREAM};font-family:Manrope,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">{escape(p.preheader)}</span>
 <table role="presentation" width="100%" style="background:{CREAM}"><tr><td align="center" style="padding:28px 14px">
 <table role="presentation" width="100%" style="max-width:560px">
-<tr><td style="padding:0 6px 14px;font-weight:800;font-size:20px;letter-spacing:-0.2px;color:{NAVY}">Nido<span style="color:{COPPER}">Guard</span></td></tr>
-<tr><td style="background:#ffffff;border-radius:22px;padding:30px 28px;border:1px solid #e6dfd3">
-<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:{NAVY};font-weight:800">{escape(p.title)}</h1>
-<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:{NAVY}">{hola}</p>
+<tr><td style="padding:0 6px 14px;font-weight:800;font-size:20px;letter-spacing:-0.2px;color:{TINTA}">p<span style="color:{NAVY}">o</span>rfa</td></tr>
+<tr><td style="background:#ffffff;border-radius:22px;padding:30px 28px;border:1px solid #e1e7f0">
+<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:{TINTA};font-weight:800">{escape(p.title)}</h1>
+<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:{TINTA}">{hola}</p>
 {paras}{facts}{bullets}{button}{note}
 </td></tr>
 <tr><td style="padding:16px 8px 0;text-align:center;font-size:12px;line-height:1.5;color:#7d8c98">
-<span style="color:{COPPER};font-weight:800">Mejor vida. Más valor.</span><br>NidoGuard · nidoguard.com{baja}
+<span style="color:{NAVY};font-weight:800">Tú dile a Porfa.</span><br>Porfa · holaporfa.app{baja}
 </td></tr></table></td></tr></table></body></html>"""
     import re
     plain = lambda t: re.sub(r"<[^>]+>", "", t).replace("&amp;", "&")
@@ -130,7 +131,7 @@ def layout(p: Page, nombre: str | None, baja_url: str | None) -> Rendered:
         lines += ["", f"{p.button[0]}: {link(p.button[1])}"]
     if p.note:
         lines += ["", plain(p.note)]
-    lines += ["", "Mejor vida. Más valor.", "NidoGuard · nidoguard.com"]
+    lines += ["", "Tú dile a Porfa.", "Porfa · holaporfa.app"]
     if baja_url:
         lines += [f"Darte de baja de este tipo de avisos: {baja_url}"]
     return Rendered(p.subject, html, "\n".join(lines))
@@ -263,15 +264,15 @@ def garantia_tienda(c: dict) -> Page:
 
 # ------------------------------------------------------------------ cuenta
 def bienvenida(c: dict) -> Page:
-    return Page("Te damos la bienvenida a NidoGuard", "Tres pasos para empezar.", "Te damos la bienvenida",
+    return Page("Te damos la bienvenida a Porfa", "Tres pasos para empezar.", "Te damos la bienvenida",
                 ["Aquí vas a tener cada equipo de tu casa identificado, con su manual, su garantía y lo que necesita para durar más."],
-                ("Abrir NidoGuard", "/inicio"), bullets=["<b>Crea tu hogar</b> y agrega tu dirección.", "<b>Registra un equipo:</b> toma una foto de la etiqueta del fabricante y nosotros leemos marca, modelo y serie.",
+                ("Abrir Porfa", "/inicio"), bullets=["<b>Crea tu hogar</b> y agrega tu dirección.", "<b>Registra un equipo:</b> toma una foto de la etiqueta del fabricante y nosotros leemos marca, modelo y serie.",
                                                          "<b>Pide cotizaciones</b> cuando algo falle o toque mantenimiento: nosotros buscamos al técnico."])
 
 
 def kit_activado(c: dict) -> Page:
     n = int(c.get("n_tags") or 0)
-    return Page("Activaste tu kit de NidoGuard", "Ya puedes identificar tus equipos.", "Tu kit está activado",
+    return Page("Activaste tu kit de Porfa", "Ya puedes identificar tus equipos.", "Tu kit está activado",
                 [f"Tu kit quedó en tu cuenta{f' con {n} etiquetas' if n else ''}. Pega una etiqueta en cada equipo, escanéala desde la app y toma una foto de su placa."],
                 ("Registrar un equipo", "/escanear"))
 
@@ -309,14 +310,14 @@ def resumen_cuidado(c: dict) -> Page:
 # ------------------------------------------------------------------ comercial (listas para cuando existan las compras y los planes)
 def etiquetas_compra(c: dict) -> Page:
     return Page("Recibimos tu pedido de etiquetas", "Te avisamos cuando salga.", "Recibimos tu pedido",
-                [f"Gracias. Tu pedido <b>{escape(str(c.get('pedido') or ''))}</b> está en preparación: {escape(str(c.get('detalle') or 'etiquetas NidoGuard'))}."],
+                [f"Gracias. Tu pedido <b>{escape(str(c.get('pedido') or ''))}</b> está en preparación: {escape(str(c.get('detalle') or 'etiquetas Porfa'))}."],
                 ("Ver mi pedido", c.get("ruta") or "/hogar"), facts=[("Total", pesos(float(c["total"])))] if c.get("total") else None)
 
 
 def etiquetas_envio(c: dict) -> Page:
     return Page("Tus etiquetas van en camino", "Con guía de rastreo.", "Tus etiquetas van en camino",
                 ["Ya salió tu pedido. Cuando lleguen, activa tu kit con el código de la hoja."],
-                (("Rastrear mi envío", c["rastreo_url"]) if c.get("rastreo_url") else ("Abrir NidoGuard", "/inicio")),
+                (("Rastrear mi envío", c["rastreo_url"]) if c.get("rastreo_url") else ("Abrir Porfa", "/inicio")),
                 facts=[("Paquetería", c.get("paqueteria") or ""), ("Guía", c.get("guia") or "")] if c.get("guia") else None)
 
 
@@ -334,8 +335,8 @@ def limite_plan(c: dict) -> Page:
 
 
 def comprobante(c: dict) -> Page:
-    return Page("Tu comprobante de NidoGuard", "Guárdalo para tus registros.", "Tu comprobante",
-                [f"Registramos tu pago por <b>{escape(c.get('concepto') or 'tu compra')}</b>."], ("Abrir NidoGuard", "/inicio"),
+    return Page("Tu comprobante de Porfa", "Guárdalo para tus registros.", "Tu comprobante",
+                [f"Registramos tu pago por <b>{escape(c.get('concepto') or 'tu compra')}</b>."], ("Abrir Porfa", "/inicio"),
                 facts=[("Total", pesos(float(c.get("monto") or 0))), ("Referencia", str(c.get("referencia") or ""))])
 
 
@@ -368,7 +369,7 @@ def plan_activo(c: dict) -> Page:
         filas.append(("Se renueva", fecha(c["renueva"])))
     if c.get("n"):
         filas.append(("Créditos incluidos", _creditos(c["n"])))
-    return Page(f"Ya tienes el plan {c.get('plan') or ''}", "Gracias por confiar en NidoGuard.", "Tu plan está activo",
+    return Page(f"Ya tienes el plan {c.get('plan') or ''}", "Gracias por confiar en Porfa.", "Tu plan está activo",
                 ["Ya puedes usar todo lo que incluye tu plan. Te avisamos 30 días antes de cada renovación."],
                 ("Ver mi plan", "/saldo"), facts=filas)
 
@@ -388,34 +389,34 @@ def creditos_devueltos(c: dict) -> Page:
 # ------------------------------------------------------------------ interno (para Juan)
 def resumen_diario(c: dict) -> Page:
     f = [(k, str(v)) for k, v in (c.get("filas") or [])]
-    return Page(f"NidoGuard · resumen del {_dia_iso(c.get('dia'))}", "Llamadas, costo y pendientes de ayer.", "Resumen de las últimas 24 horas",
-                ["Esto pasó en la operación de servicios y correos."], ("Abrir NidoGuard", "/inicio"), facts=f, bullets=[escape(x) for x in c.get("avisos") or []] or None)
+    return Page(f"Porfa · resumen del {_dia_iso(c.get('dia'))}", "Llamadas, costo y pendientes de ayer.", "Resumen de las últimas 24 horas",
+                ["Esto pasó en la operación de servicios y correos."], ("Abrir Porfa", "/inicio"), facts=f, bullets=[escape(x) for x in c.get("avisos") or []] or None)
 
 
 def nuevo_cliente(c: dict) -> Page:
     nombre = escape(str(c.get("nombre") or "Sin nombre"))
     f = [("Nombre", str(c.get("nombre") or "Sin nombre")), ("Correo", str(c.get("correo") or "No disponible")),
          ("Se registró", str(c.get("cuando") or "")), ("Clientes en total", str(c.get("total") or ""))]
-    return Page(f"NidoGuard · nuevo cliente: {c.get('nombre') or c.get('correo') or 'sin nombre'}", "Alguien nuevo se registró.", "Llegó un cliente nuevo",
-                [f"<b>{nombre}</b> acaba de crear su cuenta en NidoGuard."], ("Abrir NidoGuard", "/inicio"), facts=f)
+    return Page(f"Porfa · nuevo cliente: {c.get('nombre') or c.get('correo') or 'sin nombre'}", "Alguien nuevo se registró.", "Llegó un cliente nuevo",
+                [f"<b>{nombre}</b> acaba de crear su cuenta en Porfa."], ("Abrir Porfa", "/inicio"), facts=f)
 
 
 def tope_gasto(c: dict) -> Page:
-    return Page("NidoGuard · se alcanzó el tope de gasto de llamadas", "Las llamadas se detuvieron por hoy.", "Se alcanzó el tope diario",
+    return Page("Porfa · se alcanzó el tope de gasto de llamadas", "Las llamadas se detuvieron por hoy.", "Se alcanzó el tope diario",
                 [f"El gasto de llamadas de hoy llegó a <b>US${float(c.get('gastado') or 0):.2f}</b> (tope: US${float(c.get('tope') or 0):.2f}). No se marcan más llamadas hasta mañana, salvo que subas el tope."],
                 None)
 
 
 def whatsapp_caido(c: dict) -> Page:
-    return Page("NidoGuard · WhatsApp dejó de enviar", "Las tareas pasaron a llamadas.", "WhatsApp dejó de enviar",
+    return Page("Porfa · WhatsApp dejó de enviar", "Las tareas pasaron a llamadas.", "WhatsApp dejó de enviar",
                 [f"Fallaron <b>{int(c.get('fallos') or 3)} mensajes</b> en los últimos {int(c.get('minutos') or 30)} minutos. Mientras tanto, los técnicos se llaman por teléfono, sin perder solicitudes.",
                  "Revisa que la sesión de WasenderAPI siga conectada (si el teléfono cerró sesión, hay que escanear el código QR otra vez)."], None)
 
 
 def prueba(c: dict) -> Page:
-    return Page("Prueba de correo de NidoGuard", "Si lo ves, el envío funciona.", "El envío funciona",
-                ["Este es un correo de prueba de NidoGuard. Si lo estás leyendo, el dominio, la firma (SPF y DKIM) y el SMTP de Cloudflare están bien."],
-                ("Abrir NidoGuard", "/inicio"), facts=[("Plantilla", "prueba"), ("Enviado", datetime.now(MX).strftime("%d/%m/%Y %H:%M"))])
+    return Page("Prueba de correo de Porfa", "Si lo ves, el envío funciona.", "El envío funciona",
+                ["Este es un correo de prueba de Porfa. Si lo estás leyendo, el dominio, la firma (SPF y DKIM) y el SMTP de Cloudflare están bien."],
+                ("Abrir Porfa", "/inicio"), facts=[("Plantilla", "prueba"), ("Enviado", datetime.now(MX).strftime("%d/%m/%Y %H:%M"))])
 
 
 PAGES = {k: globals()[k] for k in CATEGORY}

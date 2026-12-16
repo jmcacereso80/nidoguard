@@ -38,7 +38,7 @@ export default function PorConfirmar() {
               <div className="flex items-center gap-3">
                 <span className="icon-tile"><Icon name={equipmentIcon(a)} size={20} /></span>
                 <Link href={`/equipos/${a.id}`} className="min-w-0 flex-1"><span className="block text-[16px] font-extrabold leading-tight">{a.name}</span><span className="block text-[12.5px] text-muted">{place.get(a.space_id ?? "") ?? ""}</span></Link>
-                <span className={`chip ${c.ok ? "!bg-[rgba(47,107,74,.14)] !text-[var(--ng-ok)]" : "!bg-[rgba(193,139,88,.22)] !text-[var(--ng-warn)]"}`}>{c.ok && <Icon name="check" size={13} stroke={2.6} />}{c.t}</span>
+                <span className={`chip ${c.ok ? "!bg-[rgba(43,75,242,.14)] !text-[var(--ng-ok)]" : "!bg-[rgba(255,166,131,.22)] !text-[var(--ng-warn)]"}`}>{c.ok && <Icon name="check" size={13} stroke={2.6} />}{c.t}</span>
               </div>
               <p className="mt-2.5 text-[13px] leading-snug text-[var(--ng-body)]">{data ? `Leímos: ${data}${a.serial ? `, serie ${a.serial}` : ""}.` : "Todavía no tenemos datos de este equipo."}</p>
               <div className="mt-3 flex gap-2.5">

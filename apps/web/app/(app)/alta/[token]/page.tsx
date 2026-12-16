@@ -148,7 +148,7 @@ export default function Alta({ params }: { params: Promise<{ token: string }> })
       <Card className="flex flex-col gap-3">
         <p className="text-lg font-extrabold text-ink">{pct}%</p>
         <div className="h-3 w-full overflow-hidden rounded-full bg-white/70" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-          <div className="h-3 rounded-full bg-[#C18B58] transition-[width] duration-200" style={{ width: `${pct}%` }} />
+          <div className="h-3 rounded-full bg-[#FFA683] transition-[width] duration-200" style={{ width: `${pct}%` }} />
         </div>
         <p className="text-sm text-muted">No cierres esta pantalla mientras se sube la foto.</p>
       </Card>

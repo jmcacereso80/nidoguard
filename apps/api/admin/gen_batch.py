@@ -67,7 +67,7 @@ def write_files(out: str, kit_rows, tag_rows):
         img.save(buf, format="PNG")
         buf.seek(0)
         c.setFont("Helvetica-Bold", 22)
-        c.drawCentredString(W / 2, H - 90, "Activa tu kit NidoGuard")
+        c.drawCentredString(W / 2, H - 90, "Activa tu kit Porfa")
         c.drawImage(ImageReader(buf), W / 2 - 110, H - 400, 220, 220)
         c.setFont("Helvetica", 13)
         c.drawCentredString(W / 2, H - 430, "Escanea el QR con tu celular, o escribe este código en la app:")

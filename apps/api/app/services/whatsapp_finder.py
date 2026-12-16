@@ -1,4 +1,4 @@
-"""Busca el WhatsApp de un tecnico en su propio sitio web. Regla de NidoGuard: solo se le escribe por WhatsApp si SU PAGINA lo dice
+"""Busca el WhatsApp de un tecnico en su propio sitio web. Regla de Porfa: solo se le escribe por WhatsApp si SU PAGINA lo dice
 explicitamente (un enlace de WhatsApp o un telefono marcado como WhatsApp). Si no, se le llama.
 Se guarda el numero, la pagina donde se encontro y cuando, para poder mostrar de donde salio.
 
@@ -57,7 +57,7 @@ def default_fetch(url: str) -> str | None:
     """Lee una pagina publica. Devuelve None si no se puede o si no es seguro."""
     cur = url if "://" in url else "http://" + url
     try:
-        with httpx.Client(follow_redirects=False, timeout=TIMEOUT_S, headers={"User-Agent": "NidoGuardBot/1.0 (+https://nidoguard.com)"}) as c:
+        with httpx.Client(follow_redirects=False, timeout=TIMEOUT_S, headers={"User-Agent": "PorfaBot/1.0 (+https://nidoguard.com)"}) as c:
             for _ in range(4):
                 if not safe_url(cur):
                     return None

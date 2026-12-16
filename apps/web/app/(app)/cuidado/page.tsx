@@ -16,7 +16,7 @@ type Todo = { today: string; tasks: HouseholdTask[] };
 type Garantias = { today: string; warranties: { asset_id: string; asset_name: string; space_name: string | null; ends_on: string; provider: string | null }[] };
 type Historia = { records: { id: string; title: string; done_on: string; asset_id: string; asset_name: string }[] };
 
-const PRIO_STYLE = { alta: "!bg-[rgba(193,139,88,.24)] !text-[#8F5A1F]", media: "", baja: "" } as const;
+const PRIO_STYLE = { alta: "!bg-[rgba(255,166,131,.24)] !text-[#12263F]", media: "", baja: "" } as const;
 
 export default function Cuidado() {
   const api = useApi(); const qc = useQueryClient();
@@ -57,7 +57,7 @@ export default function Cuidado() {
         className={`mx-auto flex w-[42px] flex-col items-center justify-center gap-[3px] rounded-[21px] ${sel ? "gd" : "text-ink"} ${iso === today && !sel ? "ring-1 ring-navy/40" : ""}`}>
         {arriba && <span className={`text-[12px] font-semibold ${sel ? "text-white/90" : "text-muted"}`}>{arriba}</span>}
         <span className="text-[17px] font-extrabold">{num}</span>
-        <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full" style={{ background: conTareas.has(iso) ? "#C18B58" : "transparent" }} />
+        <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full" style={{ background: conTareas.has(iso) ? "#FFA683" : "transparent" }} />
       </button>
     );
   }

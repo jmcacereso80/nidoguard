@@ -129,7 +129,7 @@ export default function Equipo({ params }: { params: Promise<{ id: string }> }) 
 
       {tab === "Resumen" && (
         <div className="flex flex-col gap-4">
-          <div className="g relative grid h-[150px] place-items-center rounded-[30px] text-navy" style={{ background: "linear-gradient(145deg,rgba(241,226,211,.9),rgba(227,195,163,.75))" }}>
+          <div className="g relative grid h-[150px] place-items-center rounded-[30px] text-navy" style={{ background: "rgba(255,225,213,.9)" }}>
             <span className={`chip absolute left-3.5 top-3.5 !bg-white/70 ${toneClass}`}><Icon name={info.tone === "ok" ? "check" : "clock"} size={13} stroke={2.6} />{info.label}</span>
             <Icon name={equipmentIcon(a)} size={72} stroke={1.3} />
           </div>

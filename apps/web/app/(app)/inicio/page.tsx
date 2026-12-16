@@ -8,7 +8,7 @@ import { Shell } from "@/components/Shell";
 import { CreateHome } from "@/components/CreateHome";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
-import { AyudaCapu } from "@/components/AyudaCapu";
+import { AyudaPorfa } from "@/components/AyudaPorfa";
 import { Tutorial } from "@/components/Tutorial";
 import { InstalarApp } from "@/components/InstalarApp";
 import { useMe } from "@/components/useHome";
@@ -37,8 +37,8 @@ export default function Inicio() {
   const attention = list.filter((a) => ["por_confirmar", "necesita_foto", "faltan_datos"].includes(a.status)).length;
   const top = (
     <div className="flex h-11 items-center justify-between">
-      <div className="flex items-center gap-2"><Logo size={30} /><span className="text-lg font-extrabold tracking-tight text-navy">NidoGuard</span></div>
-      <div className="grid h-11 w-11 place-items-center rounded-full border border-white/80 bg-white/70 shadow-[0_6px_18px_rgba(24,59,86,.14)]"><UserButton /></div>
+      <div className="flex items-center gap-2"><Logo size={32} /></div>
+      <div className="grid h-11 w-11 place-items-center rounded-full border border-white/80 bg-white/70 shadow-[0_6px_18px_rgba(18,38,63,.14)]"><UserButton /></div>
     </div>
   );
   const pill = (
@@ -53,7 +53,7 @@ export default function Inicio() {
         <Tutorial />
         {top}{pill}
         <div className="g mt-4 flex flex-col items-center rounded-[34px] px-6 py-8 text-center">
-          <span className="grid h-28 w-28 place-items-center rounded-full bg-white/70"><Logo size={64} /></span>
+          <span className="grid h-28 w-28 place-items-center rounded-full bg-white/70"><Logo size={64} solo /></span>
           <h2 className="mt-4 text-[26px] font-extrabold leading-tight tracking-tight">Tu hogar comienza aquí.</h2>
           <p className="mt-2 text-sm text-muted">Registra tu primer equipo y empieza a cuidar lo que tanto te ha costado construir.</p>
           <Link href="/escanear" className="btn mt-5 w-full"><Icon name="scan" size={20} />Agregar mi primer equipo</Link>
@@ -82,7 +82,7 @@ export default function Inicio() {
         <p className="flex items-baseline gap-2"><span className="text-[44px] font-extrabold leading-none tracking-[-1.5px]">{list.length}</span><span className="text-[15px] font-bold opacity-95">registrados</span></p>
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/20 px-2.5 py-1.5 text-xs font-bold"><Icon name="clock" size={13} stroke={2.4} />Valor: muy pronto</span>
       </div>
-      <AyudaCapu />
+      <AyudaPorfa />
       {reading > 0 && (
         <p className="g mt-3 rounded-[22px] px-4 py-3 text-sm text-navy">
           <b>{reading === 1 ? "Un equipo" : `${reading} equipos`}</b> {reading === 1 ? "se está leyendo" : "se están leyendo"}. Cuando termine, aparecerá en <b>Por revisar</b>. Recarga la pantalla para ver el avance.
@@ -106,7 +106,7 @@ export default function Inicio() {
           <div className="-mx-4 mt-2.5 flex gap-2.5 overflow-x-auto px-4 pb-2">
             {spaces.data.map((s, i) => (
               <Link key={s.id} href={`/equipos?espacio=${s.id}`} className="g flex h-[104px] w-[132px] flex-none flex-col justify-between rounded-[26px] p-3.5 text-navy"
-                    style={{ background: i % 2 ? "linear-gradient(145deg,rgba(241,226,211,.85),rgba(227,195,163,.7))" : "linear-gradient(145deg,rgba(228,237,244,.8),rgba(185,207,224,.7))" }}>
+                    style={{ background: i % 2 ? "rgba(255,225,213,.85)" : "rgba(220,232,255,.8)" }}>
                 <Icon name={s.icon ?? "home"} size={26} stroke={1.8} />
                 <span><span className="block text-[15px] font-extrabold text-ink">{s.name}</span><span className="block text-[12.5px] text-muted">{counts.get(s.id) ?? 0} equipos</span></span>
               </Link>

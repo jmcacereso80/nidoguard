@@ -31,7 +31,7 @@ export default function Tag({ params }: { params: Promise<{ token: string }> }) 
   if (err) return <Shell title="Etiqueta"><Card><ErrorNote text={err} /></Card></Shell>;
   if (!r) return <Shell title="Etiqueta"><p>Revisando la etiqueta…</p></Shell>;
   if (r.state === "necesita_sesion") return (
-    <Shell title="Etiqueta NidoGuard">
+    <Shell title="Etiqueta Porfa">
       <Card>
         <p className="font-extrabold text-ink">Inicia sesión para ver este equipo.</p>
         <Link className="btn mt-4 w-full" href={`/sign-in?redirect_url=${encodeURIComponent(`/t/${token}`)}`}>Iniciar sesión</Link>
@@ -39,7 +39,7 @@ export default function Tag({ params }: { params: Promise<{ token: string }> }) 
     </Shell>
   );
   if (r.state === "ajena") return (
-    <Shell title="Etiqueta NidoGuard">
+    <Shell title="Etiqueta Porfa">
       <Card><p className="text-muted">Esta etiqueta no está registrada en tu hogar. Si encontraste este equipo, contacta a su dueño.</p></Card>
     </Shell>
   );

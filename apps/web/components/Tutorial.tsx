@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 
 // Recorrido de bienvenida: se muestra solo la primera vez que alguien entra a Inicio y se puede volver a ver desde "Mi casa".
 const PASOS = [
-  { icono: "shield", titulo: "Bienvenido a NidoGuard", texto: "Aquí cuidas todos los equipos de tu casa en un solo lugar. Te lo mostramos en menos de un minuto." },
+  { icono: "shield", titulo: "Bienvenido a Porfa", texto: "Aquí cuidas todos los equipos de tu casa en un solo lugar. Te lo mostramos en menos de un minuto." },
   { icono: "camera", titulo: "Agrega un equipo con una foto", texto: "Toca el botón de la cámara y toma una foto de la placa del equipo, esa etiqueta con la marca y el modelo. Nosotros leemos los datos por ti." },
   { icono: "pin", titulo: "Dile dónde está", texto: "Elige en qué parte de tu casa vive (sala, cocina…), revisa los datos y confirma. Listo: ya tiene su expediente." },
   { icono: "headset", titulo: "Pide una cotización", texto: "Si algo falla, toca “Pedir” en Inicio, elige el equipo y cuéntanos qué pasa. Nosotros contactamos a los técnicos por ti, sin que llames a nadie." },
@@ -46,13 +46,13 @@ export function Tutorial() {
   const ultimo = i === PASOS.length - 1;
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[rgba(16,43,64,.5)] p-3 sm:items-center">
-      <div role="dialog" aria-modal="true" aria-labelledby="tut-titulo" className="w-full max-w-md rounded-[32px] bg-[#F6F2EC] p-6 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="tut-titulo" className="w-full max-w-md rounded-[32px] bg-[#FBFCFE] p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <p className="text-[13px] font-bold text-muted">{i + 1} de {PASOS.length}</p>
           <button type="button" onClick={cerrar} className="min-h-11 px-2 text-[14px] font-extrabold text-navy">Saltar</button>
         </div>
         <div className="mt-2 flex flex-col items-center text-center">
-          <span aria-hidden className="grid h-24 w-24 place-items-center rounded-full bg-white/80 text-navy shadow-[0_10px_26px_rgba(24,59,86,.16)]"><Icon name={p.icono} size={44} stroke={1.8} /></span>
+          <span aria-hidden className="grid h-24 w-24 place-items-center rounded-full bg-white/80 text-navy shadow-[0_10px_26px_rgba(18,38,63,.16)]"><Icon name={p.icono} size={44} stroke={1.8} /></span>
           <h2 id="tut-titulo" className="mt-5 text-[24px] font-extrabold leading-tight tracking-tight">{p.titulo}</h2>
           <p className="mt-2 min-h-[96px] text-[15px] leading-snug text-muted">{p.texto}</p>
         </div>

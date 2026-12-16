@@ -43,9 +43,9 @@ export function ContactosServicio({ id, contacts }: { id: string; contacts?: Ser
       <input id="store-until" type="date" value={f.store_until} onChange={set("store_until")} className="field mt-1.5 w-full" />
       <p className="mt-1.5 text-[12px] leading-snug text-muted">Mientras la tienda cubra la garantía, te decimos que agendes con ella. Después, con el fabricante.</p>
       <button type="button" className="btn mt-3 w-full" disabled={busy} onClick={guardar}><Icon name="check" size={19} stroke={2.4} />Guardar</button>
-      {msg && <p role="status" className="mt-2 text-center text-[13px] font-bold text-[#235A3B]">{msg}</p>}
+      {msg && <p role="status" className="mt-2 text-center text-[13px] font-bold text-[#2B4BF2]">{msg}</p>}
       <ErrorNote text={err} />
-      <p className="mt-2 text-[12px] leading-snug text-muted">Estos números son tuyos: te los mostramos para que los uses tú. NidoGuard no los contacta por ti.</p>
+      <p className="mt-2 text-[12px] leading-snug text-muted">Estos números son tuyos: te los mostramos para que los uses tú. Porfa no los contacta por ti.</p>
     </div>
   );
 }

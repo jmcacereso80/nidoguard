@@ -23,7 +23,7 @@ export default function Planes() {
     <Shell title="Planes" subtitle="Elige el que va con tu casa" back="/saldo" nav="inicio">
       <div role="radiogroup" aria-label="Cada cuándo pagas" className="mb-4 grid grid-cols-2 gap-2">
         {([["year", "Anual"], ["month", "Mensual"]] as const).map(([k, t]) => (
-          <button key={k} role="radio" aria-checked={intervalo === k} onClick={() => setIntervalo(k)} className={`min-h-11 rounded-full text-[14px] font-extrabold ${intervalo === k ? "bg-[#183B56] text-white" : "g"}`}>{t}</button>
+          <button key={k} role="radio" aria-checked={intervalo === k} onClick={() => setIntervalo(k)} className={`min-h-11 rounded-full text-[14px] font-extrabold ${intervalo === k ? "bg-[#2B4BF2] text-white" : "g"}`}>{t}</button>
         ))}
       </div>
       <div className="flex flex-col gap-3">
@@ -34,7 +34,7 @@ export default function Planes() {
             <section key={p.code} className={`rounded-[28px] p-[18px] ${p.code === "plus" ? "gs" : "g"}`}>
               <div className="flex items-center gap-2"><h2 className="text-[22px] font-extrabold">{p.name}</h2>{es && <Chip tone="green" icon="check">Tu plan</Chip>}</div>
               <p className="mt-1 text-[28px] font-extrabold leading-none">{p.code === "free" ? "Gratis" : pesos(precio)}<span className="ml-1 text-[13px] font-bold text-muted">{p.code === "free" ? "" : intervalo === "year" ? "al año" : "al mes"}</span></p>
-              {p.code !== "free" && intervalo === "year" && <p className="mt-1 text-[12.5px] font-bold text-[#235A3B]">Ahorras {pesos(ahorroAnual(p))} frente al pago mensual</p>}
+              {p.code !== "free" && intervalo === "year" && <p className="mt-1 text-[12.5px] font-bold text-[#2B4BF2]">Ahorras {pesos(ahorroAnual(p))} frente al pago mensual</p>}
               <ul className="mt-3 space-y-1 text-[14px] font-semibold">
                 <li>Hasta {p.equipment} equipos en {p.properties} {p.properties === 1 ? "dirección" : "direcciones"}</li>
                 {p.credits_per_year > 0 && <li>{creditos(p.credits_per_year)} incluidos al año</li>}

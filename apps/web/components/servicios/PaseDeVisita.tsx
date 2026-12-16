@@ -48,7 +48,7 @@ export function PaseDeVisita({ appointmentId, state, startedAt, tecnico, arrival
   async function compartir() {
     if (!pase) return;
     if (typeof navigator !== "undefined" && "share" in navigator) {
-      try { await navigator.share({ title: "Visita con NidoGuard", text: passText(pase.url) }); return; } catch { /* canceló: no pasa nada */ }
+      try { await navigator.share({ title: "Visita con Porfa", text: passText(pase.url) }); return; } catch { /* canceló: no pasa nada */ }
     }
     window.open(passWhatsApp(pase.url), "_blank", "noopener");
   }

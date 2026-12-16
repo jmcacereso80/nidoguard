@@ -15,7 +15,7 @@ export function Shell({ title, subtitle, back, nav, big, right, children }: {
         {back ? (
           <Link href={back} aria-label="Volver" className="g grid h-11 w-11 flex-none place-items-center rounded-full text-navy"><Icon name="back" size={22} /></Link>
         ) : !big && <Logo />}
-        <h1 className={`flex-1 font-extrabold leading-tight tracking-tight text-ink ${big ? "pt-3 text-[34px] tracking-[-0.8px]" : "text-[26px]"}`}>{title ?? "NidoGuard"}</h1>
+        <h1 className={`flex-1 font-extrabold leading-tight tracking-tight text-ink ${big ? "pt-3 text-[34px] tracking-[-0.8px]" : "text-[26px]"}`}>{title ?? "Porfa"}</h1>
         {right}
       </header>
       {subtitle && <p className="mb-4 mt-1 text-sm text-muted">{subtitle}</p>}
@@ -40,7 +40,7 @@ export function ErrorNote({ text }: { text: string | null }) {
 export function Pronto({ icon, title, text }: { icon: string; title: string; text: string }) {
   return (
     <div className="g mt-2 flex flex-col items-center gap-3 rounded-[30px] px-6 py-10 text-center">
-      <span className="grid h-16 w-16 place-items-center rounded-full text-ink" style={{ background: "linear-gradient(145deg,#E9C7A3,#C18B58)" }}><Icon name={icon} size={30} /></span>
+      <span className="grid h-16 w-16 place-items-center rounded-full text-ink" style={{ background: "#FFA683" }}><Icon name={icon} size={30} /></span>
       <p className="text-xl font-extrabold">{title}</p>
       <p className="text-sm text-muted">{text}</p>
       <span className="chip"><Icon name="clock" size={13} stroke={2.4} />Muy pronto</span>

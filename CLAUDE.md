@@ -1,13 +1,13 @@
-# NidoGuard - reglas del proyecto
+# Porfa (antes NidoGuard) - reglas del proyecto
 
-PWA de Patrimonio Inteligente: etiquetas NFC + QR, lectura de placas con IA y concierge, para identificar, mantener, valorar y revender los equipos del hogar. Mexico primero (es-MX, MXN). Lema: "Mejor vida. Mas valor."
-Marca: #183B56 / #7399B5 / #C18B58 / #F6F2EC, fuente Manrope, estilo Liquid Glass.
+Porfa (holaporfa.app): asistente personal que hace pendientes por WhatsApp y telefono (hoy: servicios en casa; despues citas, compras y planes). Mexico primero (es-MX, MXN), luego Colombia. Lema: "Tú dile a Porfa."
+Marca (16 dic 2026, fuente de verdad: carpeta MARCA_PORFA en el Mac de Juan): Azul #2B4BF2, Tinta #12263F, Durazno #FFA683, Cielo #C9DCFF, Nube #F5F7FC; fuentes Gabarito (titulos) y Manrope; estilo plano y limpio, sin vidrio ni degradados. Los nombres internos (nidoguard, --ng-*, clases .g/.gs/.gd, base de datos, contenedores) se quedan.
 
 ## Reglas
 - Textos de usuario en espanol de Mexico, lenguaje simple, sin jerga tecnica.
 - NUNCA imprimir, copiar o registrar valores de `.env`. Solo nombres de variables.
 - Pedir permiso antes de: crear buckets de R2, cambiar Cloudflare/Clerk, tocar una base real o borrar datos.
-- Dominio: nidoguard.com (app. y api. como subdominios).
+- Dominios: holaporfa.app muestra la pagina de inicio; la app y la API siguen en app.nidoguard.com y api.nidoguard.com hasta que Juan autorice cambiar Clerk/Cloudflare. nidoguard.com redirige a holaporfa.app.
 
 ## Stack (aprobado)
 Next.js + TypeScript estricto, Tailwind, Radix, TanStack Query, Serwist (PWA); FastAPI, Pydantic v2, SQLAlchemy 2, Alembic; PostgreSQL 17 (pgcrypto, citext, pg_trgm); Clerk (login); Cloudflare R2 (archivos privados, URLs firmadas); Prefect (flujos); Claude API para leer placas (Haiku 5.5 esfuerzo medio, respaldo Sonnet 5.5 con baja confianza; salida estructurada Pydantic detras de una interfaz `PlateReader`).

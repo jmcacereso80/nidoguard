@@ -113,7 +113,7 @@ class RealStripe:
         if amount_cents is None:
             return {"price": self.price_id(lookup_key), "quantity": quantity}
         return {"quantity": 1, "price_data": {"currency": "mxn", "unit_amount": amount_cents,
-                                              "product_data": {"name": f"{quantity} {'crédito' if quantity == 1 else 'créditos'} NidoGuard"}}}
+                                              "product_data": {"name": f"{quantity} {'crédito' if quantity == 1 else 'créditos'} Porfa"}}}
 
     def checkout_plan(self, customer: str, lookup_key: str, success: str, cancel: str, meta: dict) -> dict:
         data = {"mode": "subscription", "customer": customer, "locale": "es-419", "success_url": success, "cancel_url": cancel,

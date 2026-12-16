@@ -10,9 +10,8 @@ export function AuthShell({ children, back }: { children: React.ReactNode; back?
         {back && <Link href="/" aria-label="Volver" className="g grid h-11 w-11 place-items-center rounded-full text-xl font-bold text-navy">‹</Link>}
       </div>
       <div className="mb-6 mt-2 flex flex-col items-center gap-2 text-center">
-        <Logo size={56} />
-        <p className="text-[22px] font-extrabold tracking-tight text-ink">NidoGuard</p>
-        <p className="text-sm font-semibold text-muted">Mejor vida. Más valor.</p>
+        <Logo size={44} />
+        <p className="text-sm font-semibold text-muted">Tú dile a Porfa.</p>
       </div>
       {children}
       <TecladoSeguro />

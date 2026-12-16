@@ -7,7 +7,7 @@ function Star({ on, size }: { on: boolean; size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8L12 2.8z"
-        fill={on ? "#C18B58" : "none"} stroke={on ? "#C18B58" : "#7399B5"} strokeWidth="1.8" strokeLinejoin="round" />
+        fill={on ? "#FFA683" : "none"} stroke={on ? "#FFA683" : "#C9DCFF"} strokeWidth="1.8" strokeLinejoin="round" />
     </svg>
   );
 }

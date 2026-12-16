@@ -33,7 +33,7 @@ function Form() {
       <div role="radiogroup" aria-label="Equipo" className="flex flex-col gap-2">
         {[...(assets.data ?? []), { id: OTRO, name: "Otro equipo", space_id: null } as Asset].map((a) => (
           <label key={a.id} className="g flex min-h-[60px] items-center gap-3 rounded-[22px] px-3.5 py-2.5">
-            <input type="radio" name="equipo" checked={equipo === a.id} onChange={() => setEquipo(a.id)} className="h-[22px] w-[22px] flex-none accent-[#183B56]" />
+            <input type="radio" name="equipo" checked={equipo === a.id} onChange={() => setEquipo(a.id)} className="h-[22px] w-[22px] flex-none accent-[#2B4BF2]" />
             <span className="icon-tile"><Icon name={a.id === OTRO ? "plus" : equipmentIcon(a)} size={19} /></span>
             <span className="min-w-0 flex-1 text-[14.5px] font-extrabold leading-tight">{a.name}<span className="block text-[12.5px] font-semibold text-muted">{a.id === OTRO ? "No está en mi lista" : sp.get(a.space_id ?? "") ?? ""}</span></span>
           </label>

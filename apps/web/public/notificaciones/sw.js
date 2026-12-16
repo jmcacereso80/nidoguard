@@ -5,7 +5,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = {}; }
-  const title = d.title || "NidoGuard";
+  const title = d.title || "Porfa";
   event.waitUntil(self.registration.showNotification(title, {
     body: d.body || "", tag: d.tag || undefined, data: { url: d.url || "/inicio" },
   }));

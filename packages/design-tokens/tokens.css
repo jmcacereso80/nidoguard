@@ -1,32 +1,38 @@
-/* Identidad NidoGuard. Fuente de verdad visual: docs/DISENO_LIQUID_GLASS.md y docs/mockups/ */
+/* Identidad Porfa v0.2. Fuente de verdad: MARCA_PORFA/MARCA.md. Los nombres --ng-* se quedan por dentro del codigo; los valores son los de Porfa. */
 :root {
   /* Marca */
-  --ng-navy: #183b56;
-  --ng-sky: #7399b5;
-  --ng-copper: #c18b58;
-  --ng-ivory: #f6f2ec;
+  --ng-navy: #2b4bf2;      /* Azul Porfa: marca, botones, enlaces */
+  --ng-sky: #c9dcff;       /* Cielo */
+  --ng-copper: #ffa683;    /* Durazno */
+  --ng-ivory: #fbfcfe;     /* fondo liso de la app */
   /* Texto */
-  --ng-ink: #102b40;
-  --ng-muted: #526574;
-  --ng-body: #3b5163;
+  --ng-ink: #12263f;       /* Tinta */
+  --ng-muted: #4a5b73;     /* Gris texto */
+  --ng-body: #4a5b73;
   /* Superficies suaves */
-  --ng-sky-tint: #e4edf4;
-  --ng-copper-tint: #f1e2d3;
-  /* Estados */
-  --ng-ok: #2f6b4a;
-  --ng-warn: #8f5a1f;
-  --ng-danger: #b3402f;
-  /* Vidrio */
-  --ng-glass: rgba(255, 255, 255, 0.58);
-  --ng-glass-strong: rgba(255, 255, 255, 0.66);
-  --ng-glass-edge: rgba(255, 255, 255, 0.8);
-  --ng-glass-edge-strong: rgba(255, 255, 255, 0.85);
-  --ng-glass-shadow: 0 10px 30px rgba(24, 59, 86, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --ng-glass-shadow-strong: 0 14px 36px rgba(24, 59, 86, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  --ng-dark-gradient: linear-gradient(150deg, rgba(115, 153, 181, 0.92), rgba(24, 59, 86, 0.97));
-  /* Radios: tarjeta grande 30, tarjeta 26-28, fila 22, ficha 14, pastilla total */
-  --ng-r-xl: 30px;
-  --ng-r-lg: 26px;
-  --ng-r-md: 22px;
+  --ng-sky-tint: #dce8ff;
+  --ng-copper-tint: #ffe1d5;
+  --ng-lilac-tint: #e8e9ff;
+  --ng-gray-tint: #e7eef6;
+  --ng-nube: #f5f7fc;
+  /* Estados (sin verde) */
+  --ng-ok: #2b4bf2;
+  --ng-warn: #12263f;
+  --ng-danger: #c4302b;
+  /* Tarjetas planas (reemplazan al vidrio) */
+  --ng-glass: #ffffff;
+  --ng-glass-strong: #ffffff;
+  --ng-glass-edge: rgba(18, 38, 63, 0.08);
+  --ng-glass-edge-strong: rgba(18, 38, 63, 0.08);
+  --ng-glass-shadow: 0 2px 10px rgba(18, 38, 63, 0.04);
+  --ng-glass-shadow-strong: 0 2px 10px rgba(18, 38, 63, 0.06);
+  --ng-dark-gradient: #12263f;
+  /* Radios */
+  --ng-r-xl: 24px;
+  --ng-r-lg: 20px;
+  --ng-r-md: 20px;
   --ng-r-sm: 14px;
+  /* Letras */
+  --porfa-letra-titulo: "Gabarito", Arial, sans-serif;
+  --porfa-letra-texto: "Manrope", Arial, sans-serif;
 }

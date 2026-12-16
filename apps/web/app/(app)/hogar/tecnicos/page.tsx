@@ -50,7 +50,7 @@ function Editor({ inicial, id, assets, onClose }: { inicial: TecnicoForm; id: st
       <ul className="mt-1.5 flex flex-col gap-1.5">
         {assets.map((a) => (
           <li key={a.id}><label className="flex min-h-11 items-center gap-3 rounded-[16px] px-1">
-            <input type="checkbox" checked={f.asset_ids.includes(a.id)} onChange={() => alterna(a.id)} className="h-[22px] w-[22px] flex-none accent-[#183B56]" />
+            <input type="checkbox" checked={f.asset_ids.includes(a.id)} onChange={() => alterna(a.id)} className="h-[22px] w-[22px] flex-none accent-[#2B4BF2]" />
             <span className="text-[14.5px] font-semibold">{a.name}</span></label></li>
         ))}
         {assets.length === 0 && <li className="text-[13px] text-muted">Aún no tienes equipos dados de alta.</li>}
@@ -102,7 +102,7 @@ export default function MisTecnicos() {
           ))}
           {!t.isLoading && lista.length === 0 && <div className="g rounded-[26px] p-5 text-sm text-muted">Todavía no agregas a nadie. Cuando pidas una cotización podrás elegirlo a él.</div>}
           {lista.length < max && (
-            <button type="button" onClick={() => setEditando("nuevo")} className="flex min-h-[60px] items-center justify-center gap-2 rounded-[26px] border-2 border-dashed border-[rgba(24,59,86,.28)] text-[14.5px] font-extrabold text-navy">
+            <button type="button" onClick={() => setEditando("nuevo")} className="flex min-h-[60px] items-center justify-center gap-2 rounded-[26px] border-2 border-dashed border-[rgba(18,38,63,.28)] text-[14.5px] font-extrabold text-navy">
               <Icon name="plus" size={19} stroke={2.4} />Agregar técnico</button>
           )}
         </div>

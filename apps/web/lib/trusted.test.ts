@@ -18,5 +18,5 @@ test("solo salen los técnicos que atienden ese equipo (sin equipos marcados = t
 
 test("la cotización de un técnico de confianza lo dice y no pide verificación", () => {
   assert.equal(quoteTrust({ verified: false, first_time: true, trusted: true })?.text, "Tu técnico de confianza");
-  assert.equal(quoteTrust({ verified: false, first_time: true })?.text, "Primera vez en NidoGuard");
+  assert.equal(quoteTrust({ verified: false, first_time: true })?.text, "Primera vez en Porfa");
 });

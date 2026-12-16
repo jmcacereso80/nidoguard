@@ -89,7 +89,7 @@ export function Cuidado({ id, ready = true }: { id: string; ready?: boolean }) {
               return (
                 <article key={t.id} className="g rounded-[26px] px-4 py-3.5">
                   <div className="flex items-start gap-3">
-                    <span aria-hidden="true" className="icon-tile" style={{ background: porConfirmar ? "#F1E2D3" : "#E4EDF4" }}><Icon name="wrench" size={20} /></span>
+                    <span aria-hidden="true" className="icon-tile" style={{ background: porConfirmar ? "#FFE1D5" : "#DCE8FF" }}><Icon name="wrench" size={20} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-extrabold leading-[1.3]">{t.title}</p>
                       <p className="mt-0.5 text-[12.5px] text-muted">
@@ -98,7 +98,7 @@ export function Cuidado({ id, ready = true }: { id: string; ready?: boolean }) {
                     </div>
                   </div>
                   <div className="mt-2.5 flex items-center justify-between gap-3">
-                    <span className={`inline-flex min-w-0 items-center gap-1.5 text-[12px] font-bold ${porConfirmar ? "text-[#8F5A1F]" : "text-[var(--ng-ok)]"}`}>
+                    <span className={`inline-flex min-w-0 items-center gap-1.5 text-[12px] font-bold ${porConfirmar ? "text-[#12263F]" : "text-[var(--ng-ok)]"}`}>
                       <Icon name={t.source === "manual" ? "file" : porConfirmar ? "sparkle" : "check"} size={14} stroke={2.2} />
                       <span className="min-w-0">{t.confirmed && t.source === "sugerencia" ? "Confirmado por ti" : SOURCE_LABEL[t.source]}</span></span>
                     <button type="button" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}

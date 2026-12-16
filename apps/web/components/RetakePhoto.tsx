@@ -60,7 +60,7 @@ export function RetakePhoto({ assetId, onDone, kind = "placa" }: { assetId: stri
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-navy">{kind === "equipo" ? "Subiendo la foto del equipo" : "Subiendo la foto de la placa"}… {pct}%</p>
           <div className="h-3 w-full overflow-hidden rounded-full bg-white/70" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-            <div className="h-3 rounded-full bg-[#C18B58] transition-[width] duration-200" style={{ width: `${pct}%` }} />
+            <div className="h-3 rounded-full bg-[#FFA683] transition-[width] duration-200" style={{ width: `${pct}%` }} />
           </div>
         </div>
       )}

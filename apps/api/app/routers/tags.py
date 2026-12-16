@@ -13,7 +13,7 @@ def resolve_tag(token: str, user: User | None = Depends(optional_user), db: Sess
     """Resuelve el token de una etiqueta. Nunca devuelve datos privados a quien no es dueño."""
     tag = db.scalar(select(SmartTag).where(SmartTag.token == token.strip().upper()))
     if not tag:
-        raise HTTPException(404, "Esta etiqueta no es de NidoGuard o no es válida.")
+        raise HTTPException(404, "Esta etiqueta no es de Porfa o no es válida.")
     if user is None:
         return {"state": "necesita_sesion"}
     my_orgs = set(db.scalars(select(Membership.organization_id).where(Membership.user_id == user.id)))

@@ -15,7 +15,7 @@ export default function Listo() {
   return (
     <Shell title={oxxo ? "Paga en OXXO" : "Recarga lista"} nav="inicio">
       <div className="g flex flex-col items-center gap-3 rounded-[30px] px-6 py-10 text-center">
-        <span aria-hidden className="grid h-16 w-16 place-items-center rounded-full bg-[rgba(47,107,74,.18)] text-[#235A3B]"><Icon name="check" size={30} stroke={2.8} /></span>
+        <span aria-hidden className="grid h-16 w-16 place-items-center rounded-full bg-[rgba(43,75,242,.18)] text-[#2B4BF2]"><Icon name="check" size={30} stroke={2.8} /></span>
         {oxxo ? (<>
           <p className="text-[17px] font-extrabold">Tu ficha está lista</p>
           <p className="text-sm text-muted">Págala en cualquier OXXO. Cuando llegue el pago, tus {creditos(oxxo.quantity)} aparecen en tu saldo. También te la mandamos por correo.</p>

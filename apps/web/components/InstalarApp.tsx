@@ -10,7 +10,7 @@ function leerDescartada(): number | null {
   try { const v = localStorage.getItem(CLAVE); return v ? Number(v) : null; } catch { return null; }
 }
 
-/** Invita a instalar NidoGuard en la pantalla de inicio. Se oculta si ya esta instalada o si la persona la descarto hace poco. */
+/** Invita a instalar Porfa en la pantalla de inicio. Se oculta si ya esta instalada o si la persona la descarto hace poco. */
 export function InstalarApp() {
   const [evento, setEvento] = useState<EventoInstalar | null>(null);
   const [iphone, setIphone] = useState(false);
@@ -42,9 +42,9 @@ export function InstalarApp() {
   return (
     <div className="g mt-4 flex items-start gap-3 rounded-[24px] p-3.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icons/icon-192.png?v=2" alt="" width={48} height={48} className="h-12 w-12 flex-none rounded-[14px] shadow-[0_6px_14px_rgba(24,59,86,.25)]" />
+      <img src="/icons/icon-192.png?v=2" alt="" width={48} height={48} className="h-12 w-12 flex-none rounded-[14px] shadow-[0_6px_14px_rgba(18,38,63,.25)]" />
       <div className="min-w-0 flex-1 text-[13.5px] leading-snug">
-        <p className="text-[15px] font-extrabold">Instala NidoGuard</p>
+        <p className="text-[15px] font-extrabold">Instala Porfa</p>
         {evento ? (<>
           <p className="mt-0.5 text-muted">Ábrela desde tu pantalla de inicio, como cualquier app. Siempre se abre con la última versión.</p>
           <button onClick={instalar} className="btn mt-2 !min-h-11 !px-4 !text-[14px]">Instalar app</button>

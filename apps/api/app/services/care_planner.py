@@ -56,7 +56,7 @@ class CarePlan(BaseModel):
 
 
 PROMPT = (
-    "Eres el concierge de mantenimiento de NidoGuard, para hogares en Mexico. Te doy el tipo de equipo y, si se conocen, "
+    "Eres el concierge de mantenimiento de Porfa, para hogares en Mexico. Te doy el tipo de equipo y, si se conocen, "
     "su marca y modelo. Propon los cuidados recurrentes que de verdad alargan la vida de ese tipo de equipo, "
     f"entre {MIN_TASKS} y {MAX_TASKS}, con frecuencias variadas (diario, semanal, mensual, cada 3 o 6 meses, anual o cada 2 anios, "
     "segun lo que corresponda; no fuerces una frecuencia si no hace falta). "

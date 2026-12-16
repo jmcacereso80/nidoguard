@@ -7,9 +7,9 @@ export function PorRevisarCard({ total, attention, reading }: { total: number; a
   const ok = Math.max(total - attention - reading, 0);
   const R = 38, C = 2 * Math.PI * R;
   const parts = [
-    { n: attention, color: "#183B56", label: "por revisar" },
-    { n: reading, color: "#C18B58", label: "leyéndose" },
-    { n: ok, color: "#D6E3EE", label: "al día" },
+    { n: attention, color: "#2B4BF2", label: "por revisar" },
+    { n: reading, color: "#FFA683", label: "leyéndose" },
+    { n: ok, color: "#DCE8FF", label: "al día" },
   ];
   let off = 0;
   const arcs = parts.filter((p) => p.n > 0).map((p) => {
@@ -25,7 +25,7 @@ export function PorRevisarCard({ total, attention, reading }: { total: number; a
     <Link href={attention > 0 ? "/por-confirmar" : "/equipos"} aria-label={summary} className="g mt-3.5 flex items-center gap-3.5 rounded-[28px] py-3.5 pl-3.5 pr-4">
       <span className="relative h-[104px] w-[104px] flex-none">
         <svg aria-hidden="true" viewBox="0 0 100 100" width="104" height="104" className="block -rotate-90">
-          <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(24,59,86,.06)" strokeWidth="12" />
+          <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(18,38,63,.06)" strokeWidth="12" />
           {arcs}
         </svg>
         <span className="absolute inset-0 flex flex-col items-center justify-center">

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseNidoUrl } from "./nidoUrl.ts";
 
-test("acepta etiquetas y kits de NidoGuard", () => {
+test("acepta etiquetas y kits de Porfa", () => {
   assert.equal(parseNidoUrl("https://nidoguard.com/t/ABCDEF234567"), "/t/ABCDEF234567");
   assert.equal(parseNidoUrl("https://app.nidoguard.com/k/ABCDEF234567"), "/k/ABCDEF234567");
 });

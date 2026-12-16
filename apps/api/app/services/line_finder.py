@@ -1,7 +1,7 @@
 """Busca en internet la linea de servicio de una marca en Mexico.
 
 Lo que se encuentra NUNCA se llama solo: queda `por_verificar`, se le muestra a la persona para que ella llame,
-y una persona de NidoGuard la verifica antes de que el asistente de voz la use."""
+y una persona de Porfa la verifica antes de que el asistente de voz la use."""
 import logging
 import re
 

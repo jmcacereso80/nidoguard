@@ -2,7 +2,7 @@
 
 Ej. lo compró en Liverpool: el primer año la garantía es con la tienda y después con el fabricante.
 Son números de la propia persona: se le muestran a ella para que llame. El asistente de voz NUNCA llama a un número que la persona escribió
-(solo a líneas verificadas por NidoGuard), para que nadie pueda usarlo para hacer llamar a un tercero."""
+(solo a líneas verificadas por Porfa), para que nadie pueda usarlo para hacer llamar a un tercero."""
 from datetime import date
 
 from ..models import EquipmentAsset

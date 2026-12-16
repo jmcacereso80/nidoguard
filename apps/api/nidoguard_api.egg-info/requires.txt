@@ -13,6 +13,9 @@ reportlab
 pillow
 pillow-heif
 python-multipart
+prefect
+pywebpush
+opentelemetry-api<1.46
 
 [dev]
 pytest

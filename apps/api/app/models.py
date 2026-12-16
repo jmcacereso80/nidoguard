@@ -267,7 +267,7 @@ class ModelResearchRun(Base):
 
 class CareTask(Base):
     """Cuidado recurrente de un equipo (p. ej. limpiar el filtro cada 3 meses).
-    origen: 'sugerencia' (la propone NidoGuard, por confirmar) o 'manual' (viene del manual del fabricante; fase posterior).
+    origen: 'sugerencia' (la propone Porfa, por confirmar) o 'manual' (viene del manual del fabricante; fase posterior).
     estado: 'sugerida' (por confirmar), 'confirmada' (la persona dijo 'Me sirve') o 'descartada' ('No aplica')."""
     __tablename__ = "care_tasks"
     id: Mapped[uuid.UUID] = pk()
@@ -420,7 +420,7 @@ class ServiceRequest(Base):
 
 
 class ServiceCall(Base):
-    """Una llamada hecha por NidoGuard (a un tecnico o al fabricante). Solo uso interno: transcripcion y grabacion
+    """Una llamada hecha por Porfa (a un tecnico o al fabricante). Solo uso interno: transcripcion y grabacion
     contienen datos de terceros y nunca se entregan a las personas usuarias."""
     __tablename__ = "service_calls"
     id: Mapped[uuid.UUID] = pk()

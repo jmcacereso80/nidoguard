@@ -45,7 +45,7 @@ def needs(p: ServiceProvider | None, now: datetime | None = None) -> bool:
 
 
 def first_time(db: Session, provider_id) -> bool:
-    """Nunca ha hecho una visita terminada por NidoGuard."""
+    """Nunca ha hecho una visita terminada por Porfa."""
     return db.scalar(select(ServiceAppointment.id).where(ServiceAppointment.provider_id == provider_id, ServiceAppointment.status == "realizada").limit(1)) is None
 
 
@@ -68,14 +68,14 @@ def trust(db: Session, provider_id) -> dict:
 
 # ------------------------------------------------------------------ textos
 def link_text(url: str) -> str:
-    return (f"Hola, soy el asistente de NidoGuard, {PLATAFORMA}. Para confirmar la visita de un cliente necesitamos verificar tu identidad: son 2 minutos, "
+    return (f"Hola, soy Porfa, {PLATAFORMA}. Para confirmar la visita de un cliente necesitamos verificar tu identidad: son 2 minutos, "
             f"con tu INE, pasaporte o licencia de conducir y una selfie, y se hace una sola vez. Entra aquí: {url}\n{BAJA}")
 
 
 def share_url_for(v: ProviderVerification) -> str | None:
     if not v.link or v.state != "esperando_contacto":
         return None
-    msg = ("Hola, soy cliente de NidoGuard. Para confirmar mi visita necesitan verificar tu identidad: son 2 minutos, con tu INE, pasaporte o licencia de conducir y una selfie, "
+    msg = ("Hola, soy cliente de Porfa. Para confirmar mi visita necesitan verificar tu identidad: son 2 minutos, con tu INE, pasaporte o licencia de conducir y una selfie, "
            f"y se hace una sola vez. Entra aquí: {v.link}")
     return "https://wa.me/?text=" + urllib.parse.quote(msg)
 

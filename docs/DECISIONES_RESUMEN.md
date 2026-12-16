@@ -244,3 +244,10 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 ## Versión visible (dic 2026)
 - La versión que ve la persona es `VERSION_APP` en `apps/web/lib/release.ts` (hoy 1.0), solo al final de "Mi casa". Se sube a mano al publicar algo importante. GitHub aún no tiene tags ni releases.
 - El commit sigue por dentro (`NEXT_PUBLIC_APP_VERSION`, ruta `/version`) solo para detectar versiones nuevas; ya no se muestra.
+
+## D-porfa (2026-12-16) Cambio de marca a Porfa
+- La app pasa a llamarse Porfa: nombre, logo, colores, letras, iconos, landing y textos. Estilo plano (sin vidrio). Fuente: MARCA_PORFA/MARCA.md.
+- Sin cambios: autenticacion (Clerk), claves, base de datos, nombres internos, remitente de correo, Stripe, Retell y numeros de WhatsApp.
+- La landing solo anuncia servicios en casa (lo que ya funciona); citas, compras y planes van como "Pronto". Sin precios hasta aprobarlos.
+- Se quito la frase "mas de 5 mil clientes" de los mensajes y saludos del codigo; el asistente se presenta como Porfa, asistente virtual. Falta sincronizar los agentes en Retell (pide OK).
+- Capu y el escudo retirados.

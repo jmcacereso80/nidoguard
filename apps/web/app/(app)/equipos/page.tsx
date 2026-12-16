@@ -40,7 +40,7 @@ function Lista() {
       <div className="grid grid-cols-2 gap-3">
         {shown.map((a, i) => (
           <Link key={a.id} href={`/equipos/${a.id}`} className="g flex min-h-[190px] flex-col justify-between rounded-[26px] p-3.5"
-                style={{ background: ((i + Math.floor(i / 2)) % 2) ? "linear-gradient(145deg,rgba(241,226,211,.85),rgba(227,195,163,.7))" : "linear-gradient(145deg,rgba(228,237,244,.8),rgba(185,207,224,.7))" }}>
+                style={{ background: ((i + Math.floor(i / 2)) % 2) ? "rgba(255,225,213,.85)" : "rgba(220,232,255,.8)" }}>
             <span className="grid h-20 place-items-center text-navy"><Icon name={equipmentIcon(a)} size={44} stroke={1.5} /></span>
             <span><span className="block text-base font-extrabold leading-tight">{a.name}</span><span className="block text-[12.5px] text-muted">{byId.get(a.space_id ?? "") ?? ""}</span>
               <span className={`mt-1.5 flex items-center gap-1 text-[12px] font-bold ${statusInfo(a.status).tone === "ok" ? "text-[var(--ng-ok)]" : statusInfo(a.status).tone === "action" ? "text-[var(--ng-warn)]" : "text-muted"}`}><Icon name={statusInfo(a.status).tone === "ok" ? "check" : "clock"} size={13} stroke={2.4} />{statusInfo(a.status).label}</span></span>

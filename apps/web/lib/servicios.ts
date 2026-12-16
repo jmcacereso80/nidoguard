@@ -36,8 +36,8 @@ export type ServiceRequest = {
 };
 export type Address = { street: string | null; colony: string | null; postal_code: string | null; city: string | null; state: string | null; search_radius_km: number; complete: boolean };
 
-export const NO_COBRO = "El servicio lo pagas directo al técnico. NidoGuard solo usa créditos por las cotizaciones que recibes.";
-export const NO_COBRO_FABRICANTE = "NidoGuard no cobra por conectarte con el fabricante. Lo que cobre el servicio lo pagas directo a ellos, si no lo cubre la garantía.";
+export const NO_COBRO = "El servicio lo pagas directo al técnico. Porfa solo usa créditos por las cotizaciones que recibes.";
+export const NO_COBRO_FABRICANTE = "Porfa no cobra por conectarte con el fabricante. Lo que cobre el servicio lo pagas directo a ellos, si no lo cubre la garantía.";
 
 export const URGENCY_LABEL: Record<Urgency, string> = { hoy: "Hoy", semana: "Esta semana", sin_prisa: "Sin prisa" };
 
@@ -142,7 +142,7 @@ export function icsLink(title: string, startISO: string, endISO: string | null, 
   const f = calStamp;
   const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
   const end = calEnd(startISO, endISO);
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NidoGuard//ES", "BEGIN:VEVENT", `UID:${f(startISO)}-${esc(title).length}@nidoguard.com`,
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Porfa//ES", "BEGIN:VEVENT", `UID:${f(startISO)}-${esc(title).length}@nidoguard.com`,
     `DTSTAMP:${f(new Date().toISOString())}`, `DTSTART:${f(startISO)}`, `DTEND:${f(end)}`, `SUMMARY:${esc(title)}`,
     ...(place ? [`LOCATION:${esc(place)}`] : []), ...(details ? [`DESCRIPTION:${esc(details)}`] : []),
     "BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY", `DESCRIPTION:${esc(title)}`, "END:VALARM", "END:VEVENT", "END:VCALENDAR"];
@@ -196,20 +196,20 @@ export const mapsLink = (address: string) => `https://www.google.com/maps/search
 
 /** Texto y enlaces para compartir el pase de visita. Lo que se manda es una URL; el texto solo dice para que sirve. */
 export function passText(url: string): string {
-  return `Visita a domicilio con NidoGuard. Ábrelo ahora en tu teléfono, con señal o Wi-Fi y antes de llegar, para ver el equipo y empezar el trabajo (solo se puede abrir una vez; después funciona sin señal). Al llegar te pedirá el PIN de la visita: te lo da el cliente en persona. ${url}`;
+  return `Visita a domicilio con Porfa. Ábrelo ahora en tu teléfono, con señal o Wi-Fi y antes de llegar, para ver el equipo y empezar el trabajo (solo se puede abrir una vez; después funciona sin señal). Al llegar te pedirá el PIN de la visita: te lo da el cliente en persona. ${url}`;
 }
 export function passWhatsApp(url: string): string {
   return `https://wa.me/?text=${encodeURIComponent(passText(url))}`;
 }
 
 // ---------------------------------------------------------------- Confianza en el técnico
-export const PRIMERA_VEZ = "Este técnico trabaja por primera vez con NidoGuard. Antes de confirmar tu visita tiene que verificar su identidad, con una identificación oficial (INE, pasaporte o licencia) y una selfie. Puede tardar unos minutos y te avisamos.";
+export const PRIMERA_VEZ = "Este técnico trabaja por primera vez con Porfa. Antes de confirmar tu visita tiene que verificar su identidad, con una identificación oficial (INE, pasaporte o licencia) y una selfie. Puede tardar unos minutos y te avisamos.";
 
 /** Lo que se ve junto a una cotización: sello de identidad verificada o aviso de primera vez. Sin nada si la verificación está apagada. */
 export function quoteTrust(q: Pick<Quote, "verified" | "first_time"> & { trusted?: boolean }): { text: string; tone: "green" | "cobre"; icon: string } | null {
   if (q.trusted) return { text: "Tu técnico de confianza", tone: "green", icon: "heart" };
   if (q.verified) return { text: "Identidad verificada", tone: "green", icon: "check" };
-  if (q.first_time) return { text: "Primera vez en NidoGuard", tone: "cobre", icon: "info" };
+  if (q.first_time) return { text: "Primera vez en Porfa", tone: "cobre", icon: "info" };
   return null;
 }
 
@@ -232,7 +232,7 @@ export function esperaLabel(h: number): string {
 
 /** Aviso de "mejor esfuerzo": los técnicos son independientes; pueden cotizar menos de las pedidas. */
 export const DISCLAIMER_MEJOR_ESFUERZO =
-  "Hacemos nuestro mejor esfuerzo por conseguir las cotizaciones que pediste, pero pueden llegar menos. Los técnicos son independientes y no son empleados de NidoGuard: puede que no contesten, que no quieran cotizar o que no haya suficientes en tu zona. Si llegan menos, no es una falla de NidoGuard, y los créditos de las cotizaciones que no llegaron vuelven a tu saldo.";
+  "Hacemos nuestro mejor esfuerzo por conseguir las cotizaciones que pediste, pero pueden llegar menos. Los técnicos son independientes y no son empleados de Porfa: puede que no contesten, que no quieran cotizar o que no haya suficientes en tu zona. Si llegan menos, no es una falla de Porfa, y los créditos de las cotizaciones que no llegaron vuelven a tu saldo.";
 
 /** "Respondieron 2 de 5 técnicos." para cuando la búsqueda cerró con menos de las pedidas. */
 export function respondieronLabel(got: number, target: number): string | null {

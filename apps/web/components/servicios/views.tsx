@@ -33,16 +33,16 @@ export function Alerta({ r, act, busy, err }: P) {
   return (
     <div>
       <div className="mt-4 flex flex-col items-center gap-2.5 rounded-[30px] px-5 py-6 text-center" role="alert" style={{ background: "rgba(143,47,47,.10)", border: "1px solid rgba(143,47,47,.25)" }}>
-        <span aria-hidden="true" className="grid h-16 w-16 place-items-center rounded-full bg-[#8F2F2F] text-white"><Icon name="alert" size={30} stroke={2.2} /></span>
-        <p className="text-[20px] font-extrabold text-[#5E1F1F]">{s.title}</p>
-        <p className="text-[14.5px] leading-relaxed text-[#5E1F1F]">{s.advice}</p>
+        <span aria-hidden="true" className="grid h-16 w-16 place-items-center rounded-full bg-[#C4302B] text-white"><Icon name="alert" size={30} stroke={2.2} /></span>
+        <p className="text-[20px] font-extrabold text-[#8A2420]">{s.title}</p>
+        <p className="text-[14.5px] leading-relaxed text-[#8A2420]">{s.advice}</p>
       </div>
       <Actions>
-        <a href="tel:911" className="btn !bg-[#8F2F2F] !bg-none text-white"><Icon name="phone" size={20} stroke={2.2} />Llamar al 911</a>
+        <a href="tel:911" className="btn !bg-[#C4302B] !bg-none text-white"><Icon name="phone" size={20} stroke={2.2} />Llamar al 911</a>
         <Btn ghost disabled={busy} onClick={() => act("/service-requests/{id}/ack-safety")}>Ya estoy a salvo, continuar</Btn>
       </Actions>
       <ErrorNote text={err} />
-      <Note>NidoGuard no sustituye a los servicios de emergencia. Cuando estés a salvo, buscamos un técnico.</Note>
+      <Note>Porfa no sustituye a los servicios de emergencia. Cuando estés a salvo, buscamos un técnico.</Note>
     </div>
   );
 }
@@ -71,7 +71,7 @@ export function Confirmar({ r, act, busy, err }: P) {
   return (
     <div>
       <div className="g mt-3 rounded-[26px] p-4">
-        <p className="flex items-center gap-1.5 text-[12px] font-bold text-[#8F5A1F]"><Icon name="sparkle" size={14} stroke={2.2} />Así lo entendimos</p>
+        <p className="flex items-center gap-1.5 text-[12px] font-bold text-[#12263F]"><Icon name="sparkle" size={14} stroke={2.2} />Así lo entendimos</p>
         <label className="sr-only" htmlFor="alcance">Servicio a cotizar</label>
         <textarea id="alcance" value={scope} onChange={(e) => setScope(e.target.value)} onBlur={guardar} rows={4}
           className="mt-2 block w-full resize-none rounded-[18px] border border-navy/15 bg-white/70 px-3.5 py-3 text-[15px] font-bold leading-snug text-ink" />
@@ -86,7 +86,7 @@ export function Confirmar({ r, act, busy, err }: P) {
         <div role="radiogroup" aria-label="Dirección del servicio" className="mb-2 flex flex-col gap-2">
           {sitios.map((p) => (
             <label key={p.id} className="g flex min-h-14 items-center gap-3 rounded-[22px] px-3.5 py-2.5">
-              <input type="radio" name="direccion" checked={r.property_id === p.id} onChange={() => act("/service-requests/{id}/scope", { property_id: p.id })} className="h-[22px] w-[22px] flex-none accent-[#183B56]" />
+              <input type="radio" name="direccion" checked={r.property_id === p.id} onChange={() => act("/service-requests/{id}/scope", { property_id: p.id })} className="h-[22px] w-[22px] flex-none accent-[#2B4BF2]" />
               <span className="min-w-0 flex-1 text-[14px] font-extrabold leading-tight">{p.name}<span className="block text-[12.5px] font-semibold text-muted">{[p.address?.colony ?? p.address?.street, p.address?.city].filter(Boolean).join(", ")}</span></span>
             </label>
           ))}
@@ -107,7 +107,7 @@ export function Confirmar({ r, act, busy, err }: P) {
           <div role="radiogroup" aria-label="Con quién cotizar" className="flex flex-col gap-2">
             {[{ id: null as string | null, nombre: "Técnicos cercanos", sub: "Buscamos por ti" }, ...propios.map((t) => ({ id: t.id as string | null, nombre: t.name, sub: "Tu técnico de confianza" }))].map((o) => (
               <label key={o.id ?? "cercanos"} className="g flex min-h-14 items-center gap-3 rounded-[22px] px-3.5 py-2.5">
-                <input type="radio" name="quien" checked={tec === o.id} onChange={() => setTec(o.id)} className="h-[22px] w-[22px] flex-none accent-[#183B56]" />
+                <input type="radio" name="quien" checked={tec === o.id} onChange={() => setTec(o.id)} className="h-[22px] w-[22px] flex-none accent-[#2B4BF2]" />
                 <span className="min-w-0 flex-1 text-[14.5px] font-extrabold leading-tight">{o.nombre}<span className="block text-[12.5px] font-semibold text-muted">{o.sub}</span></span>
               </label>
             ))}
@@ -149,9 +149,9 @@ export function Confirmar({ r, act, busy, err }: P) {
       <p className="mt-1.5 text-[12.5px] leading-snug text-muted">Si pasan {esperaLabel(espera)} cerramos la búsqueda con las cotizaciones que hayan llegado. Si no llega ninguna, te devolvemos tus créditos.</p>
       <CostoCreditos meta={metaEf} saldo={saldo} />
       <Note icon="info">{DISCLAIMER_MEJOR_ESFUERZO}</Note>
-      <Steps items={[["phone", elegido ? `NidoGuard contacta a ${elegido.name} por ti.` : "NidoGuard contacta a técnicos cercanos por ti."], ["list", elegido ? "Te mostramos su cotización con precio y fecha." : `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
+      <Steps items={[["phone", elegido ? `Porfa contacta a ${elegido.name} por ti.` : "Porfa contacta a técnicos cercanos por ti."], ["list", elegido ? "Te mostramos su cotización con precio y fecha." : `Te mostramos hasta ${meta} cotizaciones con precio y fecha.`], ["lock", "Los técnicos no ven tu dirección ni tu teléfono hasta que tú elijas."]]} />
       <div className="mt-4"><NoCobro /></div>
-      <ConsentCheck checked={ok} onChange={setOk}>{elegido ? `Autorizo que NidoGuard contacte a ${elegido.name} de mi parte.` : "Autorizo que NidoGuard contacte a técnicos de mi parte. Tú verás solo un resumen de lo que dijo el técnico, sin su nombre ni sus datos de contacto."}</ConsentCheck>
+      <ConsentCheck checked={ok} onChange={setOk}>{elegido ? `Autorizo que Porfa contacte a ${elegido.name} de mi parte.` : "Autorizo que Porfa contacte a técnicos de mi parte. Tú verás solo un resumen de lo que dijo el técnico, sin su nombre ni sus datos de contacto."}</ConsentCheck>
       <ErrorNote text={err} />
       <Actions>
         <Btn disabled={busy || !ok || !r.address_complete || sinCreditos} onClick={() => act("/service-requests/{id}/start", { consent: ok, target_quotes: metaEf, max_wait_hours: espera, trusted_provider_id: elegido?.id ?? null })}><Icon name="phone" size={19} stroke={2.2} />{elegido ? `Pedir cotización a ${elegido.name}` : "Buscar cotizaciones"}</Btn>
@@ -173,7 +173,7 @@ export function FabricanteDatos({ r, act, busy, err }: P) {
   return (
     <div>
       <div className="g mt-3 flex items-start gap-3 rounded-[26px] p-3.5">
-        <span className="icon-tile" style={{ background: "#F1E2D3" }}><Icon name="building" size={20} /></span>
+        <span className="icon-tile" style={{ background: "#FFE1D5" }}><Icon name="building" size={20} /></span>
         <p className="flex-1 text-[13.5px] leading-snug"><b>Este equipo se lleva a un centro de servicio.</b> Contactamos al fabricante, agendamos tu cita y te decimos para cuándo quedó.</p>
       </div>
       {r.warranty && <div className="mt-2.5"><Chip tone="cobre" icon="shieldok">Garantía vigente · {r.warranty.days_left} días</Chip></div>}
@@ -190,7 +190,7 @@ export function FabricanteDatos({ r, act, busy, err }: P) {
           <input id="tel" inputMode="tel" autoComplete="tel" placeholder={guardado ? "Usaremos el que guardaste" : "55 1234 5678"} value={phone} onChange={(e) => setPhone(e.target.value)} className="field mt-1" />
           {guardado && <p className="mx-1.5 mt-1.5 text-[12.5px] text-muted">Ya lo tenemos guardado en <Link href="/hogar/datos" className="font-extrabold underline">Mi casa</Link>. Escribe otro solo si quieres cambiarlo.</p>}</div>
       </div>
-      <ConsentCheck checked={ok} onChange={setOk}>Autorizo que NidoGuard contacte al fabricante y le dé estos datos para agendar mi servicio.</ConsentCheck>
+      <ConsentCheck checked={ok} onChange={setOk}>Autorizo que Porfa contacte al fabricante y le dé estos datos para agendar mi servicio.</ConsentCheck>
       <div className="mt-2.5"><NoCobro text={NO_COBRO_FABRICANTE} /></div>
       <ErrorNote text={err} />
       <Actions>
@@ -213,7 +213,7 @@ export function Progreso({ r, act, busy, onSee }: P & { onSee: () => void }) {
         <p className="text-[13px] font-bold text-muted">Buscando técnicos cercanos</p>
         <p className="mt-1 text-[26px] font-extrabold leading-tight">{p.got} de {p.target} <span className="text-[15px] font-bold text-muted">cotizaciones</span></p>
         <div role="progressbar" aria-valuemin={0} aria-valuemax={p.target} aria-valuenow={p.got} aria-label="Cotizaciones recibidas" className="mt-3 h-2.5 overflow-hidden rounded-full bg-navy/10">
-          <div className="h-full rounded-full" style={{ width: `${p.pct}%`, background: "linear-gradient(90deg,#7399B5,#183B56)" }} /></div>
+          <div className="h-full rounded-full" style={{ width: `${p.pct}%`, background: "#C9DCFF" }} /></div>
         <p className="mt-2 text-[12.5px] text-muted">Llevamos {p.done} de {p.total} técnicos contactados. Contactamos técnicos de lunes a sábado, de 9:00 a 19:00.</p>
         <p className="mt-1 text-[12.5px] text-muted">{r.wait_until ? `Esperamos cotizaciones hasta el ${new Date(r.wait_until).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })}. ` : ""}Si alguna cotización no llega, te devolvemos ese crédito.</p>
       </div>
@@ -223,11 +223,11 @@ export function Progreso({ r, act, busy, onSee }: P & { onSee: () => void }) {
       <div className="g rounded-[26px] px-4 py-1">
         {shown.map((c, i) => {
           const done = c.status === "completada";
-          const tone = done ? "#235A3B" : c.status === "sin_respuesta" || c.status === "rechazo" ? "#8F5A1F" : "#183B56";
+          const tone = done ? "#2B4BF2" : c.status === "sin_respuesta" || c.status === "rechazo" ? "#12263F" : "#2B4BF2";
           return (
             <div key={c.label}>{i > 0 && <Hr />}
               <div className="flex items-center gap-3 py-3">
-                <span aria-hidden="true" className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full" style={{ background: done ? "rgba(47,107,74,.16)" : "rgba(115,153,181,.28)", color: tone }}>
+                <span aria-hidden="true" className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full" style={{ background: done ? "rgba(43,75,242,.16)" : "rgba(201,220,255,.28)", color: tone }}>
                   <Icon name={done ? "check" : c.status === "en_cola" ? "clock" : "phone"} size={17} stroke={2.4} /></span>
                 <div className="min-w-0 flex-1"><p className="text-[14px] font-extrabold">{c.label}<span className="ml-1.5 text-[12.5px] font-semibold text-muted">{distanceLabel(c.distance_km)}</span></p>
                   <p className="text-[12.5px] font-semibold" style={{ color: tone }}>{callText(c)}</p></div>
@@ -309,11 +309,11 @@ export function QuoteCard({ q, rid }: { q: Quote; rid: string }) {
       <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0"><p className="text-[15px] font-extrabold">{q.trusted_name ?? q.label}</p>{!q.trusted && <p className="mt-0.5 text-[12.5px] text-muted">{distanceLabel(q.distance_km)}</p>}
           {q.verified && <div className="mt-1.5"><VerificadoBadge /></div>}</div>
-        {q.rating != null && <span className="flex items-center gap-1 whitespace-nowrap text-[12.5px] font-extrabold text-[#8F5A1F]"><Icon name="star" size={14} fill />{q.rating.toFixed(1)}{q.reviews != null && <span className="font-semibold text-muted">({q.reviews})</span>}</span>}
+        {q.rating != null && <span className="flex items-center gap-1 whitespace-nowrap text-[12.5px] font-extrabold text-[#12263F]"><Icon name="star" size={14} fill />{q.rating.toFixed(1)}{q.reviews != null && <span className="font-semibold text-muted">({q.reviews})</span>}</span>}
       </div>
       <div className="mt-2.5 rounded-2xl bg-navy/[.06] px-3 py-2.5">
         <p className="text-[12px] font-bold text-muted">Qué cotizó</p>
-        <p className={`mt-0.5 text-[13.5px] font-bold leading-snug ${otro ? "text-[#8F5A1F]" : ""}`}>{q.scope_quoted}</p>
+        <p className={`mt-0.5 text-[13.5px] font-bold leading-snug ${otro ? "text-[#12263F]" : ""}`}>{q.scope_quoted}</p>
         {otro && <div className="mt-1.5"><Chip tone="cobre" icon="info">Cotizó otra cosa</Chip></div>}
       </div>
       <div className="mt-2.5 flex items-end justify-between gap-2.5">
@@ -373,23 +373,23 @@ export function QuoteDetail({ q, scope, rid }: { q: Quote; scope: string | null;
       {q.matches === "distinto" && <div className="mt-3"><Callout>Esta cotización no es de lo mismo que pediste (“{scope}”). Compárala con cuidado.</Callout></div>}
       <Label>Qué incluye</Label>
       <div className="g rounded-[26px] px-4 py-3">
-        {q.includes.map((t) => <p key={t} className="flex items-start gap-2.5 py-1 text-[13.5px] leading-snug"><span className="mt-px text-[#235A3B]"><Icon name="check" size={16} stroke={2.6} /></span>{t}</p>)}
-        {q.excludes.map((t) => <p key={t} className="flex items-start gap-2.5 py-1 text-[13.5px] leading-snug"><span className="mt-px text-[#8F5A1F]"><Icon name="x" size={16} stroke={2.6} /></span>{t}</p>)}
+        {q.includes.map((t) => <p key={t} className="flex items-start gap-2.5 py-1 text-[13.5px] leading-snug"><span className="mt-px text-[#2B4BF2]"><Icon name="check" size={16} stroke={2.6} /></span>{t}</p>)}
+        {q.excludes.map((t) => <p key={t} className="flex items-start gap-2.5 py-1 text-[13.5px] leading-snug"><span className="mt-px text-[#12263F]"><Icon name="x" size={16} stroke={2.6} /></span>{t}</p>)}
       </div>
       <Label>Cuándo puede ir</Label>
       <div className="g flex flex-wrap gap-2 rounded-[26px] p-3.5">{q.availability.map((s) => <Chip key={`${s.date}${s.window}`} icon="calendar">{slotChip(s)}</Chip>)}</div>
       {(q.excerpt || q.summary) && (<>
         <Label>Lo que dijo el técnico</Label>
         <div className="g rounded-[26px] p-4">
-          {q.excerpt && (<><p className="flex items-center gap-1.5 text-[12px] font-bold text-[#8F5A1F]"><Icon name="phone" size={14} stroke={2.2} />Lo que dijo el técnico</p>
+          {q.excerpt && (<><p className="flex items-center gap-1.5 text-[12px] font-bold text-[#12263F]"><Icon name="phone" size={14} stroke={2.2} />Lo que dijo el técnico</p>
             <blockquote className="mt-2 border-l-2 border-copper/60 pl-3 text-[14px] italic leading-relaxed">{q.excerpt}</blockquote>
             <p className="mt-2 text-[12px] leading-snug text-muted">Resumen solo del trabajo y el precio. Quitamos nombres y datos de contacto.</p></>)}
-          {q.summary && (<><p className={`flex items-center gap-1.5 text-[12px] font-bold text-[#8F5A1F] ${q.excerpt ? "mt-3.5" : ""}`}><Icon name="sparkle" size={14} stroke={2.2} />Resumen de NidoGuard</p>
+          {q.summary && (<><p className={`flex items-center gap-1.5 text-[12px] font-bold text-[#12263F] ${q.excerpt ? "mt-3.5" : ""}`}><Icon name="sparkle" size={14} stroke={2.2} />Resumen de Porfa</p>
             <p className="mt-2 text-[14px] leading-relaxed">{q.summary}</p></>)}
         </div>
       </>)}
       {q.first_time && <div className="mt-3"><Callout icon="info">{PRIMERA_VEZ}</Callout></div>}
-      {q.verified && <div className="mt-3"><Callout icon="check"><b>Identidad verificada.</b> Este técnico ya verificó su identidad con NidoGuard.</Callout></div>}
+      {q.verified && <div className="mt-3"><Callout icon="check"><b>Identidad verificada.</b> Este técnico ya verificó su identidad con Porfa.</Callout></div>}
       <div className="mt-3"><NoCobro /></div>
       <Note>Cotización previa a la revisión. El precio puede cambiar cuando el técnico revise tu equipo.</Note>
       <Actions><Link href={`/servicios/${rid}/agendar?q=${q.id}`} className="btn"><Icon name="calendar" size={19} stroke={2.2} />Elegir y agendar</Link>
@@ -410,7 +410,7 @@ function DoneBox({ r, act, busy }: P) {
       <label htmlFor="costo" className="mt-3 block text-[13px] font-bold">¿Cuánto pagaste? (opcional)</label>
       <div className="mt-1.5 flex gap-2"><input id="costo" inputMode="decimal" placeholder="$0" value={cost} onChange={(e) => setCost(e.target.value)} className="field flex-1" />
         <button type="button" disabled={busy} className="btn !px-4" onClick={() => act(`/appointments/${ap.id}/done`, { final_cost: cost ? Number(cost.replace(/[^0-9.]/g, "")) : null, rating: stars || null })}>Guardar</button></div>
-      <p className="mt-1.5 text-[12px] text-muted">Se guarda en el Historial de tu equipo. La calificación es opcional. NidoGuard no procesa pagos.</p>
+      <p className="mt-1.5 text-[12px] text-muted">Se guarda en el Historial de tu equipo. La calificación es opcional. Porfa no procesa pagos.</p>
     </div>
   ) : <Btn ghost onClick={() => setOpen(true)}><Icon name="check" size={19} stroke={2.4} />Ya me atendieron</Btn>;
 }
@@ -486,11 +486,11 @@ export function CitaFabricante(p: P) {
     <div>
       <Hero kicker={ap.registered_by_user ? "Registraste tu cita para el" : "Tu cita quedó para el"} title={ap.starts_at ? longDay(ap.starts_at) : "la fecha acordada"} sub={ap.starts_at ? hourRange(ap.starts_at, ap.ends_at) : ""} />
       <div className="g mt-4 rounded-[26px] p-4">
-        <div className="flex items-start gap-3"><span className="icon-tile" style={{ background: "#F1E2D3" }}><Icon name="building" size={20} /></span>
+        <div className="flex items-start gap-3"><span className="icon-tile" style={{ background: "#FFE1D5" }}><Icon name="building" size={20} /></span>
           <div className="min-w-0 flex-1"><p className="text-[15px] font-extrabold">{ap.center_name ?? "Centro de servicio"}</p>{ap.center_address && <p className="mt-0.5 text-[13px] leading-snug text-muted">{ap.center_address}</p>}</div></div>
         {ap.folio && <p className="mt-3 flex justify-between border-t border-navy/10 pt-3 text-[13.5px]"><span className="text-muted">Folio</span><b>{ap.folio}</b></p>}
       </div>
-      {ap.bring.length > 0 && (<><Label>Lleva</Label><div className="g rounded-[26px] px-4 py-2.5">{ap.bring.map((t) => <p key={t} className="flex items-center gap-2.5 py-1.5 text-[14px]"><span className="text-[#235A3B]"><Icon name="check" size={16} stroke={2.6} /></span>{t}</p>)}</div></>)}
+      {ap.bring.length > 0 && (<><Label>Lleva</Label><div className="g rounded-[26px] px-4 py-2.5">{ap.bring.map((t) => <p key={t} className="flex items-center gap-2.5 py-1.5 text-[14px]"><span className="text-[#2B4BF2]"><Icon name="check" size={16} stroke={2.6} /></span>{t}</p>)}</div></>)}
       {calendarEvent(r) && <div className="mt-4"><AgregarCalendario evento={calendarEvent(r)!} archivo="cita-nidoguard.ics" /></div>}
       <div className="mt-3"><NoCobro text={NO_COBRO_FABRICANTE} /></div>
       <Note>Cuando termine el servicio, lo guardamos en el Historial de tu equipo.</Note>
@@ -540,7 +540,7 @@ export function FabricanteManual({ r, act, busy, err }: P) {
         <div className="g rounded-[26px] p-4">
           <a href={`tel:${l.phone}`} className="text-[18px] font-extrabold text-navy underline">{l.phone.replace(/^\+52/, "")}</a>
           {l.hours && <p className="mt-1 text-[13px] text-muted">Horario: {l.hours}</p>}
-          {l.requires_holder && <p className="mt-1 text-[13px] text-[#8F5A1F]">Suelen pedir que hable el titular de la compra.</p>}
+          {l.requires_holder && <p className="mt-1 text-[13px] text-[#12263F]">Suelen pedir que hable el titular de la compra.</p>}
           {!m.line && m.candidate && <p className="mt-2 text-[12.5px] leading-snug text-muted">La encontramos{m.candidate.source_domain ? ` en ${m.candidate.source_domain}` : ""}. Confirma que sea la correcta cuando te contesten.</p>}
           {m.feedback == null
             ? <div className="mt-3 flex gap-2 border-t border-navy/10 pt-3"><button type="button" disabled={busy} className="btn btn-ghost !min-h-11 flex-1 !px-2 text-[13.5px]" onClick={() => act("/service-requests/{id}/line-feedback", { worked: true })}>Me contestaron aquí</button>

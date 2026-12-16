@@ -5,7 +5,7 @@ import re
 
 from .quote_extractor import scrub
 
-PLATAFORMA = "una plataforma con más de 5 mil clientes en el país"
+PLATAFORMA = "un asistente virtual"  # Porfa siempre dice que es un asistente virtual; sin cifras de clientes que no se puedan comprobar
 BAJA = "Si no desea recibir más mensajes, responda BAJA."
 OPT_OUT = re.compile(r"^\W*(baja|stop|alto|dar de baja|(ya )?no (me )?(escriban|escriba|manden|mande|molesten|moleste)( m[aá]s)?)( por favor| gracias)?\W*$", re.I)
 
@@ -37,13 +37,13 @@ def cotizar(seed: str, *, zone: str, service: str, equipment: str, symptom: str 
              "6. Qué días y horarios podría ir.")
     if extra.get("confianza"):  # lo agrego la propia persona como tecnico de confianza: no se le escribe "por su sitio"
         return _v(seed, [
-            f"Hola, buen día. Le escribe el asistente de NidoGuard, {PLATAFORMA}: un cliente suyo lo tiene como técnico de confianza y le pide una cotización. {cuerpo}\n\n{pedir}\n\n{BAJA}",
-            f"Buen día. Del asistente de NidoGuard, {PLATAFORMA}: un cliente que confía en usted le solicita una cotización. {cuerpo}\n\n{pedir}\n\n{BAJA}",
+            f"Hola, buen día. Le escribe Porfa, {PLATAFORMA}: un cliente suyo lo tiene como técnico de confianza y le pide una cotización. {cuerpo}\n\n{pedir}\n\n{BAJA}",
+            f"Buen día. DPorfa, {PLATAFORMA}: un cliente que confía en usted le solicita una cotización. {cuerpo}\n\n{pedir}\n\n{BAJA}",
         ])
     return _v(seed, [
-        f"Hola, buen día. Le escribe el asistente de NidoGuard, {PLATAFORMA}: vimos en su sitio que atienden por WhatsApp. {cuerpo}\n\n{pedir}\n\n{BAJA}",
-        f"Hola, buen día. Soy el asistente de NidoGuard, {PLATAFORMA}, y le escribo a este WhatsApp porque aparece en su sitio como medio de contacto. {cuerpo}\n\n{pedir}\n\n{BAJA}",
-        f"Buen día. Del asistente de NidoGuard, {PLATAFORMA}: su sitio indica que atienden por WhatsApp, por eso le escribimos. {cuerpo}\n\n{pedir}\n\n{BAJA}",
+        f"Hola, buen día. Le escribe Porfa, {PLATAFORMA}: vimos en su sitio que atienden por WhatsApp. {cuerpo}\n\n{pedir}\n\n{BAJA}",
+        f"Hola, buen día. Soy Porfa, {PLATAFORMA}, y le escribo a este WhatsApp porque aparece en su sitio como medio de contacto. {cuerpo}\n\n{pedir}\n\n{BAJA}",
+        f"Buen día. DPorfa, {PLATAFORMA}: su sitio indica que atienden por WhatsApp, por eso le escribimos. {cuerpo}\n\n{pedir}\n\n{BAJA}",
     ])
 
 
@@ -68,8 +68,8 @@ def sin_cotizacion() -> str:
 def agendar(seed: str, *, price: str, when: str, nombre: str | None = None) -> str:
     precio = f" ({price})" if price else ""
     return _v(seed, [
-        f"Hola, buen día. Le escribimos de NidoGuard, {PLATAFORMA}: el cliente eligió su cotización{precio} y quiere la visita {when}. ¿Puede confirmarla? Si necesita otra fecha u hora, indíquenos cuál. {BAJA}",
-        f"Buen día. De NidoGuard, {PLATAFORMA}: el cliente aceptó su cotización{precio} y pide la visita {when}. ¿Nos confirma? Si no le acomoda, proponga otro día y hora. {BAJA}",
+        f"Hola, buen día. Le escribimos de Porfa, {PLATAFORMA}: el cliente eligió su cotización{precio} y quiere la visita {when}. ¿Puede confirmarla? Si necesita otra fecha u hora, indíquenos cuál. {BAJA}",
+        f"Buen día. De Porfa, {PLATAFORMA}: el cliente aceptó su cotización{precio} y pide la visita {when}. ¿Nos confirma? Si no le acomoda, proponga otro día y hora. {BAJA}",
     ])
 
 
@@ -96,7 +96,7 @@ def visita_no() -> str:
 
 
 def recordatorio(*, when: str) -> str:
-    return f"Hola, le recordamos la visita de NidoGuard de {when}. Si hay algún cambio, avísenos por aquí."
+    return f"Hola, le recordamos la visita de Porfa de {when}. Si hay algún cambio, avísenos por aquí."
 
 
 def cancelar(*, when: str) -> str:

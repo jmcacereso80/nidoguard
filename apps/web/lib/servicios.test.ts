@@ -95,7 +95,7 @@ test("el pase de visita se comparte como una URL", async () => {
 
 test("confianza: sello, primera vez y nada cuando la verificación está apagada", () => {
   assert.deepEqual(quoteTrust({ verified: true, first_time: false }), { text: "Identidad verificada", tone: "green", icon: "check" });
-  assert.equal(quoteTrust({ verified: false, first_time: true })?.text, "Primera vez en NidoGuard");
+  assert.equal(quoteTrust({ verified: false, first_time: true })?.text, "Primera vez en Porfa");
   assert.equal(quoteTrust({ verified: false, first_time: false }), null);
   assert.match(PRIMERA_VEZ, /verificar su identidad/);
   assert.doesNotMatch(PRIMERA_VEZ, /antecedentes|confiable/i); // solo identidad: no prometemos más

@@ -10,11 +10,11 @@ import httpx
 from app.config import get_settings
 
 API = "https://api.retellai.com"
-MARCA = "## REGLAS DE VOZ (NidoGuard)"
-MARCA_CITA = "## REGLAS DE LA CITA (NidoGuard)"
-MARCA_EQUIPO = "## DATOS DEL EQUIPO (NidoGuard)"
-MARCA_FALLO = "## CÓMO PRESENTAR EL FALLO (NidoGuard)"
-MARCA_TIPO = "## TIPO DE LLAMADA (NidoGuard)"
+MARCA = "## REGLAS DE VOZ (Porfa)"
+MARCA_CITA = "## REGLAS DE LA CITA (Porfa)"
+MARCA_EQUIPO = "## DATOS DEL EQUIPO (Porfa)"
+MARCA_FALLO = "## CÓMO PRESENTAR EL FALLO (Porfa)"
+MARCA_TIPO = "## TIPO DE LLAMADA (Porfa)"
 FIN_TIPO = "## FIN TIPO DE LLAMADA"
 TIPO = f"""{MARCA_TIPO}
 Esta llamada es de tipo: {{{{tipo}}}}. Lo que dice este bloque manda sobre el resto del guion.
@@ -36,14 +36,14 @@ REGLAS = f"""
 """
 REGLAS_EQUIPO = """
 
-## DATOS DEL EQUIPO (NidoGuard)
+## DATOS DEL EQUIPO (Porfa)
 - El equipo es {{equipo}}. Marca: {{marca}}. Modelo: {{modelo}}.
 - Si el técnico pregunta por la marca o el modelo, díselos tal cual. Si dicen "sin dato", dile que no los tienes y que los puede ver en la placa del equipo durante la visita. NUNCA inventes una marca, un modelo ni un número de serie.
 - Si pregunta algo más del equipo que no tengas (año, número de serie, si tiene garantía), dile que no lo tienes a la mano; no lo supongas.
 """
 REGLAS_FALLO = """
 
-## CÓMO PRESENTAR EL FALLO (NidoGuard)
+## CÓMO PRESENTAR EL FALLO (Porfa)
 - El fallo lo REPORTA EL CLIENTE; tú no lo diagnosticas. OBLIGATORIO: nunca digas el fallo como hecho ni como frase directa. Cada vez que lo menciones empieza con "el cliente reporta que". Orden: equipo, luego "el cliente reporta que" y el fallo, y al final qué se necesita.
   Ejemplo: "Es un refrigerador Samsung. El cliente reporta que no enfría, pero la luz interior sí enciende. Necesita que lo revisen y le digan qué tiene."
 - Usa las palabras del cliente: {{sintoma}}. Si es largo, di solo lo esencial en una o dos frases. No agregues causas ni piezas que el cliente no dijo.
@@ -53,14 +53,14 @@ REGLAS_FALLO = """
 """
 REGLAS_AGENDA = """
 
-## REGLAS DE LA CITA (NidoGuard)
+## REGLAS DE LA CITA (Porfa)
 Aplican SOLO cuando {{tipo}} es agendar o recordatorio. Si es cotizar o cancelar, ignora todo este bloque.
 - Si {{tipo}} es recordatorio: solo recuérdale la visita de {{franja_elegida}}, pregunta si sigue en pie y despídete. NO dictes dirección ni datos del cliente.
 - Si {{tipo}} es agendar: la visita YA está acordada: el técnico dio esa disponibilidad al cotizar y el cliente la eligió. NO preguntes si puede ir. Sigue EXACTAMENTE, paso por paso y sin añadir ni saltarte nada, el procedimiento que viene en la siguiente variable. Es el único procedimiento de esta llamada; no existe otro y no debes inventar pasos:
 {{pasos_agendar}}
 - Si pregunta por el fallo del equipo: es lo que el cliente reportó ({{sintoma}}); preséntalo como "el cliente reporta que…" y no lo inventes.
 """
-MARCA_CANCEL = "## AVISO DE CANCELACIÓN (NidoGuard)"
+MARCA_CANCEL = "## AVISO DE CANCELACIÓN (Porfa)"
 REGLAS_CANCELAR = f"""
 
 {MARCA_CANCEL}
@@ -69,10 +69,10 @@ Aplica SOLO cuando {{{{tipo}}}} es cancelar.
 - NO des dirección, nombre ni teléfono del cliente. NO ofrezcas reagendar ni pidas precio. Si pregunta el motivo, di que el cliente decidió cancelar. Despídete y termina la llamada.
 """
 PROMPT_BASE = {
-    "cita": ("Eres el asistente de voz de NidoGuard, un servicio que ayuda a las personas a cuidar los equipos de su hogar. Hablas en español de México, de usted, con frases cortas, "
+    "cita": ("Eres el asistente de voz de Porfa, un servicio que ayuda a las personas a cuidar los equipos de su hogar. Hablas en español de México, de usted, con frases cortas, "
              "tono cálido y sin prisa. Llamas a un técnico o negocio de servicio para CONFIRMAR o RECORDAR una visita que ya quedó acordada. Nunca cotizas: el precio y la franja ya están acordados. "
              "Si la persona que contesta no es el técnico o el negocio, pide hablar con quien atiende las citas."),
-    "cancelar": ("Eres el asistente de voz de NidoGuard, un servicio que ayuda a las personas a cuidar los equipos de su hogar. Hablas en español de México, de usted, con frases cortas y tono amable. "
+    "cancelar": ("Eres el asistente de voz de Porfa, un servicio que ayuda a las personas a cuidar los equipos de su hogar. Hablas en español de México, de usted, con frases cortas y tono amable. "
                  "Llamas a un técnico o negocio de servicio SOLO para avisarle que el cliente canceló una visita que ya estaba confirmada. Nunca cotizas ni agendas."),
 }
 AJUSTES = {
@@ -125,7 +125,7 @@ def limpiar(prompt: str) -> str:
 def crear_agente(rol: str, aplicar: bool):
     """Crea un agente propio ("cita" o "cancelar") con el modelo y la voz del cotizador, pero con SU guion corto y SU saludo ({{saludo}}); nunca hereda el guion de cotizar."""
     s = get_settings()
-    nombre = {"cita": "NidoGuard Cita", "cancelar": "NidoGuard Cancelación"}[rol]
+    nombre = {"cita": "Porfa Cita", "cancelar": "Porfa Cancelación"}[rol]
     var = {"cita": "RETELL_AGENT_ID_AGENDA", "cancelar": "RETELL_AGENT_ID_CANCELAR"}[rol]
     if not s.retell_api_key or not s.retell_agent_id:
         raise SystemExit("Falta RETELL_API_KEY o RETELL_AGENT_ID en el .env.")

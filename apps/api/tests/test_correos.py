@@ -61,7 +61,7 @@ def test_todas_las_plantillas_se_arman_y_las_opcionales_llevan_baja():
     assert set(SAMPLES) == set(T.CATEGORY)
     for k, ctx in SAMPLES.items():
         r = T.render(k, ctx, "Ana", "https://api.nidoguard.com/email/baja/x")
-        assert r.subject and "None" not in r.html and "None" not in r.text and "NidoGuard" in r.html and "Mejor vida. Más valor." in r.html
+        assert r.subject and "None" not in r.html and "None" not in r.text and "Porfa" in r.html and "Tú dile a Porfa." in r.html
         assert ("Darte de baja" in r.html) == (T.CATEGORY[k] in T.OPTIONAL), k
         assert re.search(r"\b\d{1,2}/\d{1,2}(/\d{2,4})?\b", r.subject) is None, f"{k}: fecha numérica en el asunto"
         assert "Hola, Ana." in r.text
@@ -206,7 +206,7 @@ def test_los_correos_opcionales_llevan_el_encabezado_de_baja(correo, db):
     db.commit()
     emails.flush(db)
     mios = {m.subject: m for m in FakeSender.SENT if m.to == "encab@test.mx"}
-    opc, ser = mios["Tienes 1 equipo por confirmar"], mios["Activaste tu kit de NidoGuard"]
+    opc, ser = mios["Tienes 1 equipo por confirmar"], mios["Activaste tu kit de Porfa"]
     assert opc.headers["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click" and "/email/baja/" in opc.headers["List-Unsubscribe"]
     assert not ser.headers and "Darte de baja" not in ser.html
 

@@ -1,11 +1,12 @@
 @import "tailwindcss";
 @import "@nidoguard/design-tokens/tokens.css";
-@import "@fontsource-variable/manrope";
+@font-face { font-family: "Gabarito"; src: url("/fonts/Gabarito.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("/fonts/Manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 
 @theme inline {
-  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-display: "Gabarito", "Manrope", system-ui, sans-serif;
   --color-navy: var(--ng-navy);
-  --ng-dark-gradient: linear-gradient(145deg, #2A5878 0%, #183B56 100%);
   --color-sky: var(--ng-sky);
   --color-copper: var(--ng-copper);
   --color-ivory: var(--ng-ivory);
@@ -13,58 +14,38 @@
   --color-muted: var(--ng-muted);
 }
 
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.1; }
 body {
   font-family: var(--font-sans);
   color: var(--ng-ink);
   background: var(--ng-ivory);
+  line-height: 1.4;
   min-height: 100dvh;
 }
-/* Manchas de color detras del vidrio: sin ellas el desenfoque no se nota. */
-body::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(circle 280px at 0% 0%, rgba(115, 153, 181, 0.8), transparent 68%),
-    radial-gradient(circle 190px at 100% 38%, rgba(115, 153, 181, 0.35), transparent 70%),
-    radial-gradient(circle 300px at 100% 100%, rgba(193, 139, 88, 0.6), transparent 68%),
-    radial-gradient(circle 190px at 0% 90%, rgba(193, 139, 88, 0.25), transparent 70%);
-}
 
-/* Tres niveles de vidrio */
+/* Tarjetas planas (antes vidrio): blancas, borde fino de tinta al 8%, esquinas de 20 px, sombra casi invisible. Los nombres .g/.gs/.gd se quedan por dentro. */
 .g, .gs, .gd { border-radius: var(--ng-r-lg); }
-.g {
-  background: var(--ng-glass); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  border: 1px solid var(--ng-glass-edge); box-shadow: var(--ng-glass-shadow);
-}
-.gs {
-  background: var(--ng-glass-strong); backdrop-filter: blur(28px) saturate(1.5); -webkit-backdrop-filter: blur(28px) saturate(1.5);
-  border: 1px solid var(--ng-glass-edge-strong); box-shadow: var(--ng-glass-shadow-strong);
-}
-.gd {
-  background: var(--ng-dark-gradient); color: #fff; border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 16px 36px rgba(24, 59, 86, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
-@supports not (backdrop-filter: blur(1px)) { .g, .gs { background: rgba(255, 255, 255, 0.92); } }
-@media (prefers-contrast: more) { .g, .gs { background: #fff; } }
+.g, .gs { background: #fff; border: 1px solid var(--ng-glass-edge); box-shadow: var(--ng-glass-shadow); }
+.gd { background: var(--ng-ink); color: #fff; border: 1px solid var(--ng-ink); box-shadow: none; }
 
-/* Botones: principal en vidrio oscuro, cobre para la accion estrella, cristal para la secundaria */
+/* Botones: un solo boton azul principal por pantalla; los demas, gris suave */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 54px; padding: 0 1.5rem; border-radius: 999px; font-weight: 800; font-size: 16px;
-  background: var(--ng-dark-gradient); color: #fff; border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 12px 26px rgba(24, 59, 86, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  min-height: 54px; padding: 0 1.5rem; border-radius: 999px; font-weight: 700; font-size: 16px;
+  background: var(--ng-navy); color: #fff; border: 0; box-shadow: none;
   transition: transform .15s ease, opacity .15s;
 }
 .btn:active { transform: scale(.98); }
 .btn[disabled] { opacity: .5; }
-.btn-copper { background: linear-gradient(145deg, #e9c7a3, var(--ng-copper)); color: var(--ng-ink); border-color: rgba(255, 255, 255, 0.6); box-shadow: 0 12px 26px rgba(193, 139, 88, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.7); }
-.btn-ghost { background: var(--ng-glass); color: var(--ng-navy); border: 1px solid var(--ng-glass-edge); box-shadow: var(--ng-glass-shadow); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); }
+.btn-copper { background: var(--ng-copper); color: var(--ng-ink); }
+.btn-ghost { background: var(--ng-gray-tint); color: var(--ng-ink); }
 
 .field {
   width: 100%; min-height: 52px; padding: 0 1rem; border-radius: 18px; font-weight: 600; color: var(--ng-ink);
-  background: rgba(255, 255, 255, 0.7); border: 1px solid var(--ng-glass-edge); box-shadow: inset 0 1px 2px rgba(24, 59, 86, 0.08);
+  background: #fff; border: 1px solid rgba(18, 38, 63, 0.16);
 }
 .field::placeholder { color: var(--ng-muted); font-weight: 500; }
-.chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 13px; background: rgba(115, 153, 181, 0.28); color: var(--ng-navy); font-size: 12px; font-weight: 700; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 13px; background: var(--ng-sky-tint); color: var(--ng-ink); font-size: 12px; font-weight: 700; }
 .icon-tile { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 14px; background: var(--ng-sky-tint); color: var(--ng-navy); flex: none; }
 
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--ng-navy); outline-offset: 2px; }
@@ -80,5 +61,5 @@ input, textarea, select { scroll-margin-top: 112px; }
 .ng-giro { animation: ng-giro .8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .ng-barra, .ng-giro { animation-duration: 2.4s; } }
 
-/* Clerk: ocultar "API keys" del menu de la cuenta (NidoGuard no las usa) */
+/* Clerk: ocultar "API keys" del menu de la cuenta (Porfa no las usa) */
 .cl-navbarButton__apiKeys, .cl-navbarMobileMenuButton__apiKeys { display: none !important; }

@@ -12,10 +12,10 @@ import { iniciales, lineaDireccion, pendientes } from "@/lib/micasa";
 function Paso({ ok, texto, href, accion }: { ok: boolean; texto: string; href: string; accion: string }) {
   return (
     <li className="flex min-h-12 items-center gap-3">
-      {ok ? <span aria-hidden className="grid h-7 w-7 flex-none place-items-center rounded-full bg-[rgba(47,107,74,.18)] text-[#235A3B]"><Icon name="check" size={16} stroke={2.8} /></span>
-        : <span aria-hidden className="h-7 w-7 flex-none rounded-full border-2 border-dashed border-[#C18B58]" />}
-      <span className={`flex-1 text-[14.5px] font-extrabold ${ok ? "" : "text-[#5E3B12]"}`}>{texto}</span>
-      {!ok && <Link href={href} className="flex min-h-11 items-center rounded-full bg-[rgba(193,139,88,.24)] px-3.5 text-[13px] font-extrabold text-[#8F5A1F]">{accion}</Link>}
+      {ok ? <span aria-hidden className="grid h-7 w-7 flex-none place-items-center rounded-full bg-[rgba(43,75,242,.18)] text-[#2B4BF2]"><Icon name="check" size={16} stroke={2.8} /></span>
+        : <span aria-hidden className="h-7 w-7 flex-none rounded-full border-2 border-dashed border-[#FFA683]" />}
+      <span className={`flex-1 text-[14.5px] font-extrabold ${ok ? "" : "text-[#12263F]"}`}>{texto}</span>
+      {!ok && <Link href={href} className="flex min-h-11 items-center rounded-full bg-[rgba(255,166,131,.24)] px-3.5 text-[13px] font-extrabold text-[#12263F]">{accion}</Link>}
     </li>
   );
 }
@@ -33,16 +33,16 @@ export default function MiCasa() {
       <section className="gs rounded-[30px] p-[18px]">
         <div className="flex items-center gap-3.5">
           <span aria-hidden className="grid h-[68px] w-[68px] flex-none place-items-center rounded-full text-[24px] font-extrabold text-white"
-            style={{ background: "linear-gradient(145deg,#7399B5,#183B56)", boxShadow: "0 0 0 4px #F6F2EC,0 0 0 6px #C18B58" }}>{iniciales(m)}</span>
+            style={{ background: "#C9DCFF", boxShadow: "0 0 0 4px #FBFCFE,0 0 0 6px #FFA683" }}>{iniciales(m)}</span>
           <div className="min-w-0 flex-1"><p className="text-[20px] font-extrabold leading-tight">{nombre}</p><p className="mt-0.5 truncate text-[13px] text-muted">{m.user.email}</p></div>
           <Link href="/hogar/datos" aria-label="Editar mis datos" className="g grid h-11 w-11 flex-none place-items-center rounded-full text-navy"><Icon name="pencil" size={19} stroke={2.2} /></Link>
           <InfoDatos />
         </div>
-        <div className="mt-4 border-t border-[rgba(24,59,86,.1)] pt-3">
+        <div className="mt-4 border-t border-[rgba(18,38,63,.1)] pt-3">
           <div className="flex items-baseline justify-between"><h2 className="text-[14px] font-extrabold">Para pedir un servicio necesitas</h2>
-            <span className="text-[13px] font-bold text-[#8F5A1F]">{p.listos} de 3</span></div>
-          <div role="progressbar" aria-valuemin={0} aria-valuemax={3} aria-valuenow={p.listos} aria-label="Datos listos" className="my-2 h-2 overflow-hidden rounded-full bg-[rgba(24,59,86,.10)]">
-            <div className="h-full rounded-full" style={{ width: `${(p.listos / 3) * 100}%`, background: "linear-gradient(90deg,#7399B5,#183B56)" }} /></div>
+            <span className="text-[13px] font-bold text-[#12263F]">{p.listos} de 3</span></div>
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={3} aria-valuenow={p.listos} aria-label="Datos listos" className="my-2 h-2 overflow-hidden rounded-full bg-[rgba(18,38,63,.10)]">
+            <div className="h-full rounded-full" style={{ width: `${(p.listos / 3) * 100}%`, background: "#C9DCFF" }} /></div>
           <ul>
             <Paso ok={p.nombre} texto="Tu nombre y apellidos" href="/hogar/datos" accion="Agregar" />
             <Paso ok={p.direccion} texto="Una dirección ubicada" href={props[0] ? `/hogar/direccion?p=${props[0].id}` : "/hogar/direccion?nueva=1"} accion="Agregar" />
@@ -67,7 +67,7 @@ export default function MiCasa() {
           </Link>
         ))}
         {props.length < 5 && (
-          <Link href="/hogar/direccion?nueva=1" className="flex min-h-[60px] items-center justify-center gap-2 rounded-[26px] border-2 border-dashed border-[rgba(24,59,86,.28)] text-[14.5px] font-extrabold text-navy">
+          <Link href="/hogar/direccion?nueva=1" className="flex min-h-[60px] items-center justify-center gap-2 rounded-[26px] border-2 border-dashed border-[rgba(18,38,63,.28)] text-[14.5px] font-extrabold text-navy">
             <Icon name="plus" size={19} stroke={2.4} />Agregar otra dirección</Link>
         )}
       </div>

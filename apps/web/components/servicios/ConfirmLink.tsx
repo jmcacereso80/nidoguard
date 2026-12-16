@@ -6,7 +6,7 @@ const TEXTOS = {
   solicitud: { titulo: "¿Cancelar la solicitud?", cuerpo: "Dejamos de buscar técnicos. Si ya habías pedido una visita confirmada, le avisamos al técnico.", si: "Sí, cancelar" },
   visita: { titulo: "¿Cancelar la visita?", cuerpo: "Si el técnico ya la había confirmado, le avisamos. Después puedes elegir otra cotización.", si: "Sí, cancelar visita" },
   cambiar: { titulo: "¿Elegir otra cotización u horario?", cuerpo: "Se cancela esta visita y, si el técnico ya la había confirmado, le avisamos. Vuelves a tus cotizaciones.", si: "Sí, cancelar esta visita" },
-  cita: { titulo: "¿Cancelar la cita?", cuerpo: "Se cancela aquí en NidoGuard. Si ya quedaste con el fabricante, avísale tú directo.", si: "Sí, cancelar" },
+  cita: { titulo: "¿Cancelar la cita?", cuerpo: "Se cancela aquí en Porfa. Si ya quedaste con el fabricante, avísale tú directo.", si: "Sí, cancelar" },
 } as const;
 export type KindCancelar = keyof typeof TEXTOS;
 
@@ -25,7 +25,7 @@ export function ConfirmLink({ kind, onConfirm, children, danger = true }: { kind
     <>
       <button type="button" onClick={() => setOpen(true)} className={`mx-auto flex min-h-11 items-center px-3 text-[14px] font-extrabold ${danger ? "text-[var(--ng-danger)]" : "text-navy"}`}>{children}</button>
       <dialog ref={ref} onClose={() => setOpen(false)} aria-labelledby={`cf-${kind}`}
-        className="g m-auto w-[min(92vw,380px)] rounded-[28px] p-5 text-navy backdrop:bg-[rgba(24,59,86,.45)] backdrop:backdrop-blur-sm">
+        className="g m-auto w-[min(92vw,380px)] rounded-[28px] p-5 text-navy backdrop:bg-[rgba(18,38,63,.45)] backdrop:backdrop-blur-sm">
         <h2 id={`cf-${kind}`} className="text-[18px] font-extrabold leading-snug">{t.titulo}</h2>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">{t.cuerpo}</p>
         <div className="mt-5 flex flex-col gap-2">

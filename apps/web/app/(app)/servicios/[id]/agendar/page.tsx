@@ -13,7 +13,7 @@ import { PRIMERA_VEZ, Quote, priceLabel, shortDay, slotWindowLong } from "@/lib/
 
 function Compartido({ icon, text, ok }: { icon: string; text: string; ok: boolean }) {
   return <div className="flex items-center gap-3 py-2.5"><span className={ok ? "text-navy" : "text-muted"}><Icon name={icon} size={20} /></span>
-    <span className="flex-1 text-[14px] font-semibold">{text}</span><span className={ok ? "text-[#235A3B]" : "text-[#8F5A1F]"}><Icon name={ok ? "check" : "x"} size={18} stroke={2.6} /></span></div>;
+    <span className="flex-1 text-[14px] font-semibold">{text}</span><span className={ok ? "text-[#2B4BF2]" : "text-[#12263F]"}><Icon name={ok ? "check" : "x"} size={18} stroke={2.6} /></span></div>;
 }
 
 function Form({ id }: { id: string }) {
@@ -33,7 +33,7 @@ function Form({ id }: { id: string }) {
         <div role="radiogroup" aria-label="Horario" className="flex flex-col gap-2">
           {d.quote.availability.map((s, i) => (
             <label key={`${s.date}${s.window}`} className="g flex min-h-14 items-center gap-3 rounded-[22px] px-3.5 py-3">
-              <input type="radio" name="franja" checked={slot === i} onChange={() => setSlot(i)} className="h-[22px] w-[22px] flex-none accent-[#183B56]" />
+              <input type="radio" name="franja" checked={slot === i} onChange={() => setSlot(i)} className="h-[22px] w-[22px] flex-none accent-[#2B4BF2]" />
               <span className="text-[14px] leading-snug"><b>{shortDay(s.date)}</b><br /><span className="text-muted">{slotWindowLong(s)}</span></span>
             </label>
           ))}
@@ -49,7 +49,7 @@ function Form({ id }: { id: string }) {
         <Label>¿Cómo se entra? (opcional)</Label>
         <textarea value={acceso} maxLength={300} rows={2} onChange={(e) => setAcceso(e.target.value)} aria-label="Cómo se entra"
           placeholder="Ej. Caseta: registrar INE. Torre B, depto 402." className="field w-full resize-none" />
-        <p className="mx-1.5 mt-1.5 text-[12.5px] leading-snug text-muted">Se lo decimos al técnico junto con tu dirección. Si te piden identificación o un pase, se lo mandas tú directo por su teléfono; NidoGuard no guarda documentos.</p>
+        <p className="mx-1.5 mt-1.5 text-[12.5px] leading-snug text-muted">Se lo decimos al técnico junto con tu dirección. Si te piden identificación o un pase, se lo mandas tú directo por su teléfono; Porfa no guarda documentos.</p>
         <div className="mt-3"><NoCobro /></div>
         <ConsentCheck checked={ok} onChange={setOk}>Autorizo dar mi dirección al técnico cuando confirme la visita.</ConsentCheck>
         {tiene ? <ConsentCheck checked={tel} onChange={setTel}>Comparto mi teléfono con el técnico cuando confirme, para coordinar el acceso y que me avise si llega o se retrasa. Él me comparte el suyo.</ConsentCheck>

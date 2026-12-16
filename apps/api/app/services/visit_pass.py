@@ -134,7 +134,7 @@ def view(db: Session, token: str, key: str, now: datetime | None = None) -> dict
 
 # ------------------------------------------------------------------ llegada verificada
 def _face_applies(ap: ServiceAppointment) -> bool:
-    """La cara se compara con la de un tecnico de NidoGuard; si la visita es de alguien que la persona trajo, no hay con que comparar."""
+    """La cara se compara con la de un tecnico de Porfa; si la visita es de alguien que la persona trajo, no hay con que comparar."""
     if not (get_settings().visit_face_required and ap.provider_id is not None):
         return False
     db = object_session(ap)

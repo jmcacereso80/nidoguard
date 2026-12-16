@@ -59,7 +59,7 @@ export default function Escanear() {
   function seguir(f: File) { setPlateDraft(f); router.push("/alta/nuevo"); }
 
   // Toma la foto del cuadro actual: es la placa del equipo. Si en la foto sale un QR de una etiqueta
-  // de NidoGuard, abre esa etiqueta (quien ya tiene etiquetas sigue igual).
+  // de Porfa, abre esa etiqueta (quien ya tiene etiquetas sigue igual).
   function tomarFoto() {
     const v = video.current;
     if (!v || v.readyState < v.HAVE_ENOUGH_DATA) {
@@ -82,10 +82,10 @@ export default function Escanear() {
   }
 
   return (
-    <main className="fixed inset-0 overflow-hidden text-white" style={{ background: "radial-gradient(circle at 50% 30%, #0E3F66, #02264D 70%)" }}>
+    <main className="fixed inset-0 overflow-hidden text-white" style={{ background: "radial-gradient(circle at 50% 30%, #12263F, #12263F 70%)" }}>
       <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#02264D]/80 to-transparent" />
-      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#02264D]/90 to-transparent" />
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#12263F]/80 to-transparent" />
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#12263F]/90 to-transparent" />
       <div className="absolute inset-x-0 top-0 mx-auto flex max-w-md items-center justify-between px-4 pt-6">
         <Link href="/inicio" aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full border border-white/30 bg-white/15 backdrop-blur-xl"><Icon name="x" size={20} /></Link>
         <h1 className="text-lg font-extrabold">Foto de la placa</h1>

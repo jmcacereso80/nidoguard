@@ -28,7 +28,7 @@ function Form() {
         <div><label htmlFor="n" className="mx-2 text-[13px] font-extrabold">Nombre o nombres</label><input id="n" className="field mt-1" autoComplete="given-name" value={f.first_name} onChange={set("first_name")} /></div>
         <div><label htmlFor="a" className="mx-2 text-[13px] font-extrabold">Apellidos</label><input id="a" className="field mt-1" autoComplete="family-name" value={f.last_name} onChange={set("last_name")} /></div>
         <div><label htmlFor="t" className="mx-2 text-[13px] font-extrabold">Teléfono celular</label>
-          <div className="field mt-1 flex items-center gap-2 !px-2.5"><span className="rounded-full bg-[rgba(24,59,86,.08)] px-3 py-1.5 text-[14px] font-extrabold">+52</span>
+          <div className="field mt-1 flex items-center gap-2 !px-2.5"><span className="rounded-full bg-[rgba(18,38,63,.08)] px-3 py-1.5 text-[14px] font-extrabold">+52</span>
             <input id="t" inputMode="tel" autoComplete="tel" placeholder="55 1234 5678" value={f.phone} onChange={set("phone")} className="min-w-0 flex-1 bg-transparent text-[16px] font-semibold outline-none" /></div>
           <p className="mx-2 mt-1.5 text-[12.5px] leading-snug text-muted">Solo para agendar. No se lo damos a ningún técnico a menos que tú lo permitas.</p></div>
         <div><label htmlFor="c" className="mx-2 text-[13px] font-extrabold">Correo</label>

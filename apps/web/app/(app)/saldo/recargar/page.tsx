@@ -34,7 +34,7 @@ export default function Recargar() {
       <div role="radiogroup" aria-label="Forma de pago" className="mt-4 grid grid-cols-2 gap-2.5">
         {([["card", "Tarjeta"], ["oxxo", "Efectivo en OXXO"]] as const).map(([k, t]) => (
           <button key={k} role="radio" aria-checked={metodo === k} onClick={() => setMetodo(k)}
-            className={`min-h-12 rounded-[20px] px-3 text-[14px] font-extrabold ${metodo === k ? "bg-[#183B56] text-white" : "g"}`}>{t}</button>
+            className={`min-h-12 rounded-[20px] px-3 text-[14px] font-extrabold ${metodo === k ? "bg-[#2B4BF2] text-white" : "g"}`}>{t}</button>
         ))}
       </div>
       <button onClick={() => pagar.mutate()} disabled={pagar.isPending} className="btn mt-4 flex min-h-12 w-full items-center justify-center rounded-full text-[15px] font-extrabold">

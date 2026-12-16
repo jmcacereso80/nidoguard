@@ -92,7 +92,7 @@ def test_tecnico_con_whatsapp_recibe_mensaje_y_no_llamada(wa, db):
     pasos(db)
     assert len(whatsapp.FakeWhatsApp.SENT) == 2
     to, texto = whatsapp.FakeWhatsApp.SENT[0]
-    assert to in marcados and "BAJA" in texto and "NidoGuard" in texto
+    assert to in marcados and "BAJA" in texto and "Porfa" in texto
     assert "Gabriel Mancera" not in texto and "03100" not in texto  # solo la zona, nunca la direccion
     assert all(x.reply_by is not None for x in por_whatsapp(db, r["id"]))
 

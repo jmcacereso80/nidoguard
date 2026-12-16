@@ -25,7 +25,7 @@ export default function Saldo() {
         {s.balance.vence_primero && s.balance.total > 0 && <p className="mt-1 text-[12.5px] text-muted">Los primeros vencen el {fechaCorta(s.balance.vence_primero)}.</p>}
         <Link href="/saldo/recargar" className="btn mt-4 flex min-h-12 items-center justify-center rounded-full px-5 text-[15px] font-extrabold">Recargar créditos</Link>
         {s.balance.total === 0 && s.balance.regalo === 0 && (
-          <button onClick={() => regalo.mutate()} disabled={regalo.isPending} className="mt-2.5 min-h-11 w-full rounded-full text-[14px] font-extrabold text-[#8F5A1F]">Reclamar mi cotización de regalo</button>
+          <button onClick={() => regalo.mutate()} disabled={regalo.isPending} className="mt-2.5 min-h-11 w-full rounded-full text-[14px] font-extrabold text-[#12263F]">Reclamar mi cotización de regalo</button>
         )}
         <ErrorNote text={err?.message ?? null} />
       </section>
@@ -50,18 +50,18 @@ export default function Saldo() {
           {s.limits.creditos_por_ano > 0 && <li>{creditos(s.limits.creditos_por_ano)} incluidos al año</li>}
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/plan" className="flex min-h-11 items-center rounded-full bg-[rgba(193,139,88,.24)] px-4 text-[14px] font-extrabold text-[#8F5A1F]">{s.plan.code === "free" ? "Ver planes" : "Cambiar de plan"}</Link>
+          <Link href="/plan" className="flex min-h-11 items-center rounded-full bg-[rgba(255,166,131,.24)] px-4 text-[14px] font-extrabold text-[#12263F]">{s.plan.code === "free" ? "Ver planes" : "Cambiar de plan"}</Link>
           {s.plan.code !== "free" && <button onClick={() => portal.mutate()} className="min-h-11 rounded-full px-4 text-[14px] font-extrabold text-navy">Facturas y tarjeta</button>}
         </div>
       </section>
 
       <Label>Movimientos</Label>
       {s.movements.length === 0 ? <Note>Aquí verás tus recargas y cotizaciones.</Note> : (
-        <ul className="g divide-y divide-[rgba(24,59,86,.08)] rounded-[26px]">
+        <ul className="g divide-y divide-[rgba(18,38,63,.08)] rounded-[26px]">
           {s.movements.map((m, i) => (
             <li key={i} className="flex items-center gap-3 px-4 py-3">
               <span className="flex-1"><span className="block text-[14.5px] font-extrabold">{MOV_LABEL[m.kind]}</span><span className="block text-[12.5px] text-muted">{fechaCorta(m.at)}</span></span>
-              <span className={`text-[15px] font-extrabold ${m.delta > 0 ? "text-[#235A3B]" : ""}`}>{m.delta > 0 ? "+" : ""}{m.delta}</span>
+              <span className={`text-[15px] font-extrabold ${m.delta > 0 ? "text-[#2B4BF2]" : ""}`}>{m.delta > 0 ? "+" : ""}{m.delta}</span>
             </li>
           ))}
         </ul>

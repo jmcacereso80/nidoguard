@@ -20,7 +20,7 @@ if get_settings().emails_enabled and get_settings().email_provider == "fake":
 if get_settings().emails_enabled and get_settings().email_provider == "smtp" and not get_settings().emails_allowlist:
     _l.warning("Correos habilitados SIN lista de pruebas: se escribe a cualquier persona usuaria. Es lo esperado en produccion.")
 
-app = FastAPI(title="NidoGuard API", version="0.1.0")
+app = FastAPI(title="Porfa API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],

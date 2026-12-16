@@ -17,7 +17,7 @@ export type CareData = { model_confirmed: boolean; tasks: CareTask[] };
 
 export const SOURCE_LABEL: Record<CareSource, string> = {
   manual: "Fuente: manual del fabricante",
-  sugerencia: "Sugerencia de NidoGuard, por confirmar",
+  sugerencia: "Sugerencia de Porfa, por confirmar",
 };
 
 const DAY = 86_400_000;

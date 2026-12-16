@@ -37,7 +37,7 @@ export function Documentos({ id }: { id: string }) {
               <span className="icon-tile"><Icon name="file" size={20} /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-extrabold">{data?.model_confirmed === false ? "Manual de uso" : "Buscando el manual de tu modelo"}</p>
-                <p className="text-[13px] text-muted">{data?.model_confirmed === false ? "Lo buscamos cuando confirmes marca y modelo." : "NidoGuard lo busca por tu marca y modelo. No tienes que subirlo."}</p>
+                <p className="text-[13px] text-muted">{data?.model_confirmed === false ? "Lo buscamos cuando confirmes marca y modelo." : "Porfa lo busca por tu marca y modelo. No tienes que subirlo."}</p>
               </div>
               {data?.model_confirmed !== false && <span className="chip"><Icon name="clock" size={13} stroke={2.4} />Buscando</span>}
             </div>

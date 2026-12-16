@@ -11,9 +11,9 @@ export default function Bienvenida() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pb-10 pt-14">
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <Logo size={96} />
-        <h1 className="mt-5 text-[36px] font-extrabold leading-[1.1] tracking-[-0.9px] text-ink">NidoGuard</h1>
-        <p className="mt-2 text-base font-semibold text-muted">Mejor vida. Más valor.</p>
+        <Logo size={56} />
+        <h1 className="sr-only">Porfa</h1>
+        <p className="mt-2 text-base font-semibold text-muted">Tú dile a Porfa.</p>
       </div>
       <ul className="flex flex-col gap-2.5">
         {puntos.map((p) => (
