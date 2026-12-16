@@ -5,6 +5,6 @@ import { headers } from "next/headers";
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const h = await headers();
   const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(":")[0].toLowerCase();
-  if (host === "holaporfa.app") return { rules: { userAgent: "*", allow: "/" }, sitemap: "https://holaporfa.app/sitemap.xml" };
+  if ((host === "holaporfa.app" || host === "www.holaporfa.app")) return { rules: { userAgent: "*", allow: "/" }, sitemap: "https://holaporfa.app/sitemap.xml" };
   return { rules: { userAgent: "*", disallow: "/" } };
 }
