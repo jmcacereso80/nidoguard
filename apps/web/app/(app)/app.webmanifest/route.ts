@@ -1,5 +1,5 @@
 // Manifiesto de la PWA como ruta normal (no como app/manifest.ts): Next enlaza ese archivo en TODAS las paginas,
-// y la pagina de inicio publica (nidoguard.com) no debe ofrecer instalar la app. El enlace lo pone app/(app)/layout.tsx.
+// y la pagina de inicio publica (holaporfa.app) no debe ofrecer instalar la app. El enlace lo pone app/(app)/layout.tsx.
 const manifest = {
   id: "/inicio", name: "Porfa", short_name: "Porfa", description: "Tú dile a Porfa.",
   lang: "es-MX", start_url: "/inicio", scope: "/", display: "standalone", orientation: "portrait",

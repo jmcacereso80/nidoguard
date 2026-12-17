@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     r2_knowledge_bucket: str = "nidoguard-knowledge"
     r2_access_key_id: str = ""
     r2_secret_access_key: str = ""
-    app_url: str = "https://app.nidoguard.com"
+    app_url: str = "https://app.holaporfa.app"
     cors_origins: str = "http://localhost:3000"
 
     line_finder: str = "auto"  # auto (Apify y, si no sale, Claude) | apify | claude | off: busca por internet la linea de servicio de cada marca (queda por verificar)
@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     quote_model: str = "claude-sonnet-5-5"  # extrae la cotizacion de la transcripcion
     fake_voice_step_seconds: int = 4  # cada cuanto "termina" una llamada falsa
     geocoder: str = "nominatim"  # nominatim | fake
-    geocoder_user_agent: str = "NidoGuard/1.0 (contacto@nidoguard.com)"
+    geocoder_user_agent: str = "Porfa/1.0 (contacto@holaporfa.app)"
 
     claim_max_failures_per_hour: int = 10
 
@@ -83,15 +83,15 @@ class Settings(BaseSettings):
     vapid_subject: str = ""  # mailto:...
     emails_enabled: bool = False  # interruptor general; apagado, no se registra ni se envia nada
     emails_allowlist: str = ""  # PRUEBAS: correos permitidos, separados por coma. Vacio = todos (produccion)
-    email_from: str = "NidoGuard <hola@nidoguard.com>"
-    email_reply_to: str = "hola@nidoguard.com"
+    email_from: str = "Porfa <hola@holaporfa.app>"
+    email_reply_to: str = "hola@holaporfa.app"
     email_smtp_host: str = "smtp.mx.cloudflare.net"
     email_smtp_port: int = 465
     email_smtp_user: str = "api_token"  # la contrasena es CLOUDFLARE_API_TOKEN (necesita permiso de Email Sending)
     email_secret: str = ""  # firma los enlaces de baja; si falta se usa CLERK_SECRET_KEY
     admin_email: str = ""  # recibe el resumen diario y las alertas internas
     new_client_email: str = ""  # recibe el aviso de cada persona nueva que se registra (si va vacio, usa ADMIN_EMAIL)
-    api_url: str = "https://api.nidoguard.com"  # para el enlace de baja de los correos
+    api_url: str = "https://api.holaporfa.app"  # para el enlace de baja de los correos
 
     # WhatsApp (WasenderAPI). El webhook va en /webhooks/whatsapp y se autentica con la firma de la cabecera.
     whatsapp_webhook_secret: str = Field("", validation_alias=AliasChoices("whatsapp_webhook_secret", "whatsapp_webhook_token_given"))  # el "Webhook Secret" que da WasenderAPI; llega en la cabecera X-Webhook-Signature

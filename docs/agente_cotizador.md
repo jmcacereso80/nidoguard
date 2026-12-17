@@ -30,7 +30,7 @@ Llamas al centro de atención de {{marca}} para agendar servicio de {{equipo}} (
 - **Diagnóstico:** `python -m admin.llamadas ultimas | ver <id> | releer <id>`.
 
 ## Webhook
-URL: `https://api.nidoguard.com/webhooks/retell`, eventos `call_started`, `call_ended`, `call_analyzed`. La firma se valida con `RETELL_API_KEY`. Se procesa `call_analyzed` (idempotente por llamada); `call_ended` con `dial_no_answer`, `dial_busy`, `voicemail_reached` marca "sin respuesta".
+URL: `https://api.holaporfa.app/webhooks/retell`, eventos `call_started`, `call_ended`, `call_analyzed`. La firma se valida con `RETELL_API_KEY`. Se procesa `call_analyzed` (idempotente por llamada); `call_ended` con `dial_no_answer`, `dial_busy`, `voicemail_reached` marca "sin respuesta".
 
 ## Seguridad de las llamadas
 `CALLS_ENABLED=false` por defecto. Con `CALLS_ALLOWLIST` solo se marca a esos números. Se marcan `CALLS_WAVE` a la vez y se detiene al llegar a 5 cotizaciones. Se respeta `do_not_call`.

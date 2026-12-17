@@ -85,7 +85,7 @@ test("cita con el fabricante: lugar, folio y qué llevar", () => {
 
 test("el pase de visita se comparte como una URL", async () => {
   const { passText, passWhatsApp } = await import("./servicios.ts");
-  const url = "https://app.nidoguard.com/v/abc_DEF-123";
+  const url = "https://app.holaporfa.app/v/abc_DEF-123";
   assert.ok(passText(url).endsWith(url));
   assert.ok(passText(url).includes("solo se puede abrir una vez"));
   assert.ok(passText(url).includes("antes de llegar"));

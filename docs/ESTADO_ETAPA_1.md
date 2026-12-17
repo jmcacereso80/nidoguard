@@ -1,6 +1,6 @@
 # NidoGuard — Estado de la etapa 1 (2026-11-25)
 
-Base: PostgreSQL 17. Un solo servidor Ubuntu al inicio. Dominio `nidoguard.com` (`app.` y `api.`).
+Base: PostgreSQL 17. Un solo servidor Ubuntu al inicio. Dominio `holaporfa.app` (`app.` y `api.`).
 
 ## Hecho y probado
 - **Fase 0:** monorepo (pnpm + Turborepo), modelo y migración inicial (sube y baja limpia en PG 17), tokens de diseño.

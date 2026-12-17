@@ -60,7 +60,7 @@ def usuario(db, clerk="correo-user", email="persona@test.mx", **kw):
 def test_todas_las_plantillas_se_arman_y_las_opcionales_llevan_baja():
     assert set(SAMPLES) == set(T.CATEGORY)
     for k, ctx in SAMPLES.items():
-        r = T.render(k, ctx, "Ana", "https://api.nidoguard.com/email/baja/x")
+        r = T.render(k, ctx, "Ana", "https://api.holaporfa.app/email/baja/x")
         assert r.subject and "None" not in r.html and "None" not in r.text and "Porfa" in r.html and "Tú dile a Porfa." in r.html
         assert ("Darte de baja" in r.html) == (T.CATEGORY[k] in T.OPTIONAL), k
         assert re.search(r"\b\d{1,2}/\d{1,2}(/\d{2,4})?\b", r.subject) is None, f"{k}: fecha numérica en el asunto"
@@ -172,9 +172,9 @@ def test_smtp_arma_el_mensaje_y_se_autentica_con_el_token(monkeypatch):
     from app.services.email_sender import Attachment
     SmtpSender().send(OutMessage("ana@test.mx", "Hola", "<p>Hola</p>", "Hola", {"List-Unsubscribe": "<https://x>"}, [Attachment("a.ics", b"BEGIN:VCALENDAR", "text/calendar")]))
     assert visto["host"] == "smtp.mx.cloudflare.net" and visto["port"] == 465 and visto["login"] == ("api_token", "TOKEN-DE-PRUEBA")
-    assert visto["from"] == "hola@nidoguard.com" and visto["to"] == ["ana@test.mx"]
+    assert visto["from"] == "hola@holaporfa.app" and visto["to"] == ["ana@test.mx"]
     m = visto["msg"]
-    assert m["List-Unsubscribe"] == "<https://x>" and m["Reply-To"] == "hola@nidoguard.com"
+    assert m["List-Unsubscribe"] == "<https://x>" and m["Reply-To"] == "hola@holaporfa.app"
     assert [p.get_content_type() for p in m.walk()] == ["multipart/mixed", "multipart/alternative", "text/plain", "text/html", "text/calendar"]
     monkeypatch.setattr(s, "cloudflare_api_token", "")
     with pytest.raises(RuntimeError):

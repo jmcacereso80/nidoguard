@@ -74,7 +74,7 @@ def write_files(out: str, kit_rows, tag_rows):
         c.setFont("Courier-Bold", 26)
         c.drawCentredString(W / 2, H - 470, short)
         c.setFont("Helvetica", 10)
-        c.drawCentredString(W / 2, 50, "nidoguard.com")
+        c.drawCentredString(W / 2, 50, "holaporfa.app")
         c.showPage()
         # Hoja de etiquetas del kit: un QR por etiqueta (el iPhone no lee NFC desde la web).
         _draw_tag_sheet(c, W, H, short, tags_by_kit.get(kit_id, []))

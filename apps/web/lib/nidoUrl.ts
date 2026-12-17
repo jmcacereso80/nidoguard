@@ -1,4 +1,4 @@
-const APP_HOSTS = ["holaporfa.app", "app.holaporfa.app", "nidoguard.com", "app.nidoguard.com", "dev.nidoguard.com", "localhost"];
+const APP_HOSTS = ["holaporfa.app", "app.holaporfa.app", "localhost"];
 
 /** Codigo corto de kit tal como va en el QR: XXXXX-XXXXX (el guion es opcional). */
 const SHORT_CODE = /^([A-Z0-9]{5})-?([A-Z0-9]{5})$/i;

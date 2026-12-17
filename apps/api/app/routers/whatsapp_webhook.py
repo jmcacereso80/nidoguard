@@ -1,6 +1,6 @@
 """Webhook de WhatsApp (WasenderAPI). WasenderAPI manda en cada aviso la cabecera X-Webhook-Signature con el "Webhook Secret" que se configura
 en el panel de la sesion; aqui se compara con WHATSAPP_WEBHOOK_SECRET (en tiempo constante). Sin secreto valido responde 404 (no revela que existe).
-  POST /webhooks/whatsapp  (en el servidor: https://api.nidoguard.com/webhooks/whatsapp). El secreto nunca va en la ruta: quedaria en los registros de acceso.
+  POST /webhooks/whatsapp  (en el servidor: https://api.holaporfa.app/webhooks/whatsapp). El secreto nunca va en la ruta: quedaria en los registros de acceso.
 Lo que llega de un tecnico con el que hablamos se pasa a la conversacion (whatsapp_flow); lo demas se ignora. El log nunca lleva el texto."""
 import hmac
 import json

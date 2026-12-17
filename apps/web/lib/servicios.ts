@@ -142,7 +142,7 @@ export function icsLink(title: string, startISO: string, endISO: string | null, 
   const f = calStamp;
   const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
   const end = calEnd(startISO, endISO);
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Porfa//ES", "BEGIN:VEVENT", `UID:${f(startISO)}-${esc(title).length}@nidoguard.com`,
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Porfa//ES", "BEGIN:VEVENT", `UID:${f(startISO)}-${esc(title).length}@holaporfa.app`,
     `DTSTAMP:${f(new Date().toISOString())}`, `DTSTART:${f(startISO)}`, `DTEND:${f(end)}`, `SUMMARY:${esc(title)}`,
     ...(place ? [`LOCATION:${esc(place)}`] : []), ...(details ? [`DESCRIPTION:${esc(details)}`] : []),
     "BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY", `DESCRIPTION:${esc(title)}`, "END:VALARM", "END:VEVENT", "END:VCALENDAR"];

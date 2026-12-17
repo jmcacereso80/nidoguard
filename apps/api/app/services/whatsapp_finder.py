@@ -57,7 +57,7 @@ def default_fetch(url: str) -> str | None:
     """Lee una pagina publica. Devuelve None si no se puede o si no es seguro."""
     cur = url if "://" in url else "http://" + url
     try:
-        with httpx.Client(follow_redirects=False, timeout=TIMEOUT_S, headers={"User-Agent": "PorfaBot/1.0 (+https://nidoguard.com)"}) as c:
+        with httpx.Client(follow_redirects=False, timeout=TIMEOUT_S, headers={"User-Agent": "PorfaBot/1.0 (+https://holaporfa.app)"}) as c:
             for _ in range(4):
                 if not safe_url(cur):
                     return None

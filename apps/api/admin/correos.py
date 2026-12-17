@@ -31,7 +31,7 @@ def cmd_ver(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     for k in ([a.plantilla] if a.plantilla else list(T.CATEGORY)):
-        r = T.render(k, SAMPLES[k], "Juan", "https://api.nidoguard.com/email/baja/ejemplo")
+        r = T.render(k, SAMPLES[k], "Juan", "https://api.holaporfa.app/email/baja/ejemplo")
         (out / f"correo_{k}.html").write_text(r.html, encoding="utf-8")
         print(f"{out / f'correo_{k}.html'}  |  {r.subject}")
 

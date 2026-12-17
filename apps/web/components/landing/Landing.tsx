@@ -2,9 +2,9 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 
 // Pagina de inicio publica de Porfa (holaporfa.app). Solo se anuncia lo que ya funciona (MARCA_PORFA/MARCA.md, seccion 2).
-// La app sigue en app.nidoguard.com mientras no se cambie el dominio de Clerk.
-const APP = "https://app.nidoguard.com";
-const CONTACTO = "mailto:hola@nidoguard.com";
+// La app vive en app.holaporfa.app.
+const APP = "https://app.holaporfa.app";
+const CONTACTO = "mailto:hola@holaporfa.app";
 
 const Flecha = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>

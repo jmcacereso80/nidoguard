@@ -1,6 +1,6 @@
 # Correos transaccionales (Cloudflare Email Service)
 
-Remitente: `NidoGuard <hola@nidoguard.com>` (responder va al mismo buzón). Envío por **SMTP autenticado de Cloudflare** (`smtp.mx.cloudflare.net:465`, usuario `api_token`, contraseña = `CLOUDFLARE_API_TOKEN` con permiso de Email Sending). Requiere Workers Paid y el dominio con SPF y DKIM. El envío está en beta: medir entregabilidad antes de abrirlo a todos.
+Remitente: `Porfa <hola@holaporfa.app>` (responder va al mismo buzón). Envío por **SMTP autenticado de Cloudflare** (`smtp.mx.cloudflare.net:465`, usuario `api_token`, contraseña = `CLOUDFLARE_API_TOKEN` con permiso de Email Sending). Requiere Workers Paid y el dominio con SPF y DKIM. El envío está en beta: medir entregabilidad antes de abrirlo a todos.
 Detrás de la interfaz `EmailSender`: `fake` (por defecto, no envía) y `smtp`. Cambiar de proveedor no toca los flujos.
 
 ## Cómo funciona

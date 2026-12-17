@@ -510,10 +510,10 @@ def _confirmada_con_pase(c, db, tokens, enviados):
 
 def test_pase_de_visita_se_abre_una_sola_vez_y_con_su_clave(real, db, monkeypatch):
     from app.config import get_settings
-    monkeypatch.setattr(get_settings(), "app_url", "https://app.nidoguard.com")  # la prueba no depende del APP_URL del .env
+    monkeypatch.setattr(get_settings(), "app_url", "https://app.holaporfa.app")  # la prueba no depende del APP_URL del .env
     c, tokens, enviados = real
     rid, ap, p = _confirmada_con_pase(c, db, tokens, enviados)
-    assert p["url"].startswith("https://app.nidoguard.com/v/") and p["qr"].startswith("data:image/png;base64,")
+    assert p["url"].startswith("https://app.holaporfa.app/v/") and p["qr"].startswith("data:image/png;base64,")
     token = p["url"].rsplit("/", 1)[1]
     assert c.get(f"/service-requests/{rid}").json()["appointment"]["pass_state"] == "sin_abrir"
     k = c.post(f"/visit-pass/{token}/claim").json()["key"]  # el tecnico abre el enlace

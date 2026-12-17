@@ -32,13 +32,13 @@ try {
   appVersion = execSync("git rev-parse --short HEAD", { cwd: path.resolve(__dirname, "../..") }).toString().trim();
 } catch {}
 
-// En desarrollo todo entra por un solo host (dev.nidoguard.com, por el tunel de Cloudflare).
+// En desarrollo todo entra por un solo host (dev.holaporfa.app, por el tunel de Cloudflare).
 // La web reenvia /api/* a la API local, asi el celular no necesita un segundo dominio ni CORS.
 const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8000";
 
 const config: NextConfig = {
   transpilePackages: ["@nidoguard/design-tokens"],
-  allowedDevOrigins: ["dev.nidoguard.com"],
+  allowedDevOrigins: ["dev.holaporfa.app"],
   env: {
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
     NEXT_PUBLIC_APP_VERSION: process.env.GIT_SHA ? appVersion : `dev ${appVersion}`,

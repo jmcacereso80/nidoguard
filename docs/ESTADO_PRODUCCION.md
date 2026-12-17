@@ -6,7 +6,7 @@ Documento de relevo: lo que un chat nuevo necesita para continuar sin repetir co
 PWA de Patrimonio Inteligente (es-MX, MXN). La persona registra los equipos de su casa con una foto de la placa (lectura con IA), pide cotizaciones y NidoGuard contacta técnicos por ella, agenda la visita y recuerda mantenimientos. Marca #183B56 / #7399B5 / #C18B58 / #F6F2EC, Manrope, estilo Liquid Glass. Versión visible: **1.0** (`apps/web/lib/release.ts`, solo al final de "Mi casa").
 
 ## Dónde corre
-- Producción abierta (dic 2026): `app.nidoguard.com` y `api.nidoguard.com`, un servidor Ubuntu 24.04 (DigitalOcean, `nidoguardprodV2`) con Docker compose: api, web, worker, prefect y túnel de Cloudflare. Solo el puerto 22 está abierto; web y API entran por el túnel.
+- Producción abierta (dic 2026): `app.holaporfa.app` y `api.holaporfa.app`, un servidor Ubuntu 24.04 (DigitalOcean, `nidoguardprodV2`) con Docker compose: api, web, worker, prefect y túnel de Cloudflare. Solo el puerto 22 está abierto; web y API entran por el túnel.
 - Rama de despliegue: `fase-produccion` (se empuja desde `fase-whatsapp-tecnico`). Despliegue: `deploy/deploy.sh fase-produccion` como usuario `deploy` (compila, migra, revisa `/health` y vuelve atrás si falla). Claude entra por SSH como `root` con la llave `nidoguard_claude` (guardada en el Mac de Juan) y lanza el despliegue con `su - deploy`; el comando va con `nohup` y se revisa el log, porque tarda ~3 min.
 - Producción y desarrollo se mantienen homologados (regla de Juan).
 - Respaldo diario de la base a R2 (cron 09:15 UTC, `deploy/backup.sh`). Estuvo roto del 2 al 4 de dic por un valor con espacios en el `.env`; corregido.

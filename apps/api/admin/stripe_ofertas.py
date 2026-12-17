@@ -127,7 +127,7 @@ def probar_checkout(llave: str) -> bool:
     def precio(lookup: str) -> str:
         return api(llave, "GET", "prices", {"lookup_keys": [lookup], "active": True})["data"][0]["id"]
 
-    base = {"success_url": "https://app.nidoguard.com/saldo?ok=1", "cancel_url": "https://app.nidoguard.com/saldo", "locale": "es-419"}
+    base = {"success_url": "https://app.holaporfa.app/saldo?ok=1", "cancel_url": "https://app.holaporfa.app/saldo", "locale": "es-419"}
     casos = [
         ("Recarga de 3 créditos (Plus)", {"mode": "payment", "payment_method_types": ["card", "oxxo"],
             "line_items": [{"price": precio("nidoguard_credito_plus"), "quantity": RECARGA_MINIMA_CREDITOS,

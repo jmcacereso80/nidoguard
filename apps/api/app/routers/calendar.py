@@ -72,7 +72,7 @@ def _stamp(iso: str) -> str:
 
 def build_ics(ev: dict) -> str:
     uid = hashlib.sha1(f"{ev['title']}{ev['start']}".encode()).hexdigest()[:20]
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Porfa//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT", f"UID:{uid}@nidoguard.com",
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Porfa//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT", f"UID:{uid}@holaporfa.app",
              f"DTSTAMP:{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}", f"DTSTART:{_stamp(ev['start'])}", f"DTEND:{_stamp(ev['end'])}", f"SUMMARY:{_esc(ev['title'])}"]
     if ev.get("location"):
         lines.append(f"LOCATION:{_esc(ev['location'])}")

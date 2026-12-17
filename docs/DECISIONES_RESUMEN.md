@@ -1,6 +1,6 @@
 # NidoGuard — Decisiones vigentes (resumen para desarrollo)
 
-Versión completa en el Project NIDOGUARD de claude.ai (`docs/DECISIONS.md`). Dominio definitivo: **nidoguard.com** (`app.` PWA, `api.` FastAPI). Donde la versión completa dice `.mx`, vale `.com`.
+Versión completa en el Project NIDOGUARD de claude.ai (`docs/DECISIONS.md`). Dominio definitivo (desde 16 dic 2026): **holaporfa.app** (`app.` PWA, `api.` FastAPI; antes nidoguard.com, ya retirado). Donde la versión completa dice `.mx`, vale `.com`.
 
 ## Aprobadas
 - **D-001** La cuenta se crea primero; sin cuenta no hay equipos ni uso de etiquetas.
@@ -100,7 +100,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Regla de voz nueva en todos los agentes: fechas y horas siempre con palabras, nunca números sueltos, barras ni guiones. Se aplica con `python -m admin.agentes ajustar --aplicar`.
 
 ## Correos transaccionales (2026-11-28)
-- Se envían con Cloudflare Email Service por SMTP (Workers Paid), detrás de `EmailSender` (`fake` por defecto). Remitente `hola@nidoguard.com`.
+- Se envían con Cloudflare Email Service por SMTP (Workers Paid), detrás de `EmailSender` (`fake` por defecto). Remitente `hola@holaporfa.app`.
 - Patrón outbox: el flujo registra el correo con clave única y `tick` lo envía; un fallo del proveedor no rompe un servicio y un reintento no duplica el aviso.
 - Tres olas: (1) ciclo de servicio, (2) cuenta y equipos, (3) comercial e interno. Las plantillas comerciales (etiquetas, plan, comprobante) están listas pero sin conectar hasta que existan las compras y los planes.
 - Servicio y cuenta no se pueden apagar; recordatorios y comercial llevan baja de un toque. El correo nunca lleva la dirección exacta ni datos del técnico; la dirección solo va en el `.ics` adjunto.
@@ -108,7 +108,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 
 ## Webhook de WhatsApp (2026-11-29)
 - WhatsApp con tecnicos va por WasenderAPI (no es la API oficial de Meta) y solo para el MVP; el canal oficial queda para despues. Linea aparte, no el WhatsApp principal.
-- Los webhooks de terceros siguen un patron: `/webhooks/<proveedor>`, autenticados con la firma que manda el proveedor en una cabecera (Retell: HMAC; WasenderAPI: `X-Webhook-Signature`). Sin firma valida responde 404. Nunca va un secreto en la ruta: queda en los registros de acceso. En el servidor: `https://api.nidoguard.com/webhooks/whatsapp`.
+- Los webhooks de terceros siguen un patron: `/webhooks/<proveedor>`, autenticados con la firma que manda el proveedor en una cabecera (Retell: HMAC; WasenderAPI: `X-Webhook-Signature`). Sin firma valida responde 404. Nunca va un secreto en la ruta: queda en los registros de acceso. En el servidor: `https://api.holaporfa.app/webhooks/whatsapp`.
 - WasenderAPI manda `X-Webhook-Signature` con el Webhook Secret del panel (comparacion directa, no HMAC); probado de punta a punta (2026-11-29). El numero del remitente viene en `data.messages.key.cleanedSenderPn`; `remoteJid` es un identificador interno (LID), no el telefono. La ruta con token se quito.
 - Etapa actual: el webhook solo recibe, lee y registra (sin el texto). La forma real del aviso de WasenderAPI se verifica con una captura (WHATSAPP_CAPTURE_FILE, solo pruebas).
 
@@ -128,7 +128,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - El pase se abre con señal ANTES de llegar (el mensaje y la pantalla lo piden). Al abrirlo la pantalla queda guardada en el teléfono (service worker + copia local) y se puede recargar sin señal.
 - "Iniciar trabajo" sin señal guarda la hora del toque y la envía sola al volver la conexión (`started_at`, nunca futura ni anterior a la apertura; si tarda más de 2 min se anota `sin_conexion`).
 - La persona puede iniciar la visita a mano ("Ya llegó el técnico") si el técnico no pudo abrir el pase; queda anotado como inicio manual.
-- Para pruebas, `APP_URL` debe ser un dominio público de pruebas (app-dev.nidoguard.com), no el de producción que aún no existe.
+- Para pruebas, `APP_URL` debe ser un dominio público de pruebas (app-dev.holaporfa.app), no el de producción que aún no existe.
 - Pendiente: código corto de 6 dígitos como alternativa sin QR; Serwist completo.
 
 ## Cuántas cotizaciones y a quién se le marca (2026-11-29)
@@ -153,7 +153,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Pendiente: mensaje de texto (SMS) real (hoy no hay proveedor); que el asistente de voz pida el número en la llamada (hay que agregarlo a su guion en Retell); plantilla aprobada de Meta para el mensaje cuando pasemos a la API oficial de WhatsApp.
 - Pruebas: con un solo técnico de prueba (tú), `python -m admin.proveedores sello --telefono <n>` muestra si tiene sello y `quitar-sello` se lo quita para repetir el proceso normal (el sello queda como vencido; las visitas ya confirmadas no cambian).
 
-- Webhook de pruebas: wa-dev.nidoguard.com (túnel nidoguard-dev) hacia el Mac; en producción: api.nidoguard.com.
+- Webhook de pruebas: wa-dev.holaporfa.app (túnel nidoguard-dev) hacia el Mac; en producción: api.holaporfa.app.
 
 ## Planes y precios v1 (2026-12-01)
 - Free $0 (3 equipos), Plus $249/año o $32/mes (20 equipos, 6 créditos/año), Concierge $795/año o $99/mes (50 equipos, 10 créditos/año). Mensual ≈50% más caro que anual. Crédito extra: Free $35, Plus $32, Concierge $30; recarga mínima 3, máxima 50, sin paquetes. Detalle y pendientes en `docs/PLANES_Y_PRECIOS.md`.
@@ -174,7 +174,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 
 - Instalar la app (2026-12-01): ícono oficial IconV1 en `apps/web/public/icons` (192, 512, maskable, apple-touch, favicon) y en el manifiesto. Tarjeta "Instala NidoGuard" en Inicio: en Android/PC usa el botón nativo del navegador; en iPhone (solo Safari) muestra los pasos de Compartir → Agregar a pantalla de inicio. Se oculta si ya está instalada o se descartó hace menos de 14 días. Siempre abre la última versión porque no hay copias guardadas (service worker de retiro) y `Providers` recarga si `/version` cambia.
 
-- Página pública (2026-12-01): `nidoguard.com` muestra la landing (ruta `/landing`, sin Clerk ni TanStack Query) desde el mismo servidor y el mismo contenedor web; `www.nidoguard.com` redirige (301) a `nidoguard.com`; cualquier otra ruta de `nidoguard.com` redirige a `app.nidoguard.com`. El ruteo por dominio está en `apps/web/proxy.ts`. La web se divide en grupos de rutas: `(app)` (Clerk, Providers, PWA) y `(landing)` (pública). El manifiesto pasó a `/app.webmanifest` (ruta normal, `/manifest.webmanifest` lo reenvía) para que la landing no ofrezca instalar la app. Los botones de la landing llevan a `app.nidoguard.com/sign-up`. `/privacidad` y `/terminos` son páginas provisionales hasta la revisión legal. `robots.txt` deja indexar solo `nidoguard.com`.
+- Página pública (2026-12-01): `holaporfa.app` muestra la landing (ruta `/landing`, sin Clerk ni TanStack Query) desde el mismo servidor y el mismo contenedor web; `www.holaporfa.app` redirige (301) a `nidoguard.com`; cualquier otra ruta de `nidoguard.com` redirige a `app.holaporfa.app`. El ruteo por dominio está en `apps/web/proxy.ts`. La web se divide en grupos de rutas: `(app)` (Clerk, Providers, PWA) y `(landing)` (pública). El manifiesto pasó a `/app.webmanifest` (ruta normal, `/manifest.webmanifest` lo reenvía) para que la landing no ofrezca instalar la app. Los botones de la landing llevan a `app.holaporfa.app/sign-up`. `/privacidad` y `/terminos` son páginas provisionales hasta la revisión legal. `robots.txt` deja indexar solo `nidoguard.com`.
 
 - Primer equipo sin kit (2026-12-01): ya no se vende kit. El estado vacío de Inicio dice "Agregar mi primer equipo" y lleva a `/alta/nuevo` (foto de la placa + ubicación + nombre). `POST /assets` acepta `tag_token` opcional; sin etiqueta el equipo queda con `tag_id` nulo. Las etiquetas siguen siendo compra opcional. Mockup `Vacio.dc.html` actualizado.
 
@@ -251,3 +251,5 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - La landing solo anuncia servicios en casa (lo que ya funciona); citas, compras y planes van como "Pronto". Sin precios hasta aprobarlos.
 - Se quito la frase "mas de 5 mil clientes" de los mensajes y saludos del codigo; el asistente se presenta como Porfa, asistente virtual. Falta sincronizar los agentes en Retell (pide OK).
 - Capu y el escudo retirados.
+
+- D-dominio (2026-12-16): nidoguard.com se retira por completo. Cloudflare: rutas holaporfa.app, www, app y api en el tunel nidoguard-prod. Clerk: mismo entorno de produccion, dominio cambiado a holaporfa.app (clave publica nueva, clave secreta igual). Stripe: webhooks apuntan a api.holaporfa.app (mismo secreto de firma).
