@@ -51,6 +51,7 @@ export default function CuentaPantalla() {
         <Fila href="/contactos" icono="user" titulo="Contactos de confianza" />
         <Fila href="/plan" icono="star" titulo="Mi plan" />
         <Fila href="/saldo" icono="wallet" titulo="Mis créditos" />
+        <Fila href="/inicio?tutorial=1" icono="info" titulo="Ver el recorrido de Porfa" />
         <Fila href="/equipos" icono="grid" titulo="Mis equipos de casa" sub="Expediente, garantías y cuidado" />
       </div>
       <button className="mt-6 h-12 rounded-full text-[15px] font-bold text-[#4A5B73]" onClick={() => signOut({ redirectUrl: "/sign-in" })}>Cerrar sesión</button>

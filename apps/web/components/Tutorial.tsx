@@ -3,17 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { Icon } from "@/components/Icon";
 
-// Recorrido de bienvenida: se muestra solo la primera vez que alguien entra a Inicio y se puede volver a ver desde "Mi casa".
+// Recorrido de bienvenida: se muestra solo la primera vez que alguien entra a Inicio y se puede volver a ver desde Mi cuenta.
 const PASOS = [
-  { icono: "shield", titulo: "Bienvenido a Porfa", texto: "Tú le dices qué necesitas y Porfa se encarga: le escribe por WhatsApp o le llama al lugar por ti. Te lo mostramos en menos de un minuto." },
-  { icono: "headset", titulo: "Pídele algo a Porfa", texto: "Toca “Pedir” en Inicio y cuéntanos qué necesitas. Porfa contacta a los negocios por ti, sin que llames a nadie." },
-  { icono: "check", titulo: "Compara y da tu OK", texto: "Te mostramos precio y fecha de cada opción. Tú escoges y Porfa agenda. Las cotizaciones se piden con créditos." },
-  { icono: "wrench", titulo: "¿Ya tienes un contacto de confianza?", texto: "Guárdalo en Mi casa, en “Mis técnicos de confianza”. Al pedir algo podrás elegirlo a él directo." },
-  { icono: "camera", titulo: "Equipos de tu casa (opcional)", texto: "Si quieres, toma una foto de la placa de un equipo y Porfa lee los datos por ti, para pedir ayuda con él más rápido." },
-  { icono: "heart", titulo: "No olvides los mantenimientos", texto: "En Cuidado te recordamos cuándo toca darle servicio a tus equipos." },
+  { icono: "sparkle", titulo: "Bienvenido a Porfa", texto: "Tú le dices qué necesitas y Porfa se encarga: le escribe por WhatsApp o le llama al lugar por ti. Te lo mostramos en menos de un minuto." },
+  { icono: "list", titulo: "Cinco cosas que le puedes encargar", texto: "Una cita, resolver algo con una empresa, un servicio en casa, una compra o un plan. Están abajo en Inicio; o escríbele lo que necesitas en “Cuéntame qué necesitas”." },
+  { icono: "user", titulo: "Tus contactos de confianza", texto: "Guarda a tu dentista, tu plomero o tu restaurante favorito (el ícono de arriba). Al pedir algo, Porfa les escribe primero a ellos. Si no tienes, ella te busca opciones." },
+  { icono: "check", titulo: "Tú das el OK", texto: "Porfa pregunta precio y horarios, te enseña lo que le dijeron y tú escoges. No aparta ni se paga nada sin tu OK." },
+  { icono: "calendar", titulo: "Todo en tu día", texto: "Lo que queda agendado aparece en “Tu día”, lo puedes agregar a tu calendario y te recordamos un día y una hora antes." },
+  { icono: "heart", titulo: "Pide para los tuyos", texto: "Agrega a tu familia y a tus mascotas en Mi cuenta para pedir citas y servicios para ellos." },
 ] as const;
 
-const clave = (id: string) => `ng_tutorial_${id}`;
+const clave = (id: string) => `porfa_tutorial_${id}`;
 function leer(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
 function guardar(k: string) { try { localStorage.setItem(k, "1"); } catch { /* sin almacenamiento: se vuelve a mostrar */ } }
 
@@ -26,7 +26,7 @@ export function Tutorial() {
   useEffect(() => {
     if (!isLoaded || !user) return;
     const forzado = new URLSearchParams(window.location.search).get("tutorial") === "1";
-    if (forzado || !leer(clave(user.id))) { setI(0); setAbierto(true); }
+    if (forzado || !(leer(clave(user.id)) || leer(`ng_tutorial_${user.id}`))) { setI(0); setAbierto(true); }
   }, [isLoaded, user]);
 
   const cerrar = () => { if (user) guardar(clave(user.id)); setAbierto(false); if (new URLSearchParams(window.location.search).has("tutorial")) window.history.replaceState(null, "", window.location.pathname); };
