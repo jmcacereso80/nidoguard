@@ -1,0 +1,75 @@
+"""Encargos de Porfa: catalogo de contactos, telefonos, el ciclo preguntando -> respuesta -> confirmando -> listo y el mensaje 'Yo lo mando'."""
+import re
+from datetime import datetime, timezone
+from urllib.parse import quote
+
+from .providers import to_e164_mx
+
+TIPOS_ENCARGO = ("cita", "servicio", "plan", "compra", "empresa")
+CATEGORIA_DE = {"cita": "citas", "servicio": "servicios", "plan": "planes", "compra": "compras", "empresa": "empresas"}
+
+# Los 10 tipos de cada categoria (la persona puede agregar los suyos con "+ Otro tipo").
+CATALOGO = {
+    "citas": ["Dentista", "Doctor", "Salón de belleza", "Uñas", "Barbería", "Spa o masajes", "Gimnasio o clases",
+              "Veterinario", "Estética para tu mascota", "Laboratorio de análisis"],
+    "servicios": ["Plomero", "Electricista", "Limpieza de casa", "Tintorería y lavandería", "Cerrajero", "Pintor",
+                  "Jardinero", "Fumigación", "Técnico de aparatos", "Fletes y mudanzas"],
+    "planes": ["Restaurantes", "Bares", "Cafeterías", "Salón de fiestas", "Pastelería", "Taquiza o banquete",
+               "Cine y teatro", "Conciertos y eventos", "Hoteles", "Actividades con niños"],
+    "compras": ["Súper", "Farmacia", "Croquetas y mascota", "Ferretería", "Papelería", "Electrónica",
+                "Ropa y zapatos", "Hogar y muebles", "Flores", "Regalos"],
+    "empresas": ["Internet y cable", "Celular", "Luz", "Gas", "Agua", "Banco", "Tarjetas de crédito", "Seguros",
+                 "Paquetería", "Tiendas en línea"],
+}
+
+ESTADOS = ("borrador", "preguntando", "respuesta", "confirmando", "listo", "cancelado")
+ACTIVOS = ("preguntando", "respuesta", "confirmando")
+SIGUIENTES = ("apartar", "preguntar", "comparar", "guardar")
+
+
+def telefono(pais: str, raw: str) -> str | None:
+    """Mexico +52 (10 digitos) o Colombia +57 (10 digitos, celular que empieza con 3)."""
+    if pais == "CO":
+        d = re.sub(r"\D", "", raw or "")
+        if d.startswith("57") and len(d) == 12:
+            d = d[2:]
+        return "+57" + d if len(d) == 10 else None
+    return to_e164_mx(raw)
+
+
+def titulo(tipo: str, que: str) -> str:
+    base = {"cita": "Cita", "servicio": "Servicio", "plan": "Plan", "compra": "Compra", "empresa": "Empresa"}[tipo]
+    q = (que or "").strip().split("\n")[0]
+    return f"{base}: {q[:60]}" if q else base
+
+
+def mensaje_yo_lo_mando(nombre_persona: str | None, destino: str | None, que: str, para: str | None, cuando: str | None) -> str:
+    """Texto listo para que la persona lo mande ella desde su WhatsApp. Porfa siempre dice de parte de quien va."""
+    quien = f" para {para}" if para else ""
+    hora = f" {cuando}" if cuando else ""
+    hola = f"Hola, buenas. Le escribo de parte de {nombre_persona}." if nombre_persona else "Hola, buenas."
+    return f"{hola} ¿Tendrá lugar para {que.strip().rstrip('.')}{quien}{hora}? Gracias."
+
+
+def enlace_whatsapp(tel: str | None, texto: str) -> str:
+    d = re.sub(r"\D", "", tel or "")
+    return f"https://wa.me/{d}?text={quote(texto)}" if d else f"https://wa.me/?text={quote(texto)}"
+
+
+def agregar_vuelta(enc, *, resumen: str, precio: str | None = None, incluye: list[str] | None = None, horarios: list[str] | None = None,
+                   condiciones: str | None = None, transcripcion: str | None = None, de: str = "porfa") -> dict:
+    v = {"n": len(enc.vueltas or []) + 1, "de": de, "resumen": resumen.strip(), "precio": precio, "incluye": incluye or [],
+         "horarios": horarios or [], "condiciones": condiciones, "transcripcion": transcripcion,
+         "at": datetime.now(timezone.utc).isoformat(), "siguiente": None}
+    enc.vueltas = [*(enc.vueltas or []), v]
+    return v
+
+
+def pasar_a_respuesta(enc) -> None:
+    enc.estado = "respuesta"
+
+
+def marcar_listo(enc, *, titulo_: str, inicio: datetime | None, fin: datetime | None, lugar: str | None, folio: str | None = None) -> None:
+    enc.estado = "listo"
+    enc.inicio, enc.fin = inicio, fin
+    enc.resultado = {"titulo": titulo_, "lugar": lugar, "folio": folio}

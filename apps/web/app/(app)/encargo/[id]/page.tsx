@@ -1,0 +1,126 @@
+"use client";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Icon } from "@/components/Icon";
+import { Error as Aviso, Gesto, Pantalla, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
+import { API_URL, ApiError, useApi } from "@/lib/api";
+import { Encargo, diaLargo, hora } from "@/lib/porfa";
+
+const SIGUIENTE: { id: string; t: string; d: string }[] = [
+  { id: "apartar", t: "Apartar con estos datos", d: "Vuelvo a contactarlos para confirmar lo que me dijeron." },
+  { id: "preguntar", t: "Preguntar algo más", d: "Me dices qué quieres saber y se lo pregunto." },
+  { id: "comparar", t: "Comparar con otro lugar", d: "Busco otro lugar cerca y lo comparamos." },
+  { id: "guardar", t: "Guardarlo", d: "Lo dejo anotado por si luego lo quieres." },
+];
+
+export default function EncargoPantalla() {
+  const { id } = useParams<{ id: string }>();
+  const api = useApi();
+  const qc = useQueryClient();
+  const { getToken } = useAuth();
+  const [nota, setNota] = useState("");
+  const [preguntando, setPreguntando] = useState(false);
+  const [contestaron, setContestaron] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const q = useQuery({ queryKey: ["encargo", id], queryFn: () => api<Encargo>(`/encargos/${id}`), refetchInterval: (s) => (["preguntando", "confirmando"].includes(s.state.data?.estado ?? "") ? 8000 : false) });
+  const e = q.data;
+  const msg = useQuery({ queryKey: ["mensaje", id], queryFn: () => api<{ texto: string; enlace: string }>(`/encargos/${id}/mensaje`), enabled: e?.modo === "yo" });
+  const refrescar = () => { qc.invalidateQueries({ queryKey: ["encargo", id] }); qc.invalidateQueries({ queryKey: ["hoy"] }); };
+  const fallo = (x: unknown) => setError(x instanceof ApiError ? x.message : "Algo salió mal. Inténtalo de nuevo.");
+  const siguiente = useMutation({ mutationFn: (accion: string) => api(`/encargos/${id}/siguiente`, { method: "POST", body: JSON.stringify({ accion, nota: nota.trim() || null }) }), onSuccess: refrescar, onError: fallo });
+  const cancelar = useMutation({ mutationFn: () => api(`/encargos/${id}/cancelar`, { method: "POST" }), onSuccess: refrescar, onError: fallo });
+  const ya = useMutation({ mutationFn: () => api(`/encargos/${id}/ya-contestaron`, { method: "POST", body: JSON.stringify({ texto: contestaron }) }), onSuccess: refrescar, onError: fallo });
+
+  async function calendario() {
+    const token = await getToken();
+    const r = await fetch(`${API_URL}/encargos/${id}/ics`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!r.ok) { setError("Esta cita todavía no tiene fecha."); return; }
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a"); a.href = url; a.download = "porfa.ics"; a.click(); URL.revokeObjectURL(url);
+  }
+
+  if (!e) return <Pantalla atras="/inicio"><p>Cargando…</p></Pantalla>;
+  const v = e.vueltas.at(-1);
+
+  if (e.estado === "listo") return (
+    <Pantalla atras="/inicio">
+      <div className="flex flex-col items-center pt-6 text-center">
+        <Gesto nombre="listo" tam={120} />
+        <h1 className="mt-4 text-[34px] font-bold leading-[1.1]">{e.resultado?.guardado ? "Listo, lo guardé" : "Listo, quedó agendado"}</h1>
+      </div>
+      <div className={`${tarjeta} mt-6 p-4`}>
+        <p className="text-[20px] font-bold leading-tight">{e.resultado?.titulo ?? e.titulo}</p>
+        {e.inicio && <p className="mt-2 text-[16px] font-semibold capitalize">{diaLargo(e.inicio)} · {hora(e.inicio)}</p>}
+        {e.resultado?.lugar && <p className="mt-1 text-[15px] text-[#4A5B73]">{e.resultado.lugar}</p>}
+        {e.resultado?.folio && <p className="mt-1 text-[13px] text-[#4A5B73]">Folio {e.resultado.folio}</p>}
+        {e.para && <p className="mt-1 text-[13px] text-[#4A5B73]">Para {e.para}</p>}
+      </div>
+      <p className="mt-3 text-[14px] text-[#4A5B73]">Te aviso por WhatsApp un día y una hora antes.</p>
+      <Aviso texto={error} />
+      <div className="mt-auto flex flex-col gap-3 pt-6">
+        {e.inicio && <button className={boton} onClick={calendario}><Icon name="calendar" size={20} />Agregar a mi calendario</button>}
+        <Link href="/inicio" className={botonSuave}>Volver al inicio</Link>
+      </div>
+    </Pantalla>
+  );
+
+  if (e.estado === "respuesta" && v) return (
+    <Pantalla titulo={e.titulo} atras="/inicio">
+      <p className="-mt-2 text-[15px] text-[#4A5B73]">{e.destino_nombre ? `Esto me dijo ${e.destino_nombre}` : "Esto me contestaron"}</p>
+      <section className="mt-4 rounded-[26px] bg-[#FFD3C2] p-4">
+        <p className="text-[17px] font-bold leading-snug">{v.resumen}</p>
+        {v.precio && <p className="mt-2 text-[28px] font-bold">{v.precio}</p>}
+        {!!v.incluye.length && <ul className="mt-2 list-disc pl-5 text-[15px]">{v.incluye.map((x) => <li key={x}>{x}</li>)}</ul>}
+        {!!v.horarios.length && <div className="mt-3 flex flex-wrap gap-2">{v.horarios.map((h) => <span key={h} className="rounded-full bg-white px-3 py-1.5 text-[14px] font-bold">{h}</span>)}</div>}
+        {v.condiciones && <p className="mt-3 text-[14px]">{v.condiciones}</p>}
+      </section>
+      {v.transcripcion && <details className={`${tarjeta} mt-3 px-4 py-3`}><summary className="cursor-pointer text-[15px] font-bold">Ver lo que dijeron completo</summary><p className="mt-2 whitespace-pre-wrap text-[14px] text-[#4A5B73]">{v.transcripcion}</p></details>}
+      <h2 className="mb-2 mt-6 text-[22px] font-bold">¿Qué hacemos?</h2>
+      <div className="flex flex-col gap-2">
+        {SIGUIENTE.map((s) => (
+          <button key={s.id} disabled={siguiente.isPending} onClick={() => (s.id === "preguntar" && !preguntando ? setPreguntando(true) : siguiente.mutate(s.id))} className={`${tarjeta} px-4 py-3 text-left`}>
+            <span className="block text-[16px] font-bold">{s.t}</span><span className="block text-[13px] text-[#4A5B73]">{s.d}</span>
+          </button>
+        ))}
+      </div>
+      {preguntando && <textarea aria-label="Qué quieres preguntar" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="¿Qué quieres que les pregunte?" value={nota} onChange={(x) => setNota(x.target.value)} />}
+      <Aviso texto={error} />
+    </Pantalla>
+  );
+
+  if (e.estado === "borrador" && e.modo === "yo") return (
+    <Pantalla titulo="Mándalo tú" atras="/inicio">
+      <p className="-mt-2 text-[15px] text-[#4A5B73]">Ya te dejé el mensaje listo.</p>
+      <div className="mt-4 rounded-[22px] bg-[#E6EEFF] p-4 text-[16px] leading-snug">{msg.data?.texto ?? "…"}</div>
+      <a href={msg.data?.enlace} target="_blank" rel="noreferrer" className={`${boton} mt-4`}>Abrir WhatsApp</a>
+      <h2 className="mb-2 mt-7 text-[20px] font-bold">Ya me contestaron</h2>
+      <textarea aria-label="Lo que contestaron" className={`${campo} h-auto py-3`} rows={3} placeholder="Pega o escribe lo que te dijeron" value={contestaron} onChange={(x) => setContestaron(x.target.value)} />
+      <Aviso texto={error} />
+      <button className={`${botonSuave} mt-3`} disabled={!contestaron.trim() || ya.isPending} onClick={() => ya.mutate()}>Ya me contestaron</button>
+    </Pantalla>
+  );
+
+  if (e.estado === "cancelado") return (
+    <Pantalla titulo="Lo cancelé" atras="/inicio"><p className="text-[16px] text-[#4A5B73]">{e.titulo}</p><Link href="/inicio" className={`${botonSuave} mt-auto`}>Volver al inicio</Link></Pantalla>
+  );
+
+  return (
+    <Pantalla atras="/inicio">
+      <div className="flex flex-col items-center pt-8 text-center">
+        <Gesto nombre="en-llamada" tam={120} />
+        <h1 className="mt-4 text-[32px] font-bold leading-[1.1]">Va, estoy en eso</h1>
+        <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? "Les estoy confirmando lo que me dijeron." : e.destino_nombre ? `Le estoy escribiendo a ${e.destino_nombre}.` : "Estoy buscando opciones cerca."}</p>
+      </div>
+      <div className={`${tarjeta} mt-8 p-4`}><p className="text-[18px] font-bold">{e.titulo}</p>{e.cuando_texto && <p className="mt-1 text-[14px] text-[#4A5B73]">{e.cuando_texto}</p>}{e.para && <p className="text-[14px] text-[#4A5B73]">Para {e.para}</p>}</div>
+      <p className="mt-4 text-center text-[15px] font-semibold">Puedes cerrar la app. Te aviso por WhatsApp.</p>
+      <Aviso texto={error} />
+      <div className="mt-auto flex flex-col gap-2 pt-6">
+        <Link href="/inicio" className={boton}>Volver al inicio</Link>
+        <button className="h-11 text-[15px] font-bold text-[#4A5B73]" onClick={() => cancelar.mutate()}>Cancelar encargo</button>
+      </div>
+    </Pantalla>
+  );
+}

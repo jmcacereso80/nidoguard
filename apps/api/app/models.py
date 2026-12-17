@@ -737,3 +737,74 @@ class PushSubscription(Base):
     user_agent: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Contacto(Base):
+    """Contacto de confianza por encargo: Porfa le escribe o le marca primero. categoria: citas | servicios | planes | compras | empresas."""
+    __tablename__ = "contactos"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    categoria: Mapped[str] = mapped_column(String(12))
+    tipo: Mapped[str] = mapped_column(String(60))
+    nombre: Mapped[str] = mapped_column(String(120))
+    pais: Mapped[str] = mapped_column(String(2), default="MX", server_default=text("'MX'"))  # MX +52 | CO +57
+    telefono_e164: Mapped[str] = mapped_column(String(20))
+    canal: Mapped[str] = mapped_column(String(10), default="whatsapp", server_default=text("'whatsapp'"))  # whatsapp | llamada
+    con_quien: Mapped[str | None] = mapped_column(String(120))
+    notas: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = now()
+
+
+class Familiar(Base):
+    """Persona o mascota de la familia, para pedidos como 'sacale cita a Sofi' o 'bano para Luna'."""
+    __tablename__ = "familiares"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    clase: Mapped[str] = mapped_column(String(10))  # persona | mascota
+    nombre: Mapped[str] = mapped_column(String(80))
+    detalle: Mapped[str | None] = mapped_column(String(60))  # parentesco (hija, esposo...) o tipo de mascota (perro, gato...)
+    raza: Mapped[str | None] = mapped_column(String(60))
+    edad: Mapped[str | None] = mapped_column(String(20))
+    notas: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = now()
+
+
+class Preferencia(Base):
+    """Preferencias de la persona: recordatorios, tope de gasto y como prefiere pedir."""
+    __tablename__ = "preferencias"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    recordar_dia_antes: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    recordar_hora_antes: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    tope_gasto: Mapped[int] = mapped_column(Integer, default=800, server_default=text("800"))
+    forma_pedir: Mapped[str] = mapped_column(String(8), default="paso", server_default=text("'paso'"))  # paso | rapido
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Encargo(Base):
+    """Lo que la persona le pide a Porfa. tipo: cita | servicio | plan | compra | empresa.
+    estado: borrador | preguntando | respuesta | confirmando | listo | cancelado.
+    modo: contacto (a su contacto de confianza) | busca (Porfa busca y ensena 3) | numero (la persona da el numero) | yo (la persona lo manda)."""
+    __tablename__ = "encargos"
+    id: Mapped[uuid.UUID] = pk()
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    tipo: Mapped[str] = mapped_column(String(10))
+    subtipo: Mapped[str | None] = mapped_column(String(60))
+    que: Mapped[str] = mapped_column(Text)
+    familiar_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("familiares.id", ondelete="SET NULL"))
+    modo: Mapped[str] = mapped_column(String(10), default="contacto")
+    contacto_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contactos.id", ondelete="SET NULL"))
+    destino_nombre: Mapped[str | None] = mapped_column(String(120))
+    destino_telefono: Mapped[str | None] = mapped_column(String(20))
+    cuando_texto: Mapped[str | None] = mapped_column(String(120))
+    property_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("properties.id", ondelete="SET NULL"))
+    estado: Mapped[str] = mapped_column(String(12), default="borrador", index=True)
+    vueltas: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # cada respuesta: resumen, precio, incluye, horarios, transcripcion, siguiente
+    resultado: Mapped[dict | None] = mapped_column(JSONB)  # cuando queda listo: titulo, lugar, inicio, fin, folio
+    inicio: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    fin: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    mandato_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # cuando la persona dio el OK
+    creditos: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    nota_operador: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = now()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

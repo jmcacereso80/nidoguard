@@ -1,124 +1,127 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAuth, UserButton } from "@clerk/nextjs";
-import { useQuery } from "@tanstack/react-query";
-import { Shell } from "@/components/Shell";
-import { CreateHome } from "@/components/CreateHome";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
-import { AyudaPorfa } from "@/components/AyudaPorfa";
 import { Tutorial } from "@/components/Tutorial";
 import { InstalarApp } from "@/components/InstalarApp";
-import { useMe } from "@/components/useHome";
-import { Asset, Space, useApi } from "@/lib/api";
+import { Gesto } from "@/components/porfa/ui";
+import { Home, Me, useApi } from "@/lib/api";
+import { Hoy, TIPOS, hora } from "@/lib/porfa";
+
+const DIAS = ["D", "L", "M", "M", "J", "V", "S"];
 
 export default function Inicio() {
   const { isLoaded, isSignedIn } = useAuth();
   const router = useRouter();
   const api = useApi();
-  const me = useMe();
-  const home = me.data?.home;
-  // Los tres pedidos salen a la vez en cuanto hay sesion (antes esperaban en fila a que llegara /me).
-  // Si ya se sabe que no hay hogar, no se piden.
-  const pedir = isLoaded && !!isSignedIn && (me.data ? !!home : true);
-  const assets = useQuery({ queryKey: ["assets"], queryFn: () => api<Asset[]>("/assets"), enabled: pedir, retry: false });
-  const spaces = useQuery({ queryKey: ["spaces"], queryFn: () => api<Space[]>("/spaces"), enabled: pedir, retry: false });
+  const qc = useQueryClient();
+  const [texto, setTexto] = useState("");
   useEffect(() => { if (isLoaded && !isSignedIn) router.replace("/sign-in"); }, [isLoaded, isSignedIn, router]);
 
-  // Con lo ultimo guardado (ver Arranque) se pinta de inmediato, sin esperar a Clerk ni a la API.
-  if (!me.data && (!isLoaded || me.isLoading)) return <Shell><p>Cargando…</p></Shell>;
-  if (!home) return <Shell title="Bienvenido"><CreateHome /></Shell>;
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me"), enabled: isLoaded && !!isSignedIn, retry: false });
+  // Porfa no pide "crear tu hogar": la primera vez se crea sola y la persona ya puede pedir.
+  useEffect(() => {
+    if (me.data && !me.data.home) api<Home>("/home", { method: "POST", body: JSON.stringify({ name: "Mi casa" }) }).then(() => qc.invalidateQueries({ queryKey: ["me"] })).catch(() => {});
+  }, [me.data, api, qc]);
+  const hoy = useQuery({ queryKey: ["hoy"], queryFn: () => api<Hoy>("/hoy"), enabled: !!me.data?.home, refetchInterval: 15000, retry: false });
 
-  const list = assets.data ?? [];
-  // Separa lo que todavia se esta leyendo de lo que ya necesita tu revision.
-  const reading = list.filter((a) => a.status === "registrado" || a.status === "leido").length;
-  const attention = list.filter((a) => ["por_confirmar", "necesita_foto", "faltan_datos"].includes(a.status)).length;
-  const top = (
-    <div className="flex h-11 items-center justify-between">
-      <div className="flex items-center gap-2"><Logo size={32} /></div>
-      <div className="grid h-11 w-11 place-items-center rounded-full border border-white/80 bg-white/70 shadow-[0_6px_18px_rgba(18,38,63,.14)]"><UserButton /></div>
-    </div>
-  );
-  const pill = (
-    <Link href="/hogar" aria-label={`${home.name}: ver mis datos y direcciones`} className="gs mt-4 flex h-[54px] items-center gap-2.5 rounded-[27px] px-5 text-xl font-extrabold text-navy">
-      <Icon name="home" />{home.name}<span className="ml-auto"><Icon name="chevron" size={20} stroke={2.4} /></span>
-    </Link>
-  );
+  const ahora = new Date();
+  const lunes = new Date(ahora); lunes.setDate(ahora.getDate() - ((ahora.getDay() + 6) % 7));
+  const semana = Array.from({ length: 7 }, (_, i) => { const d = new Date(lunes); d.setDate(lunes.getDate() + i); return d; });
+  const conCita = new Set((hoy.data?.agenda ?? []).filter((e) => e.inicio).map((e) => new Date(e.inicio!).toDateString()));
+  const nombreDia = ahora.toLocaleDateString("es-MX", { weekday: "long" });
+  const inicial = (me.data?.user.first_name ?? me.data?.user.name ?? "").trim().charAt(0).toUpperCase();
+  const proximas = (hoy.data?.agenda ?? []).filter((e) => e.inicio && new Date(e.inicio).toDateString() === ahora.toDateString());
+  const enEso = hoy.data?.en_eso ?? [];
+  const okPendiente = hoy.data?.necesita_ok ?? [];
+  const vacio = hoy.isSuccess && !okPendiente.length && !enEso.length && !(hoy.data?.agenda.length);
 
-  if (assets.isSuccess && list.length === 0) {
-    return (
-      <main className="mx-auto w-full max-w-md px-4 pb-32 pt-6">
-        <Tutorial />
-        {top}{pill}
-        <div className="g mt-4 flex flex-col items-center rounded-[34px] px-6 py-8 text-center">
-          <span className="grid h-28 w-28 place-items-center rounded-full bg-white/70"><Logo size={64} solo /></span>
-          <h2 className="mt-4 text-[26px] font-extrabold leading-tight tracking-tight">Tú dile a Porfa.</h2>
-          <p className="mt-2 text-sm text-muted">Pídele lo que necesites: ella escribe o llama por ti y tú das el OK.</p>
-          <Link href="/servicios/nuevo" className="btn mt-5 w-full"><Icon name="headset" size={20} />Pedirle algo a Porfa</Link>
-          <Link href="/escanear" className="btn btn-ghost mt-2 w-full"><Icon name="scan" size={20} />Agregar un equipo de mi casa</Link>
-        </div>
-        <ol className="g mt-3 flex flex-col gap-3 rounded-[26px] p-4">
-          {["Dile qué necesitas", "Porfa le escribe o le llama por ti", "Tú das el OK y queda agendado"].map((t, i) => (
-            <li key={t} className="flex items-center gap-3"><span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-navy text-sm font-extrabold text-white">{i + 1}</span><span className="text-[15px] font-bold">{t}</span></li>
-          ))}
-        </ol>
-        <BottomNavSlot />
-      </main>
-    );
+  function pedir(e: React.FormEvent) {
+    e.preventDefault();
+    const q = texto.trim();
+    router.push(q ? `/pedir/cita?que=${encodeURIComponent(q)}&libre=1` : "/pedir/cita");
   }
 
-  const counts = new Map<string, number>();
-  list.forEach((a) => a.space_id && counts.set(a.space_id, (counts.get(a.space_id) ?? 0) + 1));
   return (
-    <main className="mx-auto w-full max-w-md px-4 pb-32 pt-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-[#FBFCFE] px-5 pb-6 pt-6 text-[#12263F]">
       <Tutorial />
-      {top}{pill}
-      <div className="mt-5">
-        <h2 className="text-[32px] font-extrabold leading-[1.1] tracking-[-0.8px]">¿Qué te resuelvo?</h2>
-        <p className="mt-1.5 text-sm text-muted">Pídeselo a Porfa y ella se encarga.</p>
+      <div className="flex h-11 items-center gap-2">
+        <Logo size={32} />
+        <span className="flex-1" />
+        <Link href="/contactos" aria-label="Tus contactos de confianza" className="grid h-11 w-11 place-items-center rounded-full border border-[#12263F]/10 bg-white"><Icon name="user" size={22} /></Link>
+        <span className="grid h-11 w-11 place-items-center rounded-full bg-[#E7EEF6] text-[16px] font-bold" title="Mi cuenta">
+          <Link href="/cuenta" aria-label="Mi cuenta" className="grid h-full w-full place-items-center rounded-full">{inicial || <UserButton />}</Link>
+        </span>
       </div>
-      <div className="gd mt-[18px] flex h-[72px] items-center justify-between rounded-[30px] px-5">
-        <p className="flex items-baseline gap-2"><span className="text-[44px] font-extrabold leading-none tracking-[-1.5px]">{list.length}</span><span className="text-[15px] font-bold opacity-95">{list.length === 1 ? "equipo registrado" : "equipos registrados"}</span></p>
-        
+      <h1 className="mt-3.5 text-[40px] font-bold capitalize leading-[1.1] tracking-[-0.8px]">{nombreDia}</h1>
+      <div aria-label="Esta semana" className="mt-2.5 flex gap-0.5">
+        {semana.map((d) => {
+          const hoyEs = d.toDateString() === ahora.toDateString();
+          return (
+            <span key={d.toISOString()} className={`flex flex-1 flex-col items-center gap-0.5 rounded-[14px] py-[7px] ${hoyEs ? "bg-[#12263F] text-[#F5F7FC]" : ""}`}>
+              <span className={`text-[11px] font-semibold ${hoyEs ? "" : "text-[#4A5B73]"}`}>{DIAS[d.getDay()]}</span>
+              <span className="text-[19px] font-bold leading-[1.1]">{d.getDate()}</span>
+              <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full" style={{ background: conCita.has(d.toDateString()) ? "#2B4BF2" : hoyEs ? "#C9DCFF" : "transparent" }} />
+            </span>
+          );
+        })}
       </div>
-      <AyudaPorfa />
-      {reading > 0 && (
-        <p className="g mt-3 rounded-[22px] px-4 py-3 text-sm text-navy">
-          <b>{reading === 1 ? "Un equipo" : `${reading} equipos`}</b> {reading === 1 ? "se está leyendo" : "se están leyendo"}. Cuando termine, aparecerá en <b>Por revisar</b>. Recarga la pantalla para ver el avance.
-        </p>
-      )}
-      <Link href="/escanear" className="btn btn-copper mt-1 w-full"><Icon name="camera" size={20} />Agregar un equipo</Link>
-      {attention > 0 && (
-        <>
-          <div className="mt-6 flex items-baseline justify-between"><h2 className="text-[19px] font-extrabold">Necesitan tu atención</h2></div>
-          <Link href="/por-confirmar" className="g mt-2.5 flex h-[62px] items-center gap-3 rounded-[22px] px-3.5">
-            <span className="icon-tile"><Icon name="check" size={19} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold leading-tight">{attention} {attention === 1 ? "equipo por revisar" : "equipos por revisar"}</span><span className="block text-[12.5px] text-muted">Revisa lo que leímos de la placa</span></span>
-            <span className="chip"><Icon name="check" size={13} stroke={2.4} />Revisar</span>
+
+      <div className="mt-3.5 flex flex-col gap-3">
+        {okPendiente.map((e) => (
+          <section key={e.id} aria-label="Necesita tu OK" className="rounded-[26px] bg-[#FFD3C2] p-4">
+            <h2 className="text-[14px] font-bold leading-[1.3]">Necesita tu OK</h2>
+            <div className="mt-2.5 flex items-center gap-3">
+              <span aria-hidden="true" className="grid h-12 w-12 flex-none place-items-center rounded-full bg-[#FDFDFF]"><Icon name={TIPOS.find((t) => t.id === e.tipo)?.icono ?? "calendar"} size={24} /></span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[23px] font-bold leading-[1.1]">{e.titulo}</h3>
+                <p className="mt-[3px] text-[14px] leading-[1.35]">{e.vueltas.at(-1)?.horarios.length ? `${e.destino_nombre ?? "El lugar"} tiene ${e.vueltas.at(-1)!.horarios.length} horarios` : (e.vueltas.at(-1)?.resumen ?? "Ya me contestaron")}</p>
+              </div>
+            </div>
+            <Link href={`/encargo/${e.id}`} className="mt-3.5 flex h-12 w-full items-center justify-center rounded-full bg-[#2B4BF2] text-[16px] font-bold text-[#F5F7FC]">Ver respuesta</Link>
+          </section>
+        ))}
+        {enEso.map((e) => (
+          <Link key={e.id} href={`/encargo/${e.id}`} className="block rounded-[20px] bg-[#E6EEFF] px-4 py-3">
+            <span className="flex items-center gap-3">
+              <Gesto nombre="en-llamada" tam={36} />
+              <span className="min-w-0 flex-1"><span className="block text-[13px] text-[#3D4E66]">Porfa está en esto</span><span className="block truncate text-[16px] font-bold leading-[1.3]">{e.titulo}</span></span>
+              <span className="flex text-[#4A5B73]"><Icon name="chevron" size={18} /></span>
+            </span>
           </Link>
-        </>
-      )}
+        ))}
+        <section aria-label="Tu día" className="px-1 pt-1">
+          <h2 className="text-[20px] font-bold">Tu día</h2>
+          {proximas.length ? proximas.map((e) => (
+            <Link key={e.id} href={`/encargo/${e.id}`} className="mt-2 flex items-stretch gap-3.5">
+              <span className="w-[62px] whitespace-nowrap text-[15px] font-bold leading-[1.35]">{hora(e.inicio!)}</span>
+              <span aria-hidden="true" className="w-[3px] flex-none rounded-sm bg-[#12263F]" />
+              <span className="flex-1"><span className="block text-[16px] font-bold leading-[1.35]">{e.resultado?.titulo ?? e.titulo}</span>{e.resultado?.lugar && <span className="mt-px block text-[13px] text-[#4A5B73]">{e.resultado.lugar}</span>}</span>
+            </Link>
+          )) : <p className="mt-2 text-[15px] text-[#4A5B73]">{vacio ? "Aquí vas a ver tus citas. Pídele algo a Porfa y ella se encarga." : "Nada agendado para hoy."}</p>}
+        </section>
+      </div>
       <InstalarApp />
-      {!!spaces.data?.length && (
-        <>
-          <h2 className="mt-6 text-[19px] font-extrabold">Mis espacios</h2>
-          <div className="-mx-4 mt-2.5 flex gap-2.5 overflow-x-auto px-4 pb-2">
-            {spaces.data.map((s, i) => (
-              <Link key={s.id} href={`/equipos?espacio=${s.id}`} className="g flex h-[104px] w-[132px] flex-none flex-col justify-between rounded-[26px] p-3.5 text-navy"
-                    style={{ background: i % 2 ? "rgba(255,225,213,.85)" : "rgba(220,232,255,.8)" }}>
-                <Icon name={s.icon ?? "home"} size={26} stroke={1.8} />
-                <span><span className="block text-[15px] font-extrabold text-ink">{s.name}</span><span className="block text-[12.5px] text-muted">{counts.get(s.id) ?? 0} equipos</span></span>
-              </Link>
-            ))}
-          </div>
-        </>
-      )}
-      <BottomNavSlot />
+
+      <div className="mt-auto pt-6">
+        <div className="flex justify-between">
+          {TIPOS.map((t) => (
+            <Link key={t.id} href={`/pedir/${t.id}`} className="flex w-16 flex-col items-center gap-[5px] text-[12px] font-bold">
+              <span aria-hidden="true" className="grid h-[46px] w-[46px] place-items-center rounded-full bg-[#E7EEF6]"><Icon name={t.icono} size={22} /></span>{t.nombre}
+            </Link>
+          ))}
+        </div>
+        <form onSubmit={pedir} className="mt-3.5 flex items-center gap-2">
+          <label htmlFor="q" className="sr-only">Cuéntame qué necesitas</label>
+          <input id="q" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Cuéntame qué necesitas"
+            className="h-[52px] min-w-0 flex-1 rounded-full border border-[#12263F]/12 bg-white px-5 text-[16px] font-semibold placeholder:font-medium placeholder:text-[#4A5B73] focus:outline-none focus:ring-2 focus:ring-[#12263F]" />
+          <button aria-label="Pedirle a Porfa" className="grid h-[52px] w-[52px] flex-none place-items-center rounded-full bg-[#2B4BF2] text-white"><Icon name="chevron" size={22} stroke={2.6} /></button>
+        </form>
+      </div>
     </main>
   );
 }
-
-import { BottomNav } from "@/components/BottomNav";
-function BottomNavSlot() { return <BottomNav active="inicio" />; }

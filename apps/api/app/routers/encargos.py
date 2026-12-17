@@ -1,0 +1,356 @@
+"""Porfa: encargos, contactos de confianza, familia y preferencias. Lo que hoy no hace un agente lo ve y lo resuelve una persona del equipo (bandeja del operador)."""
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..config import get_settings
+from ..db import get_db
+from ..models import Contacto, Encargo, Familiar, Organization, Preferencia, Property, User
+from ..security import current_org, current_user
+from ..services import encargos as svc
+from .calendar import build_ics
+
+router = APIRouter(tags=["Porfa"])
+
+
+# ---- Contactos de confianza -------------------------------------------------
+class ContactoIn(BaseModel):
+    categoria: str = Field(pattern="^(citas|servicios|planes|compras|empresas)$")
+    tipo: str = Field(min_length=2, max_length=60)
+    nombre: str = Field(min_length=2, max_length=120)
+    pais: str = Field(default="MX", pattern="^(MX|CO)$")
+    telefono: str = Field(max_length=30)
+    canal: str = Field(default="whatsapp", pattern="^(whatsapp|llamada)$")
+    con_quien: str | None = Field(default=None, max_length=120)
+    notas: str | None = Field(default=None, max_length=500)
+
+
+class ContactoEdit(BaseModel):
+    nombre: str | None = Field(default=None, max_length=120)
+    telefono: str | None = Field(default=None, max_length=30)
+    canal: str | None = Field(default=None, pattern="^(whatsapp|llamada)$")
+    con_quien: str | None = Field(default=None, max_length=120)
+    notas: str | None = Field(default=None, max_length=500)
+
+
+def _contacto(c: Contacto) -> dict:
+    return {"id": str(c.id), "categoria": c.categoria, "tipo": c.tipo, "nombre": c.nombre, "pais": c.pais,
+            "telefono": c.telefono_e164, "canal": c.canal, "con_quien": c.con_quien, "notas": c.notas}
+
+
+@router.get("/contactos")
+def listar_contactos(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Contacto).where(Contacto.organization_id == org.id).order_by(Contacto.created_at)).all()
+    return {"catalogo": svc.CATALOGO, "contactos": [_contacto(c) for c in rows]}
+
+
+@router.post("/contactos", status_code=201)
+def agregar_contacto(body: ContactoIn, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    tel = svc.telefono(body.pais, body.telefono)
+    if not tel:
+        raise HTTPException(422, "Revisa el número: debe tener 10 dígitos.")
+    n = len(db.scalars(select(Contacto.id).where(Contacto.organization_id == org.id)).all())
+    if n >= 80:
+        raise HTTPException(409, "Ya tienes muchos contactos guardados.")
+    c = Contacto(organization_id=org.id, categoria=body.categoria, tipo=body.tipo.strip(), nombre=body.nombre.strip(), pais=body.pais,
+                 telefono_e164=tel, canal=body.canal, con_quien=(body.con_quien or "").strip() or None, notas=(body.notas or "").strip() or None)
+    db.add(c); db.commit()
+    return _contacto(c)
+
+
+def _propio(db: Session, model, org: Organization, id_: uuid.UUID):
+    obj = db.scalar(select(model).where(model.id == id_, model.organization_id == org.id))
+    if not obj:
+        raise HTTPException(404, "No lo encontramos")
+    return obj
+
+
+@router.patch("/contactos/{contacto_id}")
+def editar_contacto(contacto_id: uuid.UUID, body: ContactoEdit, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    c = _propio(db, Contacto, org, contacto_id)
+    if body.telefono is not None:
+        tel = svc.telefono(c.pais, body.telefono)
+        if not tel:
+            raise HTTPException(422, "Revisa el número: debe tener 10 dígitos.")
+        c.telefono_e164 = tel
+    for k in ("nombre", "canal", "con_quien", "notas"):
+        v = getattr(body, k)
+        if v is not None:
+            setattr(c, k, v.strip() or None if k in ("con_quien", "notas") else v.strip())
+    db.commit()
+    return _contacto(c)
+
+
+@router.delete("/contactos/{contacto_id}", status_code=204)
+def quitar_contacto(contacto_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    db.delete(_propio(db, Contacto, org, contacto_id)); db.commit()
+    return Response(status_code=204)
+
+
+# ---- Familia -------------------------------------------------------------------
+class FamiliarIn(BaseModel):
+    clase: str = Field(pattern="^(persona|mascota)$")
+    nombre: str = Field(min_length=1, max_length=80)
+    detalle: str | None = Field(default=None, max_length=60)
+    raza: str | None = Field(default=None, max_length=60)
+    edad: str | None = Field(default=None, max_length=20)
+    notas: str | None = Field(default=None, max_length=500)
+
+
+def _familiar(f: Familiar) -> dict:
+    return {"id": str(f.id), "clase": f.clase, "nombre": f.nombre, "detalle": f.detalle, "raza": f.raza, "edad": f.edad, "notas": f.notas}
+
+
+@router.get("/familia")
+def listar_familia(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Familiar).where(Familiar.organization_id == org.id).order_by(Familiar.created_at)).all()
+    return [_familiar(f) for f in rows]
+
+
+@router.post("/familia", status_code=201)
+def agregar_familiar(body: FamiliarIn, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    f = Familiar(organization_id=org.id, clase=body.clase, nombre=body.nombre.strip(), detalle=body.detalle, raza=body.raza, edad=body.edad, notas=body.notas)
+    db.add(f); db.commit()
+    return _familiar(f)
+
+
+@router.put("/familia/{familiar_id}")
+def editar_familiar(familiar_id: uuid.UUID, body: FamiliarIn, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    f = _propio(db, Familiar, org, familiar_id)
+    f.clase, f.nombre, f.detalle, f.raza, f.edad, f.notas = body.clase, body.nombre.strip(), body.detalle, body.raza, body.edad, body.notas
+    db.commit()
+    return _familiar(f)
+
+
+@router.delete("/familia/{familiar_id}", status_code=204)
+def quitar_familiar(familiar_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    db.delete(_propio(db, Familiar, org, familiar_id)); db.commit()
+    return Response(status_code=204)
+
+
+# ---- Preferencias ---------------------------------------------------------------
+class PreferenciaIn(BaseModel):
+    recordar_dia_antes: bool | None = None
+    recordar_hora_antes: bool | None = None
+    tope_gasto: int | None = Field(default=None, ge=0, le=100000)
+    forma_pedir: str | None = Field(default=None, pattern="^(paso|rapido)$")
+
+
+def _pref(db: Session, user: User) -> Preferencia:
+    p = db.get(Preferencia, user.id)
+    if not p:
+        p = Preferencia(user_id=user.id, recordar_dia_antes=True, recordar_hora_antes=True, tope_gasto=800, forma_pedir="paso")
+        db.add(p); db.flush()
+    return p
+
+
+def _pref_out(p: Preferencia) -> dict:
+    return {"recordar_dia_antes": p.recordar_dia_antes, "recordar_hora_antes": p.recordar_hora_antes, "tope_gasto": p.tope_gasto, "forma_pedir": p.forma_pedir}
+
+
+@router.get("/preferencias")
+def ver_preferencias(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _pref(db, user); db.commit()
+    return _pref_out(p)
+
+
+@router.put("/preferencias")
+def guardar_preferencias(body: PreferenciaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _pref(db, user)
+    for k, v in body.model_dump(exclude_none=True).items():
+        setattr(p, k, v)
+    db.commit()
+    return _pref_out(p)
+
+
+# ---- Encargos ---------------------------------------------------------------------
+class EncargoIn(BaseModel):
+    tipo: str = Field(pattern="^(cita|servicio|plan|compra|empresa)$")
+    subtipo: str | None = Field(default=None, max_length=60)
+    que: str = Field(min_length=2, max_length=1000)
+    familiar_id: uuid.UUID | None = None
+    modo: str = Field(default="contacto", pattern="^(contacto|busca|numero|yo)$")
+    contacto_id: uuid.UUID | None = None
+    destino_nombre: str | None = Field(default=None, max_length=120)
+    destino_telefono: str | None = Field(default=None, max_length=30)
+    cuando_texto: str | None = Field(default=None, max_length=120)
+    property_id: uuid.UUID | None = None
+    autorizo: bool = False  # el OK de la persona: sin esto el encargo queda en borrador
+
+
+def _encargo(db: Session, e: Encargo) -> dict:
+    fam = db.get(Familiar, e.familiar_id) if e.familiar_id else None
+    return {"id": str(e.id), "tipo": e.tipo, "subtipo": e.subtipo, "titulo": svc.titulo(e.tipo, e.que), "que": e.que, "estado": e.estado,
+            "modo": e.modo, "para": fam.nombre if fam else None, "contacto_id": str(e.contacto_id) if e.contacto_id else None,
+            "destino_nombre": e.destino_nombre, "destino_telefono": e.destino_telefono, "cuando_texto": e.cuando_texto,
+            "vueltas": e.vueltas or [], "resultado": e.resultado, "inicio": e.inicio.isoformat() if e.inicio else None,
+            "fin": e.fin.isoformat() if e.fin else None, "creditos": e.creditos,
+            "necesita_ok": e.estado == "respuesta",
+            "creado": e.created_at.isoformat() if e.created_at else None}
+
+
+@router.post("/encargos", status_code=201)
+def crear_encargo(body: EncargoIn, user: User = Depends(current_user), org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    contacto = None
+    if body.contacto_id:
+        contacto = _propio(db, Contacto, org, body.contacto_id)
+    if body.familiar_id:
+        _propio(db, Familiar, org, body.familiar_id)
+    if body.property_id and not db.scalar(select(Property.id).where(Property.id == body.property_id, Property.organization_id == org.id)):
+        raise HTTPException(404, "No encontramos esa dirección")
+    nombre, tel = body.destino_nombre, None
+    if contacto:
+        nombre, tel = contacto.nombre, contacto.telefono_e164
+    elif body.modo == "numero":
+        tel = svc.telefono("MX", body.destino_telefono or "")
+        if not tel:
+            raise HTTPException(422, "Revisa el número: debe tener 10 dígitos.")
+    elif body.modo == "contacto":
+        raise HTTPException(422, "Escoge a quién le escribo.")
+    e = Encargo(organization_id=org.id, created_by=user.id, tipo=body.tipo, subtipo=body.subtipo, que=body.que.strip(), familiar_id=body.familiar_id,
+                modo=body.modo, contacto_id=body.contacto_id, destino_nombre=nombre, destino_telefono=tel, cuando_texto=body.cuando_texto,
+                property_id=body.property_id, estado="borrador", creditos=1 if body.modo == "busca" else 0)
+    if body.autorizo and body.modo != "yo":
+        e.estado, e.mandato_at = "preguntando", datetime.now(timezone.utc)
+    db.add(e); db.commit()
+    return _encargo(db, e)
+
+
+@router.get("/encargos")
+def listar_encargos(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Encargo).where(Encargo.organization_id == org.id).order_by(Encargo.created_at.desc()).limit(100)).all()
+    return [_encargo(db, e) for e in rows]
+
+
+@router.get("/encargos/{encargo_id}")
+def ver_encargo(encargo_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    return _encargo(db, _propio(db, Encargo, org, encargo_id))
+
+
+@router.get("/hoy")
+def hoy(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """Inicio: lo que necesita tu OK, lo que Porfa esta haciendo y tu dia (citas listas de hoy en adelante)."""
+    rows = db.scalars(select(Encargo).where(Encargo.organization_id == org.id, Encargo.estado.in_(("preguntando", "respuesta", "confirmando", "listo")))
+                      .order_by(Encargo.created_at.desc()).limit(60)).all()
+    ahora = datetime.now(timezone.utc)
+    return {"necesita_ok": [_encargo(db, e) for e in rows if e.estado == "respuesta"],
+            "en_eso": [_encargo(db, e) for e in rows if e.estado in ("preguntando", "confirmando")],
+            "agenda": [_encargo(db, e) for e in sorted((e for e in rows if e.estado == "listo" and e.inicio and e.inicio >= ahora), key=lambda x: x.inicio)]}
+
+
+class SiguienteIn(BaseModel):
+    accion: str = Field(pattern="^(apartar|preguntar|comparar|guardar)$")
+    nota: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/encargos/{encargo_id}/siguiente")
+def siguiente_paso(encargo_id: uuid.UUID, body: SiguienteIn, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """Despues de una respuesta, la persona escoge: apartar con esos datos, preguntar algo mas, comparar con otro lugar o guardarlo."""
+    e = _propio(db, Encargo, org, encargo_id)
+    if e.estado != "respuesta" or not e.vueltas:
+        raise HTTPException(409, "Este encargo no está esperando tu respuesta.")
+    v = dict(e.vueltas[-1]); v["siguiente"] = {"accion": body.accion, "nota": body.nota}
+    e.vueltas = [*e.vueltas[:-1], v]
+    e.estado = "listo" if body.accion == "guardar" else "confirmando"
+    if body.accion == "guardar":
+        e.resultado = {"titulo": svc.titulo(e.tipo, e.que), "lugar": e.destino_nombre, "folio": None, "guardado": True}
+    db.commit()
+    return _encargo(db, e)
+
+
+@router.post("/encargos/{encargo_id}/cancelar")
+def cancelar_encargo(encargo_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    e = _propio(db, Encargo, org, encargo_id)
+    if e.estado != "listo":
+        e.estado = "cancelado"
+    db.commit()
+    return _encargo(db, e)
+
+
+@router.get("/encargos/{encargo_id}/mensaje")
+def mensaje_yo_lo_mando(encargo_id: uuid.UUID, user: User = Depends(current_user), org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """'Yo lo mando': el mensaje ya redactado y el enlace de WhatsApp para que lo envie la propia persona."""
+    e = _propio(db, Encargo, org, encargo_id)
+    fam = db.get(Familiar, e.familiar_id) if e.familiar_id else None
+    texto = svc.mensaje_yo_lo_mando(user.first_name or user.name, e.destino_nombre, e.que, fam.nombre if fam else None, e.cuando_texto)
+    return {"texto": texto, "enlace": svc.enlace_whatsapp(e.destino_telefono, texto)}
+
+
+class YaContestaronIn(BaseModel):
+    texto: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/encargos/{encargo_id}/ya-contestaron")
+def ya_contestaron(encargo_id: uuid.UUID, body: YaContestaronIn, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    e = _propio(db, Encargo, org, encargo_id)
+    svc.agregar_vuelta(e, resumen=body.texto, de="persona")
+    svc.pasar_a_respuesta(e)
+    db.commit()
+    return _encargo(db, e)
+
+
+@router.get("/encargos/{encargo_id}/ics")
+def encargo_ics(encargo_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    e = _propio(db, Encargo, org, encargo_id)
+    if e.estado != "listo" or not e.inicio:
+        raise HTTPException(409, "Esta cita todavía no tiene fecha.")
+    ev = {"uid": f"{e.id}@holaporfa.app", "title": (e.resultado or {}).get("titulo") or svc.titulo(e.tipo, e.que),
+          "start": e.inicio.isoformat(), "end": (e.fin or e.inicio).isoformat(), "location": (e.resultado or {}).get("lugar") or "",
+          "details": "Agendado por Porfa."}
+    return Response(build_ics(ev), media_type="text/calendar; charset=utf-8", headers={"Content-Disposition": 'inline; filename="porfa.ics"', "Cache-Control": "no-store"})
+
+
+# ---- Bandeja del operador (equipo de Porfa) ---------------------------------------
+def operador(user: User = Depends(current_user)) -> User:
+    admin = (get_settings().admin_email or "").strip().lower()
+    if not admin or (user.email or "").lower() != admin:
+        raise HTTPException(403, "Solo para el equipo de Porfa")
+    return user
+
+
+class RespuestaIn(BaseModel):
+    resumen: str = Field(min_length=2, max_length=2000)
+    precio: str | None = Field(default=None, max_length=60)
+    incluye: list[str] = Field(default_factory=list, max_length=12)
+    horarios: list[str] = Field(default_factory=list, max_length=8)
+    condiciones: str | None = Field(default=None, max_length=500)
+    transcripcion: str | None = Field(default=None, max_length=8000)
+
+
+class ListoIn(BaseModel):
+    titulo: str = Field(min_length=2, max_length=120)
+    inicio: datetime | None = None
+    fin: datetime | None = None
+    lugar: str | None = Field(default=None, max_length=300)
+    folio: str | None = Field(default=None, max_length=60)
+
+
+@router.get("/operador/encargos")
+def bandeja(_: User = Depends(operador), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Encargo).where(Encargo.estado.in_(("preguntando", "confirmando"))).order_by(Encargo.updated_at)).all()
+    return [{**_encargo(db, e), "organization_id": str(e.organization_id), "nota_operador": e.nota_operador} for e in rows]
+
+
+@router.post("/operador/encargos/{encargo_id}/respuesta")
+def operador_respuesta(encargo_id: uuid.UUID, body: RespuestaIn, _: User = Depends(operador), db: Session = Depends(get_db)):
+    e = db.get(Encargo, encargo_id)
+    if not e:
+        raise HTTPException(404, "No lo encontramos")
+    svc.agregar_vuelta(e, **body.model_dump())
+    svc.pasar_a_respuesta(e)
+    db.commit()
+    return _encargo(db, e)
+
+
+@router.post("/operador/encargos/{encargo_id}/listo")
+def operador_listo(encargo_id: uuid.UUID, body: ListoIn, _: User = Depends(operador), db: Session = Depends(get_db)):
+    e = db.get(Encargo, encargo_id)
+    if not e:
+        raise HTTPException(404, "No lo encontramos")
+    svc.marcar_listo(e, titulo_=body.titulo, inicio=body.inicio, fin=body.fin, lugar=body.lugar, folio=body.folio)
+    db.commit()
+    return _encargo(db, e)

@@ -20,11 +20,11 @@ export function BottomNav({ active }: { active: NavKey }) {
       <Item href="/equipos" label="Equipos" icon="grid" active={active === "equipos"} />
       <Link href="/escanear" aria-label="Agregar equipo con foto"
         className="-mt-9 grid h-[70px] w-[70px] flex-none place-items-center rounded-full border-4 border-white/90 text-white shadow-[0_14px_28px_rgba(18,38,63,.38)]"
-        style={{ background: "#C9DCFF" }}>
+        style={{ background: "#2B4BF2" }}>
         <Icon name="camera" size={30} stroke={2.2} />
       </Link>
       <Item href="/cuidado" label="Cuidado" icon="heart" active={active === "cuidado"} />
-      <Item href="/servicios" label="Servicios" icon="headset" active={active === "servicios"} />
+      <Item href="/cuenta" label="Cuenta" icon="user" active={false} />
     </nav>
   );
 }
