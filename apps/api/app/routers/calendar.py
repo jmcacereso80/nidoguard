@@ -91,4 +91,4 @@ def link(body: EventIn, user: User = Depends(current_user)):
 @router.get("/calendar/{token}.ics")
 def ics(token: str):
     return Response(build_ics(unsign(token)), media_type="text/calendar; charset=utf-8",
-                    headers={"Content-Disposition": 'inline; filename="nidoguard.ics"', "Cache-Control": "no-store"})
+                    headers={"Content-Disposition": 'inline; filename="porfa.ics"', "Cache-Control": "no-store"})

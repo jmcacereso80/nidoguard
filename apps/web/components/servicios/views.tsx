@@ -465,7 +465,7 @@ export function Visita(p: P) {
       )}
       <Label>Seguimiento</Label>
       <Timeline rows={[{ state: "ok", text: "Visita pedida" }, { state: confirmada ? "ok" : "now", text: confirmada ? "Confirmada con el técnico" : ap.verification?.waiting ? "Esperando que el técnico verifique su identidad" : "Esperando confirmación del técnico" }, { state: "wait", text: "Recordatorio el día anterior" }]} />
-      {confirmada && calendarEvent(r) && <div className="mt-4"><AgregarCalendario evento={calendarEvent(r)!} archivo="visita-nidoguard.ics" /></div>}
+      {confirmada && calendarEvent(r) && <div className="mt-4"><AgregarCalendario evento={calendarEvent(r)!} archivo="visita-porfa.ics" /></div>}
       <div className="mt-3"><NoCobro /></div>
       <Note>Tu dirección exacta se le dio al técnico cuando confirmó. Cuando termine el servicio, lo guardamos en el Historial de tu equipo.</Note>
       <Actions>
@@ -491,7 +491,7 @@ export function CitaFabricante(p: P) {
         {ap.folio && <p className="mt-3 flex justify-between border-t border-navy/10 pt-3 text-[13.5px]"><span className="text-muted">Folio</span><b>{ap.folio}</b></p>}
       </div>
       {ap.bring.length > 0 && (<><Label>Lleva</Label><div className="g rounded-[26px] px-4 py-2.5">{ap.bring.map((t) => <p key={t} className="flex items-center gap-2.5 py-1.5 text-[14px]"><span className="text-[#2B4BF2]"><Icon name="check" size={16} stroke={2.6} /></span>{t}</p>)}</div></>)}
-      {calendarEvent(r) && <div className="mt-4"><AgregarCalendario evento={calendarEvent(r)!} archivo="cita-nidoguard.ics" /></div>}
+      {calendarEvent(r) && <div className="mt-4"><AgregarCalendario evento={calendarEvent(r)!} archivo="cita-porfa.ics" /></div>}
       <div className="mt-3"><NoCobro text={NO_COBRO_FABRICANTE} /></div>
       <Note>Cuando termine el servicio, lo guardamos en el Historial de tu equipo.</Note>
       <Actions>

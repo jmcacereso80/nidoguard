@@ -54,12 +54,13 @@ export default function Inicio() {
         {top}{pill}
         <div className="g mt-4 flex flex-col items-center rounded-[34px] px-6 py-8 text-center">
           <span className="grid h-28 w-28 place-items-center rounded-full bg-white/70"><Logo size={64} solo /></span>
-          <h2 className="mt-4 text-[26px] font-extrabold leading-tight tracking-tight">Tu hogar comienza aquí.</h2>
-          <p className="mt-2 text-sm text-muted">Registra tu primer equipo y empieza a cuidar lo que tanto te ha costado construir.</p>
-          <Link href="/escanear" className="btn mt-5 w-full"><Icon name="scan" size={20} />Agregar mi primer equipo</Link>
+          <h2 className="mt-4 text-[26px] font-extrabold leading-tight tracking-tight">Tú dile a Porfa.</h2>
+          <p className="mt-2 text-sm text-muted">Pídele lo que necesites: ella escribe o llama por ti y tú das el OK.</p>
+          <Link href="/servicios/nuevo" className="btn mt-5 w-full"><Icon name="headset" size={20} />Pedirle algo a Porfa</Link>
+          <Link href="/escanear" className="btn btn-ghost mt-2 w-full"><Icon name="scan" size={20} />Agregar un equipo de mi casa</Link>
         </div>
         <ol className="g mt-3 flex flex-col gap-3 rounded-[26px] p-4">
-          {["Toma una foto de la placa de tu equipo", "Elige dónde está en tu casa", "Revisa y confirma los datos"].map((t, i) => (
+          {["Dile qué necesitas", "Porfa le escribe o le llama por ti", "Tú das el OK y queda agendado"].map((t, i) => (
             <li key={t} className="flex items-center gap-3"><span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-navy text-sm font-extrabold text-white">{i + 1}</span><span className="text-[15px] font-bold">{t}</span></li>
           ))}
         </ol>
@@ -75,12 +76,12 @@ export default function Inicio() {
       <Tutorial />
       {top}{pill}
       <div className="mt-5">
-        <h2 className="text-[32px] font-extrabold leading-[1.1] tracking-[-0.8px]">Cuida lo tuyo.</h2>
-        <p className="mt-1.5 text-sm text-muted">Tus equipos, tu inversión, tu tranquilidad.</p>
+        <h2 className="text-[32px] font-extrabold leading-[1.1] tracking-[-0.8px]">¿Qué te resuelvo?</h2>
+        <p className="mt-1.5 text-sm text-muted">Pídeselo a Porfa y ella se encarga.</p>
       </div>
       <div className="gd mt-[18px] flex h-[72px] items-center justify-between rounded-[30px] px-5">
-        <p className="flex items-baseline gap-2"><span className="text-[44px] font-extrabold leading-none tracking-[-1.5px]">{list.length}</span><span className="text-[15px] font-bold opacity-95">registrados</span></p>
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/20 px-2.5 py-1.5 text-xs font-bold"><Icon name="clock" size={13} stroke={2.4} />Valor: muy pronto</span>
+        <p className="flex items-baseline gap-2"><span className="text-[44px] font-extrabold leading-none tracking-[-1.5px]">{list.length}</span><span className="text-[15px] font-bold opacity-95">{list.length === 1 ? "equipo registrado" : "equipos registrados"}</span></p>
+        
       </div>
       <AyudaPorfa />
       {reading > 0 && (

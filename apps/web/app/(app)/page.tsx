@@ -2,9 +2,9 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 
 const puntos = [
-  { t: "Registra con una foto", d: "Escaneas la etiqueta, fotografías la placa y listo." },
-  { t: "Cuida lo que ya tienes", d: "Te recordamos mantenimientos y garantías a tiempo." },
-  { t: "Conserva su valor", d: "Todo queda en un expediente para cuando quieras vender." },
+  { t: "Pídelo en la app", d: "Dile qué necesitas, por texto o audio." },
+  { t: "Porfa se encarga", d: "Le escribe por WhatsApp o le llama al lugar por ti." },
+  { t: "Tú das el OK", d: "Te enseña la respuesta y queda agendado." },
 ];
 
 export default function Bienvenida() {

@@ -5,13 +5,12 @@ import { Icon } from "@/components/Icon";
 
 // Recorrido de bienvenida: se muestra solo la primera vez que alguien entra a Inicio y se puede volver a ver desde "Mi casa".
 const PASOS = [
-  { icono: "shield", titulo: "Bienvenido a Porfa", texto: "Aquí cuidas todos los equipos de tu casa en un solo lugar. Te lo mostramos en menos de un minuto." },
-  { icono: "camera", titulo: "Agrega un equipo con una foto", texto: "Toca el botón de la cámara y toma una foto de la placa del equipo, esa etiqueta con la marca y el modelo. Nosotros leemos los datos por ti." },
-  { icono: "pin", titulo: "Dile dónde está", texto: "Elige en qué parte de tu casa vive (sala, cocina…), revisa los datos y confirma. Listo: ya tiene su expediente." },
-  { icono: "headset", titulo: "Pide una cotización", texto: "Si algo falla, toca “Pedir” en Inicio, elige el equipo y cuéntanos qué pasa. Nosotros contactamos a los técnicos por ti, sin que llames a nadie." },
-  { icono: "check", titulo: "Compara y agenda la visita", texto: "Te mostramos precio y fecha de cada técnico. Eliges uno y agendamos la visita. Las cotizaciones se piden con créditos." },
-  { icono: "wrench", titulo: "¿Ya tienes un técnico?", texto: "Guárdalo en Mi casa, en “Mis técnicos de confianza”. Al pedir una cotización podrás elegirlo a él directo." },
-  { icono: "heart", titulo: "No olvides los mantenimientos", texto: "En Cuidado te recordamos cuándo toca darle servicio a cada equipo, para que duren más y valgan más." },
+  { icono: "shield", titulo: "Bienvenido a Porfa", texto: "Tú le dices qué necesitas y Porfa se encarga: le escribe por WhatsApp o le llama al lugar por ti. Te lo mostramos en menos de un minuto." },
+  { icono: "headset", titulo: "Pídele algo a Porfa", texto: "Toca “Pedir” en Inicio y cuéntanos qué necesitas. Porfa contacta a los negocios por ti, sin que llames a nadie." },
+  { icono: "check", titulo: "Compara y da tu OK", texto: "Te mostramos precio y fecha de cada opción. Tú escoges y Porfa agenda. Las cotizaciones se piden con créditos." },
+  { icono: "wrench", titulo: "¿Ya tienes un contacto de confianza?", texto: "Guárdalo en Mi casa, en “Mis técnicos de confianza”. Al pedir algo podrás elegirlo a él directo." },
+  { icono: "camera", titulo: "Equipos de tu casa (opcional)", texto: "Si quieres, toma una foto de la placa de un equipo y Porfa lee los datos por ti, para pedir ayuda con él más rápido." },
+  { icono: "heart", titulo: "No olvides los mantenimientos", texto: "En Cuidado te recordamos cuándo toca darle servicio a tus equipos." },
 ] as const;
 
 const clave = (id: string) => `ng_tutorial_${id}`;
