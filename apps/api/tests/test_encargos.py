@@ -25,7 +25,7 @@ def test_contactos_alta_pais_y_baja(pc):
     assert contacto(pc, pais="CO", telefono="300 123 4567", tipo="Doctor", nombre="Dr. Gómez").json()["telefono"] == "+573001234567"
     assert contacto(pc, telefono="123").status_code == 422
     lista = pc.get("/contactos").json()
-    assert len(lista["contactos"]) == 2 and len(lista["catalogo"]["citas"]) == 10 and set(lista["catalogo"]) == {"citas", "servicios", "planes", "compras", "empresas"}
+    assert len(lista["contactos"]) == 2 and len(lista["catalogo"]["citas"]) == 10 and set(lista["catalogo"]) == {"citas", "servicios", "planes", "empresas"}
     cid = r.json()["id"]
     assert pc.patch(f"/contactos/{cid}", json={"con_quien": "Con María"}).json()["con_quien"] == "Con María"
     assert pc.delete(f"/contactos/{cid}").status_code == 204

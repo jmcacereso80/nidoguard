@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 // Recorrido de bienvenida: se muestra solo la primera vez que alguien entra a Inicio y se puede volver a ver desde Mi cuenta.
 const PASOS = [
   { icono: "sparkle", titulo: "Bienvenido a Porfa", texto: "Tú le dices qué necesitas y Porfa se encarga: le escribe por WhatsApp o le llama al lugar por ti. Te lo mostramos en menos de un minuto." },
-  { icono: "list", titulo: "Cinco cosas que le puedes encargar", texto: "Una cita, resolver algo con una empresa, un servicio en casa, una compra o un plan. Están abajo en Inicio; o escríbele lo que necesitas en “Cuéntame qué necesitas”." },
+  { icono: "list", titulo: "Cuatro cosas que le puedes encargar", texto: "Una cita, resolver algo con una empresa, un servicio en casa o un plan. Están abajo en Inicio; o escríbele lo que necesitas en “Cuéntame qué necesitas”." },
   { icono: "user", titulo: "Tus contactos de confianza", texto: "Guarda a tu dentista, tu plomero o tu restaurante favorito (el ícono de arriba). Al pedir algo, Porfa les escribe primero a ellos. Si no tienes, ella te busca opciones." },
   { icono: "check", titulo: "Tú das el OK", texto: "Porfa pregunta precio y horarios, te enseña lo que le dijeron y tú escoges. No aparta ni se paga nada sin tu OK." },
   { icono: "calendar", titulo: "Todo en tu día", texto: "Lo que queda agendado aparece en “Tu día”, lo puedes agregar a tu calendario y te recordamos un día y una hora antes." },

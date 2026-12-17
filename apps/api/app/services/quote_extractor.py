@@ -117,7 +117,7 @@ def clean_excerpt(said: str | None, transcript: str, names: list[str], max_chars
 
 
 class RespuestaDraft(BaseModel):
-    """Lo que contesto un negocio a un encargo de Porfa (cita, servicio, compra, plan o empresa)."""
+    """Lo que contesto un negocio a un encargo de Porfa (cita, servicio, plan o empresa)."""
     resultado: Literal["respondio", "sin_info", "rechazo"] = "sin_info"  # sin_info: la charla no dio nada util todavia
     resumen: str = Field(default="", max_length=600)  # lo importante en una o dos frases, sin telefonos ni correos
     precio: str | None = Field(default=None, max_length=60)

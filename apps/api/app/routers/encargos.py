@@ -20,7 +20,7 @@ router = APIRouter(tags=["Porfa"])
 
 # ---- Contactos de confianza -------------------------------------------------
 class ContactoIn(BaseModel):
-    categoria: str = Field(pattern="^(citas|servicios|planes|compras|empresas)$")
+    categoria: str = Field(pattern="^(citas|servicios|planes|empresas)$")
     tipo: str = Field(min_length=2, max_length=60)
     nombre: str = Field(min_length=2, max_length=120)
     pais: str = Field(default="MX", pattern="^(MX|CO)$")
@@ -170,7 +170,7 @@ def guardar_preferencias(body: PreferenciaIn, user: User = Depends(current_user)
 
 # ---- Encargos ---------------------------------------------------------------------
 class EncargoIn(BaseModel):
-    tipo: str = Field(pattern="^(cita|servicio|plan|compra|empresa)$")
+    tipo: str = Field(pattern="^(cita|servicio|plan|empresa)$")
     subtipo: str | None = Field(default=None, max_length=60)
     que: str = Field(min_length=2, max_length=1000)
     familiar_id: uuid.UUID | None = None

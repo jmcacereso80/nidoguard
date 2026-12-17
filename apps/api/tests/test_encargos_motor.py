@@ -30,7 +30,7 @@ def listo(make_client, db, monkeypatch):
     s = get_settings()
     for k, v in dict(whatsapp_enabled=True, whatsapp_provider="fake", whatsapp_allowlist="", whatsapp_require_check=False, calls_window_enabled=False,
                      voice="retell", calls_enabled=True, calls_allowlist="", retell_api_key="k", retell_from_number="+5255000000",
-                     retell_agent_id_citas="agent_citas", retell_agent_id_compras="agent_compras", retell_agent_id_confirmar="agent_conf").items():
+                     retell_agent_id_citas="agent_citas", retell_agent_id_confirmar="agent_conf").items():
         monkeypatch.setattr(s, k, v)
     llamadas = []
     monkeypatch.setattr(retell.RetellCaller, "_post", lambda self, path, body: (llamadas.append(body), {"call_id": f"call_{len(llamadas)}"})[1])
@@ -39,7 +39,7 @@ def listo(make_client, db, monkeypatch):
 
 
 def pedir(c, tipo="cita", canal="whatsapp", **kw):
-    cid = c.post("/contactos", json={"categoria": {"cita": "citas", "compra": "compras"}[tipo], "tipo": "Dentista", "nombre": "Dra. Pérez", "telefono": "55 1234 5678", "canal": canal}).json()["id"]
+    cid = c.post("/contactos", json={"categoria": {"cita": "citas", "servicio": "servicios"}[tipo], "tipo": "Dentista", "nombre": "Dra. Pérez", "telefono": "55 1234 5678", "canal": canal}).json()["id"]
     r = c.post("/encargos", json={"tipo": tipo, "que": "limpieza dental", "modo": "contacto", "contacto_id": cid, "autorizo": True, "cuando_texto": "Esta semana", **kw})
     assert r.status_code == 201
     return r.json()["id"]
@@ -53,10 +53,10 @@ def enc(db, eid):
 def test_cada_caso_tiene_su_agente_y_comparten_lo_comun():
     assert set(ag.ROL_DE_TIPO.values()) | {"confirmar"} == set(ag.ROLES)
     guiones = {r: ag.guion(r) for r in ag.ROLES}
-    assert len(set(guiones.values())) == 6
+    assert len(set(guiones.values())) == 5
     for g in guiones.values():  # lo comun: dice que es asistente virtual y nunca da datos del cliente
         assert "asistente virtual" in g and "NUNCA des tarjetas" in g
-    assert "PEDIR UNA CITA" in guiones["citas"] and "PEDIR UNA CITA" not in guiones["compras"]
+    assert "PEDIR UNA CITA" in guiones["citas"] and "PEDIR UNA CITA" not in guiones["servicios"]
 
 
 def test_whatsapp_primera_vuelta_y_respuesta(listo, db):
@@ -131,7 +131,7 @@ def test_listas_permitidas_y_apagados_no_contactan(listo, db, monkeypatch):
 
 def test_que_porfa_busque_ensena_tres_y_la_persona_escoge(listo, db):
     c, llamadas = listo
-    r = c.post("/encargos", json={"tipo": "compra", "que": "croquetas de 15 kg", "modo": "busca", "autorizo": True})
+    r = c.post("/encargos", json={"tipo": "servicio", "que": "destapar el fregadero", "modo": "busca", "autorizo": True})
     eid = r.json()["id"]
     fuente = lambda q, ciudad: [{"title": f"Tienda {i}", "phone": f"55 1000 000{i}", "address": "Calle 1", "totalScore": 4.5} for i in range(5)]
     e = enc(db, eid)  # sin Apify en pruebas el arranque no encuentra nada: se vuelve a buscar con una fuente de prueba

@@ -1,16 +1,15 @@
 // Tipos y datos de Porfa: encargos, contactos de confianza, familia y preferencias.
-export type Tipo = "cita" | "servicio" | "plan" | "compra" | "empresa";
+export type Tipo = "cita" | "servicio" | "plan" | "empresa";
 export const TIPOS: { id: Tipo; nombre: string; icono: string; categoria: Categoria; titulo: string; pregunta: string; placeholder: string }[] = [
   { id: "cita", nombre: "Cita", icono: "calendar", categoria: "citas", titulo: "¿Qué cita necesitas?", pregunta: "¿Para qué?", placeholder: "Ej. limpieza dental, uñas con María…" },
   { id: "empresa", nombre: "Empresa", icono: "building", categoria: "empresas", titulo: "¿Qué hay que resolver?", pregunta: "Cuéntame qué pasó", placeholder: "Ej. me cobraron de más en el internet…" },
   { id: "servicio", nombre: "Servicio", icono: "wrench", categoria: "servicios", titulo: "¿Qué servicio necesitas?", pregunta: "¿Qué hay que hacer?", placeholder: "Ej. destapar el fregadero…" },
-  { id: "compra", nombre: "Compra", icono: "box", categoria: "compras", titulo: "¿Qué necesitas comprar?", pregunta: "¿Qué buscas?", placeholder: "Ej. croquetas de 15 kg…" },
   { id: "plan", nombre: "Plan", icono: "star", categoria: "planes", titulo: "¿Qué plan quieres armar?", pregunta: "¿Qué quieres hacer?", placeholder: "Ej. mesa para 6 el sábado…" },
 ];
-export type Categoria = "citas" | "servicios" | "planes" | "compras" | "empresas";
+export type Categoria = "citas" | "servicios" | "planes" | "empresas";
 export const CATEGORIAS: { id: Categoria; nombre: string }[] = [
   { id: "citas", nombre: "Citas" }, { id: "servicios", nombre: "Servicios" }, { id: "planes", nombre: "Planes" },
-  { id: "compras", nombre: "Compras" }, { id: "empresas", nombre: "Empresas" },
+  { id: "empresas", nombre: "Empresas" },
 ];
 export const tipoDe = (id: string) => TIPOS.find((t) => t.id === id) ?? TIPOS[0];
 

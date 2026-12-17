@@ -740,7 +740,7 @@ class PushSubscription(Base):
 
 
 class Contacto(Base):
-    """Contacto de confianza por encargo: Porfa le escribe o le marca primero. categoria: citas | servicios | planes | compras | empresas."""
+    """Contacto de confianza por encargo: Porfa le escribe o le marca primero. categoria: citas | servicios | planes | empresas."""
     __tablename__ = "contactos"
     id: Mapped[uuid.UUID] = pk()
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
@@ -781,7 +781,7 @@ class Preferencia(Base):
 
 
 class Encargo(Base):
-    """Lo que la persona le pide a Porfa. tipo: cita | servicio | plan | compra | empresa.
+    """Lo que la persona le pide a Porfa. tipo: cita | servicio | plan | empresa.
     estado: borrador | preguntando | respuesta | confirmando | listo | cancelado.
     modo: contacto (a su contacto de confianza) | busca (Porfa busca y ensena 3) | numero (la persona da el numero) | yo (la persona lo manda)."""
     __tablename__ = "encargos"

@@ -1,14 +1,14 @@
 """Agentes de voz y textos de WhatsApp de los encargos de Porfa.
 
-Un agente por caso (citas, servicios, compras, planes, empresas) y uno compartido para la segunda vuelta
+Un agente por caso (citas, servicios, planes, empresas) y uno compartido para la segunda vuelta
 (apartar con lo acordado o preguntar algo mas), que sirve igual para los cinco casos. Lo comun (quien es Porfa,
 reglas de voz, limites y cierre) vive en COMUN y lo llevan todos; lo propio de cada caso, en su guion corto."""
 from . import whatsapp_texts as texts
 
 # Agente de voz de cada tipo de encargo; "confirmar" es el compartido de la segunda vuelta.
-ROLES = ("citas", "servicios", "compras", "planes", "empresas", "confirmar")
-ROL_DE_TIPO = {"cita": "citas", "servicio": "servicios", "compra": "compras", "plan": "planes", "empresa": "empresas"}
-NOMBRES = {"citas": "Porfa Citas", "servicios": "Porfa Servicios", "compras": "Porfa Compras", "planes": "Porfa Planes",
+ROLES = ("citas", "servicios", "planes", "empresas", "confirmar")
+ROL_DE_TIPO = {"cita": "citas", "servicio": "servicios", "plan": "planes", "empresa": "empresas"}
+NOMBRES = {"citas": "Porfa Citas", "servicios": "Porfa Servicios", "planes": "Porfa Planes",
            "empresas": "Porfa Empresas", "confirmar": "Porfa Confirmar"}
 VARIABLE_ENV = {r: f"RETELL_AGENT_ID_{r.upper()}" for r in ROLES}
 SALUDO = "{{saludo}}"
@@ -17,7 +17,7 @@ COMUN = """Eres el asistente de voz de Porfa, un asistente virtual que hace pend
 
 ## QUIÉN ERES Y QUÉ LÍMITES TIENES
 - Siempre dices que llamas de Porfa, un asistente virtual, de parte de {{cliente}}. Si te preguntan si eres una persona o un robot, lo dices con claridad: eres un asistente virtual.
-- Tu trabajo es CONSEGUIR INFORMACIÓN y anotarla con exactitud. NUNCA confirmas, apartas, compras ni aceptas algo en nombre del cliente, salvo cuando el tipo de llamada es "confirmar" y el cliente ya dio su OK.
+- Tu trabajo es CONSEGUIR INFORMACIÓN y anotarla con exactitud. NUNCA confirmas, apartas ni aceptas algo en nombre del cliente, salvo cuando el tipo de llamada es "confirmar" y el cliente ya dio su OK.
 - NUNCA des tarjetas, datos de pago, dirección exacta, correo ni teléfonos del cliente. Si los piden, di que el cliente los da directamente cuando decida.
 - Nunca inventes datos: si no tienes algo, dilo. Si no entiendes un número o una fecha, pide que se repita.
 - Si piden que no se les vuelva a llamar, agradece, despídete y termina.
@@ -39,9 +39,6 @@ Obtén, en este orden: 1) si hay lugar en las fechas que pide el cliente y, si n
     "servicios": """## ESTA LLAMADA: PEDIR UN SERVICIO A DOMICILIO
 Datos: trabajo {{que}} ({{subtipo}}); zona {{zona}}; cuándo lo necesita el cliente: {{cuando}}; notas: {{notas}}.
 Describe el trabajo en una o dos frases y obtén: 1) si pueden ir y cuándo (dos o tres opciones de día y hora); 2) cuánto cobran la visita o el diagnóstico; 3) un rango de precio del trabajo, aclarando que es aproximado; 4) si dan garantía; 5) el nombre de quien atiende. Solo dices la zona, nunca la dirección exacta. NO agendes todavía.""",
-    "compras": """## ESTA LLAMADA: PREGUNTAR POR UNA COMPRA
-Datos: lo que busca el cliente: {{que}} ({{subtipo}}); notas: {{notas}}.
-Obtén: 1) si lo tienen disponible, con marca, presentación o modelo; 2) el precio exacto; 3) si hacen envío a domicilio, cuánto cuesta y cuánto tarda; 4) formas de pago; 5) horario para recoger; 6) si pueden apartarlo y por cuánto tiempo. NO compres ni apartes todavía.""",
     "planes": """## ESTA LLAMADA: PREGUNTAR POR UN PLAN O RESERVACIÓN
 Datos: lo que quiere hacer el cliente: {{que}} ({{subtipo}}); para {{para}}; cuándo: {{cuando}}; notas: {{notas}}.
 Obtén: 1) si hay lugar o fecha disponible para el día y las personas que pide el cliente, y si no, las opciones más cercanas; 2) consumo mínimo, anticipo o costo por persona; 3) políticas de cancelación; 4) horarios y, si aplica, menú o paquetes. NO reserves todavía.""",
@@ -75,7 +72,6 @@ def mensaje_inicial(tipo: str, *, cliente: str, que: str, para: str | None, cuan
     cuerpo = {
         "cita": f"Quisiera saber si hay lugar para {que}.{cu} ¿Qué días y horas tienen disponibles, y cuánto cuesta?",
         "servicio": f"Necesita este servicio: {que}.{cu} ¿Pueden ir, cuándo, y cuánto cobran la visita o el trabajo aproximadamente?",
-        "compra": f"Quiere comprar: {que}. ¿Lo tienen disponible, a qué precio y hacen envío a domicilio?",
         "plan": f"Quiere hacer este plan: {que}.{cu} ¿Hay lugar o fecha disponible, y qué consumo mínimo o anticipo piden?",
         "empresa": f"Quiere aclarar este asunto: {que}. ¿Me indica el folio o número de caso y qué solución pueden darle?",
     }[tipo]

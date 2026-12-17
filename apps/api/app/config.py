@@ -57,7 +57,6 @@ class Settings(BaseSettings):
     # Agentes de los encargos de Porfa: uno por caso, mas uno compartido para confirmar o preguntar algo mas (se crean con admin.agentes crear-encargo)
     retell_agent_id_citas: str = ""
     retell_agent_id_servicios: str = ""
-    retell_agent_id_compras: str = ""
     retell_agent_id_planes: str = ""
     retell_agent_id_empresas: str = ""
     retell_agent_id_confirmar: str = ""

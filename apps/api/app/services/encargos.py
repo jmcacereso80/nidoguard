@@ -5,8 +5,8 @@ from urllib.parse import quote
 
 from .providers import to_e164_mx
 
-TIPOS_ENCARGO = ("cita", "servicio", "plan", "compra", "empresa")
-CATEGORIA_DE = {"cita": "citas", "servicio": "servicios", "plan": "planes", "compra": "compras", "empresa": "empresas"}
+TIPOS_ENCARGO = ("cita", "servicio", "plan", "empresa")
+CATEGORIA_DE = {"cita": "citas", "servicio": "servicios", "plan": "planes", "empresa": "empresas"}
 
 # Los 10 tipos de cada categoria (la persona puede agregar los suyos con "+ Otro tipo").
 CATALOGO = {
@@ -16,8 +16,6 @@ CATALOGO = {
                   "Jardinero", "Fumigación", "Técnico de aparatos", "Fletes y mudanzas"],
     "planes": ["Restaurantes", "Bares", "Cafeterías", "Salón de fiestas", "Pastelería", "Taquiza o banquete",
                "Cine y teatro", "Conciertos y eventos", "Hoteles", "Actividades con niños"],
-    "compras": ["Súper", "Farmacia", "Croquetas y mascota", "Ferretería", "Papelería", "Electrónica",
-                "Ropa y zapatos", "Hogar y muebles", "Flores", "Regalos"],
     "empresas": ["Internet y cable", "Celular", "Luz", "Gas", "Agua", "Banco", "Tarjetas de crédito", "Seguros",
                  "Paquetería", "Tiendas en línea"],
 }
@@ -38,7 +36,7 @@ def telefono(pais: str, raw: str) -> str | None:
 
 
 def titulo(tipo: str, que: str) -> str:
-    base = {"cita": "Cita", "servicio": "Servicio", "plan": "Plan", "compra": "Compra", "empresa": "Empresa"}[tipo]
+    base = {"cita": "Cita", "servicio": "Servicio", "plan": "Plan", "empresa": "Empresa"}[tipo]
     q = (que or "").strip().split("\n")[0]
     return f"{base}: {q[:60]}" if q else base
 
