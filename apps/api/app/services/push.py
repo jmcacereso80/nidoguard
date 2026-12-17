@@ -30,6 +30,8 @@ MESSAGES = {
     "cotizaciones_listas": lambda c: (f"Ya tienes {_n(c.get('n'), 'cotización', 'cotizaciones')}", f"Para {_equipo(c)}. Compáralas y elige.", f"/servicios/{c.get('rid')}"),
     "visita_confirmada": lambda c: ("Visita confirmada", f"El técnico confirmó la visita para {_equipo(c)}.", f"/servicios/{c.get('rid')}"),
     "recordatorio_visita": lambda c: ("Tu visita es pronto", f"Que alguien pueda recibir al técnico de {_equipo(c)}.", f"/servicios/{c.get('rid')}"),
+    "encargo_respuesta": lambda c: ("Ya me contestaron", f"{c.get('titulo', 'Tu encargo')}: entra y dime qué hacemos.", f"/encargo/{c.get('id')}"),
+    "encargo_listo": lambda c: ("Listo, quedó agendado", f"{c.get('titulo', 'Tu encargo')}", f"/encargo/{c.get('id')}"),
     "garantia_por_vencer": lambda c: (f"La garantía de {_equipo(c)} vence pronto", "Si tiene algún detalle, reclámala antes.", f"/equipos/{c.get('asset_id')}"),
 }
 

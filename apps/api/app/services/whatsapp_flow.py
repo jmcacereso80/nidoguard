@@ -145,6 +145,10 @@ def handle_inbound(db: Session, inc: Incoming, extractor: Extractor, voice: Voic
     now = now or _now()
     if inc.id and db.scalar(select(WhatsappMessage.id).where(WhatsappMessage.external_id == inc.id)):
         return "repetido"
+    from . import encargos_motor
+    r = encargos_motor.handle_whatsapp(db, inc, extractor, now)
+    if r:
+        return f"encargo_{r}"
     provs = list(db.scalars(select(ServiceProvider).where(ServiceProvider.whatsapp_e164 == inc.number)))
     if not provs:
         return "desconocido"  # no se guarda ni se contesta: no es un tecnico nuestro

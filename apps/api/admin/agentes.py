@@ -152,10 +152,59 @@ def crear_agente(rol: str, aplicar: bool):
     print(f"Listo. Pon en el .env: {var}={nag.json()['agent_id']}  (no es una llave). Luego corre `ajustar --aplicar`.")
 
 
+def crear_agentes_encargo(aplicar: bool, solo: str | None = None) -> dict[str, str]:
+    """Crea (o actualiza el guion de) los agentes de los encargos de Porfa: uno por caso y el compartido de la segunda vuelta.
+    Toman modelo y voz del cotizador; cada uno lleva SU guion y su saludo. Imprime las lineas RETELL_AGENT_ID_* para el .env (no son llaves)."""
+    from app.services import encargos_agentes as ea
+    s = get_settings()
+    if not s.retell_api_key or not s.retell_agent_id:
+        raise SystemExit("Falta RETELL_API_KEY o RETELL_AGENT_ID en el .env.")
+    h = {"Authorization": f"Bearer {s.retell_api_key}"}
+    base = httpx.get(f"{API}/get-agent/{s.retell_agent_id}", headers=h, timeout=20); base.raise_for_status(); base = base.json()
+    eng = base.get("response_engine") or {}
+    if eng.get("type") != "retell-llm":
+        raise SystemExit("El cotizador no usa Retell LLM: crea los agentes a mano con los guiones de app/services/encargos_agentes.py.")
+    llm = httpx.get(f"{API}/get-retell-llm/{eng['llm_id']}", headers=h, timeout=20); llm.raise_for_status(); llm = llm.json()
+    copia = {k: llm[k] for k in COPIA_LLM if llm.get(k) is not None and k != "general_prompt"}
+    copia.pop("states", None); copia.pop("starting_state", None)
+    salida: dict[str, str] = {}
+    for rol in ea.ROLES:
+        if solo and rol != solo:
+            continue
+        actual = getattr(s, f"retell_agent_id_{rol}", "")
+        guion = ea.guion(rol)
+        if actual:  # ya existe: solo se actualiza su guion y su saludo
+            print(f"{ea.NOMBRES[rol]}: ya existe ({actual[:10]}…); {'actualizo' if aplicar else 'actualizaría'} su guion ({len(guion)} caracteres).")
+            if aplicar:
+                a = httpx.get(f"{API}/get-agent/{actual}", headers=h, timeout=20); a.raise_for_status()
+                lid = (a.json().get("response_engine") or {}).get("llm_id")
+                httpx.patch(f"{API}/update-retell-llm/{lid}", json={"general_prompt": guion, "begin_message": ea.SALUDO}, headers=h, timeout=30).raise_for_status()
+            salida[rol] = actual
+            continue
+        print(f"{ea.NOMBRES[rol]}: {'creo' if aplicar else 'crearía'} agente nuevo, guion de {len(guion)} caracteres, saludo {ea.SALUDO!r}.")
+        if not aplicar:
+            continue
+        body_llm = {k: v for k, v in copia.items() if v is not None}
+        nllm = httpx.post(f"{API}/create-retell-llm", json={**body_llm, "general_prompt": guion, "begin_message": ea.SALUDO}, headers=h, timeout=30)
+        nllm.raise_for_status()
+        body = {**{k: base[k] for k in COPIA_AGENTE if base.get(k) is not None}, **AJUSTES, "agent_name": ea.NOMBRES[rol],
+                "response_engine": {"type": "retell-llm", "llm_id": nllm.json()["llm_id"]}}
+        nag = httpx.post(f"{API}/create-agent", json=body, headers=h, timeout=30)
+        nag.raise_for_status()
+        salida[rol] = nag.json()["agent_id"]
+        print(f"  {ea.VARIABLE_ENV[rol]}={salida[rol]}")
+    if not aplicar:
+        print("\nNo cambié nada. Corre `crear-encargos --aplicar`.")
+    return salida
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("cmd", choices=["ajustar", "crear-cita", "crear-cancelacion", "crear-agenda"]); ap.add_argument("--aplicar", action="store_true")
+    ap = argparse.ArgumentParser(); ap.add_argument("cmd", choices=["ajustar", "crear-cita", "crear-cancelacion", "crear-agenda", "crear-encargos"]); ap.add_argument("--aplicar", action="store_true")
     ap.add_argument("--solo", choices=["cita"], help="toca solo el guion del agente de agenda (RETELL_AGENT_ID_AGENDA); los demas agentes quedan como estan")
     a = ap.parse_args()
+    if a.cmd == "crear-encargos":
+        crear_agentes_encargo(a.aplicar)
+        return
     if a.cmd in ("crear-cita", "crear-agenda"):
         return crear_agente("cita", a.aplicar)
     if a.cmd == "crear-cancelacion":

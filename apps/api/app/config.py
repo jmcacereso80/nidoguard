@@ -54,6 +54,13 @@ class Settings(BaseSettings):
     retell_agent_id_fabricante: str = ""  # agente para el centro de atencion del fabricante (opcional: usa el cotizador si falta)
     retell_from_number: str = ""  # numero E.164 desde el que se llama
     retell_agent_id_cancelar: str = ""  # agente que avisa una cancelacion (usa el de agenda o el cotizador si falta)
+    # Agentes de los encargos de Porfa: uno por caso, mas uno compartido para confirmar o preguntar algo mas (se crean con admin.agentes crear-encargo)
+    retell_agent_id_citas: str = ""
+    retell_agent_id_servicios: str = ""
+    retell_agent_id_compras: str = ""
+    retell_agent_id_planes: str = ""
+    retell_agent_id_empresas: str = ""
+    retell_agent_id_confirmar: str = ""
     retell_agent_id_agenda: str = ""  # agente que agenda la visita y hace el recordatorio (usa el cotizador si falta)
     calls_window_enabled: bool = False  # PRUEBAS: 24 horas. ANTES DE PRODUCCION poner True (lunes a viernes 9:00-19:00, sabado 9:00-17:00, domingo 9:00-14:00, hora de Mexico)
     calls_window_start: int = 9

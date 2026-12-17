@@ -294,6 +294,8 @@ def tick(db: Session, voice: VoiceCaller) -> dict:
         settle(db, req, voice)
         n["busquedas"] += req.status == "buscando"
     n["recordatorios"] = send_reminders(db, voice, now)
+    from . import encargos_motor
+    n["encargos"] = encargos_motor.tick(db)
     from . import verification
     n["verificaciones_vencidas"] = verification.expire_stale(db, now)
     if _is_real(voice):
@@ -523,6 +525,11 @@ def _no_answer(db: Session, call: ServiceCall, req: ServiceRequest, now: datetim
 def handle_event(db: Session, payload: dict, extractor: Extractor, voice: VoiceCaller) -> str:
     """Devuelve qué se hizo (para el log y las pruebas). Es idempotente: una llamada ya cerrada no se vuelve a procesar."""
     event, data = payload.get("event"), payload.get("call") or {}
+    from . import encargos_motor
+    r = encargos_motor.handle_call(db, payload, extractor)
+    if r:
+        db.commit()
+        return f"encargo_{r}"
     call = _find_call(db, data)
     if not call:
         return "desconocida"

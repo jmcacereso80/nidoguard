@@ -1,8 +1,9 @@
 """Porfa: encargos, contactos de confianza, familia y preferencias. Lo que hoy no hace un agente lo ve y lo resuelve una persona del equipo (bandeja del operador)."""
+import logging
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,7 +12,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..models import Contacto, Encargo, Familiar, Organization, Preferencia, Property, User
 from ..security import current_org, current_user
-from ..services import encargos as svc
+from ..services import encargos as svc, encargos_motor
 from .calendar import build_ics
 
 router = APIRouter(tags=["Porfa"])
@@ -193,8 +194,24 @@ def _encargo(db: Session, e: Encargo) -> dict:
             "creado": e.created_at.isoformat() if e.created_at else None}
 
 
+def _arrancar(bind, encargo_id) -> None:
+    """Despues del OK, empieza al momento (no espera al siguiente minuto del tick). Con su propia sesion: la de la peticion ya se cerro."""
+    from ..services import encargos_motor, whatsapp as wa
+    try:
+        with Session(bind=bind) as s:
+            e = s.get(Encargo, encargo_id)
+            if e is not None:
+                encargos_motor.tick_uno(s, e)
+                s.commit()
+                if wa.enabled():
+                    wa.flush(s)
+                    s.commit()
+    except Exception:
+        logging.getLogger("porfa.encargos").exception("No se pudo arrancar el encargo %s", encargo_id)
+
+
 @router.post("/encargos", status_code=201)
-def crear_encargo(body: EncargoIn, user: User = Depends(current_user), org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+def crear_encargo(body: EncargoIn, bg: BackgroundTasks, user: User = Depends(current_user), org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     contacto = None
     if body.contacto_id:
         contacto = _propio(db, Contacto, org, body.contacto_id)
@@ -217,6 +234,8 @@ def crear_encargo(body: EncargoIn, user: User = Depends(current_user), org: Orga
     if body.autorizo and body.modo != "yo":
         e.estado, e.mandato_at = "preguntando", datetime.now(timezone.utc)
     db.add(e); db.commit()
+    if e.estado == "preguntando":
+        bg.add_task(_arrancar, db.get_bind(), e.id)
     return _encargo(db, e)
 
 
@@ -248,17 +267,44 @@ class SiguienteIn(BaseModel):
 
 
 @router.post("/encargos/{encargo_id}/siguiente")
-def siguiente_paso(encargo_id: uuid.UUID, body: SiguienteIn, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+def siguiente_paso(encargo_id: uuid.UUID, body: SiguienteIn, bg: BackgroundTasks, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     """Despues de una respuesta, la persona escoge: apartar con esos datos, preguntar algo mas, comparar con otro lugar o guardarlo."""
     e = _propio(db, Encargo, org, encargo_id)
     if e.estado != "respuesta" or not e.vueltas:
         raise HTTPException(409, "Este encargo no está esperando tu respuesta.")
     v = dict(e.vueltas[-1]); v["siguiente"] = {"accion": body.accion, "nota": body.nota}
     e.vueltas = [*e.vueltas[:-1], v]
-    e.estado = "listo" if body.accion == "guardar" else "confirmando"
     if body.accion == "guardar":
+        e.estado = "listo"
         e.resultado = {"titulo": svc.titulo(e.tipo, e.que), "lugar": e.destino_nombre, "folio": None, "guardado": True}
+    elif body.accion == "comparar":  # otro lugar cerca: Porfa busca de nuevo sin repetir los que ya ensenó
+        e.estado, e.modo = "preguntando", "busca"
+        encargos_motor.reiniciar(e)
+    else:
+        e.estado = "confirmando"
+        encargos_motor.reiniciar(e)
     db.commit()
+    if e.estado in ("preguntando", "confirmando"):
+        bg.add_task(_arrancar, db.get_bind(), e.id)
+    return _encargo(db, e)
+
+
+class ElegirIn(BaseModel):
+    indice: int = Field(ge=0, le=9)
+
+
+@router.post("/encargos/{encargo_id}/elegir")
+def elegir_opcion(encargo_id: uuid.UUID, body: ElegirIn, bg: BackgroundTasks, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """De las opciones que busco Porfa, la persona escoge a quien le pregunta."""
+    e = _propio(db, Encargo, org, encargo_id)
+    if e.estado != "respuesta" or not (e.vueltas and e.vueltas[-1].get("opciones")):
+        raise HTTPException(409, "Este encargo no tiene opciones para escoger.")
+    try:
+        encargos_motor.elegir(e, body.indice)
+    except ValueError as x:
+        raise HTTPException(422, str(x))
+    db.commit()
+    bg.add_task(_arrancar, db.get_bind(), e.id)
     return _encargo(db, e)
 
 

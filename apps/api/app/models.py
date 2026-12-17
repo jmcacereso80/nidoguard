@@ -806,5 +806,11 @@ class Encargo(Base):
     mandato_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # cuando la persona dio el OK
     creditos: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     nota_operador: Mapped[str | None] = mapped_column(Text)
+    charla: Mapped[str | None] = mapped_column(Text)  # lo que se ha dicho con el negocio en esta vuelta (WhatsApp o llamada)
+    sin_leer: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # llego algo del negocio que aun no se interpreta
+    canal: Mapped[str | None] = mapped_column(String(10))  # whatsapp | llamada: por donde se esta hablando ahora
+    intentos: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    contactado_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retell_call_id: Mapped[str | None] = mapped_column(String(80), index=True)
     created_at: Mapped[datetime] = now()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

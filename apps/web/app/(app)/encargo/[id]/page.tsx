@@ -30,8 +30,10 @@ export default function EncargoPantalla() {
   const msg = useQuery({ queryKey: ["mensaje", id], queryFn: () => api<{ texto: string; enlace: string }>(`/encargos/${id}/mensaje`), enabled: e?.modo === "yo" });
   const refrescar = () => { qc.invalidateQueries({ queryKey: ["encargo", id] }); qc.invalidateQueries({ queryKey: ["hoy"] }); };
   const fallo = (x: unknown) => setError(x instanceof ApiError ? x.message : "Algo salió mal. Inténtalo de nuevo.");
-  const siguiente = useMutation({ mutationFn: (accion: string) => api(`/encargos/${id}/siguiente`, { method: "POST", body: JSON.stringify({ accion, nota: nota.trim() || null }) }), onSuccess: refrescar, onError: fallo });
+  const siguiente = useMutation({ mutationFn: (accion: string) => api(`/encargos/${id}/siguiente`, { method: "POST", body: JSON.stringify({ accion, nota: (accion === "apartar" ? horario : nota.trim()) || null }) }), onSuccess: refrescar, onError: fallo });
   const cancelar = useMutation({ mutationFn: () => api(`/encargos/${id}/cancelar`, { method: "POST" }), onSuccess: refrescar, onError: fallo });
+  const [horario, setHorario] = useState<string | null>(null);
+  const elegir = useMutation({ mutationFn: (indice: number) => api(`/encargos/${id}/elegir`, { method: "POST", body: JSON.stringify({ indice }) }), onSuccess: refrescar, onError: fallo });
   const ya = useMutation({ mutationFn: () => api(`/encargos/${id}/ya-contestaron`, { method: "POST", body: JSON.stringify({ texto: contestaron }) }), onSuccess: refrescar, onError: fallo });
 
   async function calendario() {
@@ -74,11 +76,14 @@ export default function EncargoPantalla() {
         <p className="text-[17px] font-bold leading-snug">{v.resumen}</p>
         {v.precio && <p className="mt-2 text-[28px] font-bold">{v.precio}</p>}
         {!!v.incluye.length && <ul className="mt-2 list-disc pl-5 text-[15px]">{v.incluye.map((x) => <li key={x}>{x}</li>)}</ul>}
-        {!!v.horarios.length && <div className="mt-3 flex flex-wrap gap-2">{v.horarios.map((h) => <span key={h} className="rounded-full bg-white px-3 py-1.5 text-[14px] font-bold">{h}</span>)}</div>}
+        {!!v.horarios.length && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Escoge un horario">{v.horarios.map((h) => <button key={h} type="button" aria-pressed={horario === h} onClick={() => setHorario(horario === h ? null : h)} className={`rounded-full px-3 py-2 text-[14px] font-bold ${horario === h ? "bg-[#2B4BF2] text-white" : "bg-white"}`}>{h}</button>)}</div>}
+        {!!v.opciones?.length && <ul className="mt-3 flex flex-col gap-2">{v.opciones.map((o, i) => <li key={o.telefono} className="rounded-2xl bg-white p-3"><p className="text-[16px] font-bold">{o.nombre}{o.calificacion ? ` · ${o.calificacion}★` : ""}</p><p className="text-[13px] text-[#4A5B73]">{o.direccion}</p><button disabled={elegir.isPending} onClick={() => elegir.mutate(i)} className="mt-2 h-10 rounded-full bg-[#2B4BF2] px-4 text-[14px] font-bold text-white">Preguntarle a este</button></li>)}</ul>}
         {v.condiciones && <p className="mt-3 text-[14px]">{v.condiciones}</p>}
       </section>
       {v.transcripcion && <details className={`${tarjeta} mt-3 px-4 py-3`}><summary className="cursor-pointer text-[15px] font-bold">Ver lo que dijeron completo</summary><p className="mt-2 whitespace-pre-wrap text-[14px] text-[#4A5B73]">{v.transcripcion}</p></details>}
+      {!v.opciones?.length && <>
       <h2 className="mb-2 mt-6 text-[22px] font-bold">¿Qué hacemos?</h2>
+      {!!v.horarios.length && !horario && <p className="mb-2 text-[13px] text-[#4A5B73]">Si vas a apartar, escoge arriba el horario.</p>}
       <div className="flex flex-col gap-2">
         {SIGUIENTE.map((s) => (
           <button key={s.id} disabled={siguiente.isPending} onClick={() => (s.id === "preguntar" && !preguntando ? setPreguntando(true) : siguiente.mutate(s.id))} className={`${tarjeta} px-4 py-3 text-left`}>
@@ -86,7 +91,8 @@ export default function EncargoPantalla() {
           </button>
         ))}
       </div>
-      {preguntando && <textarea aria-label="Qué quieres preguntar" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="¿Qué quieres que les pregunte?" value={nota} onChange={(x) => setNota(x.target.value)} />}
+      </>}
+      {preguntando && !v.opciones?.length && <textarea aria-label="Qué quieres preguntar" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="¿Qué quieres que les pregunte?" value={nota} onChange={(x) => setNota(x.target.value)} />}
       <Aviso texto={error} />
     </Pantalla>
   );
