@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Pantalla, tarjeta } from "@/components/porfa/ui";
 import { Me, useApi } from "@/lib/api";
-import { Preferencias } from "@/lib/porfa";
+import { Familiar, Preferencias } from "@/lib/porfa";
 
 const TOPES = [300, 500, 800, 1500, 3000];
 
@@ -26,6 +26,7 @@ export default function CuentaPantalla() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me") });
   const prefs = useQuery({ queryKey: ["prefs"], queryFn: () => api<Preferencias>("/preferencias") });
   const guardar = useMutation({ mutationFn: (p: Partial<Preferencias>) => api("/preferencias", { method: "PUT", body: JSON.stringify(p) }), onSuccess: () => qc.invalidateQueries({ queryKey: ["prefs"] }) });
+  const familia = useQuery({ queryKey: ["familia"], queryFn: () => api<Familiar[]>("/familia") });
   const p = prefs.data;
   const interruptor = (k: "recordar_dia_antes" | "recordar_hora_antes", t: string) => (
     <button role="switch" aria-checked={!!p?.[k]} onClick={() => guardar.mutate({ [k]: !p?.[k] })} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
@@ -47,7 +48,6 @@ export default function CuentaPantalla() {
       <h2 className="mb-2 mt-6 text-[20px] font-bold">Te pregunto antes de gastar más de</h2>
       <div className="flex flex-wrap gap-2">{TOPES.map((t) => <button key={t} aria-pressed={p?.tope_gasto === t} onClick={() => guardar.mutate({ tope_gasto: t })} className={`h-11 rounded-full px-4 text-[15px] font-bold ${p?.tope_gasto === t ? "bg-[#12263F] text-[#F5F7FC]" : "bg-[#E7EEF6]"}`}>${t.toLocaleString("es-MX")}</button>)}</div>
       <div className={`${tarjeta} mt-6 divide-y divide-[#12263F]/8`}>
-        <Fila href="/familia" icono="heart" titulo="Tu familia" sub="Personas y mascotas" />
         <Fila href="/contactos" icono="user" titulo="Contactos de confianza" />
         <Fila href="/plan" icono="star" titulo="Mi plan" />
         <Fila href="/saldo" icono="wallet" titulo="Mis créditos" />

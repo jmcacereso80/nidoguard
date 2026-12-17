@@ -36,18 +36,26 @@ export default function FamiliaPantalla() {
   );
   return (
     <Pantalla titulo="Tu familia" atras="/cuenta">
-      <p className="-mt-2 text-[15px] text-[#4A5B73]">Personas y mascotas para quienes pides cosas.</p>
-      <ul className="mt-4 flex flex-col gap-2">
-        {(q.data ?? []).map((f) => (
-          <li key={f.id} className={`${tarjeta} flex items-center gap-3 px-4 py-3`}>
-            <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[#E7EEF6]"><Icon name={f.clase === "mascota" ? "heart" : "user"} size={20} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">{f.nombre}</span><span className="block truncate text-[13px] text-[#4A5B73]">{[f.detalle, f.raza, f.edad].filter(Boolean).join(" · ")}</span></span>
-            <button aria-label={`Quitar a ${f.nombre}`} className="p-2 text-[#4A5B73]" onClick={() => quitar.mutate(f.id)}><Icon name="x" size={18} /></button>
-          </li>
-        ))}
-        {q.isSuccess && !q.data.length && <li className="text-[15px] text-[#4A5B73]">Todavía no hay nadie. Agrégalos para pedir cosas para ellos.</li>}
-      </ul>
-      <button className={`${boton} mt-auto`} onClick={() => setB({ clase: "persona", nombre: "", detalle: "", raza: "", edad: "", notas: "" })}><Icon name="plus" size={20} />Agregar</button>
+      <p className="-mt-2 text-[15px] text-[#4A5B73]">Así entiendo “la cita de Sofi” o “el baño de Luna” sin que me expliques.</p>
+      {(["persona", "mascota"] as const).map((clase) => {
+        const lista = (q.data ?? []).filter((f) => f.clase === clase);
+        return (
+          <section key={clase} aria-label={clase === "persona" ? "Personas" : "Mascotas"}>
+            <h2 className="mb-2 mt-6 text-[20px] font-bold">{clase === "persona" ? "Personas" : "Mascotas"}</h2>
+            <ul className="flex flex-col gap-2">
+              {lista.map((f) => (
+                <li key={f.id} className={`${tarjeta} flex items-center gap-3 px-4 py-3`}>
+                  <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[#E7EEF6]"><Icon name={f.clase === "mascota" ? "heart" : "user"} size={20} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">{f.nombre}</span><span className="block truncate text-[13px] text-[#4A5B73]">{[f.detalle, f.raza, f.edad, f.notas].filter(Boolean).join(" · ")}</span></span>
+                  <button aria-label={`Quitar a ${f.nombre}`} className="p-2 text-[#4A5B73]" onClick={() => quitar.mutate(f.id)}><Icon name="x" size={18} /></button>
+                </li>
+              ))}
+            </ul>
+            <button className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#E7EEF6] text-[15px] font-bold" onClick={() => setB({ clase, nombre: "", detalle: "", raza: "", edad: "", notas: "" })}><Icon name="plus" size={18} />{clase === "persona" ? "Agregar persona" : "Agregar mascota"}</button>
+          </section>
+        );
+      })}
+      <p className="mt-6 text-[13px] text-[#4A5B73]">Solo comparto lo necesario para cada encargo, por ejemplo el nombre de Luna con la estética. Puedes borrar a quien quieras.</p>
     </Pantalla>
   );
 }

@@ -6,7 +6,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Error as Aviso, Etiqueta, Opcion, Pantalla, Pildora, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
 import { ApiError, Me, useApi } from "@/lib/api";
-import { CUANDO, Contactos, Encargo, Familiar, Preferencias, TIPOS, Tipo } from "@/lib/porfa";
+import { CATEGORIAS, CUANDO, Categoria, Contacto, Contactos, Encargo, Familiar, Preferencias, TIPOS, Tipo } from "@/lib/porfa";
+
+type Otra = { categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: "whatsapp" | "llamada"; con_quien: string; notas: string };
 
 type Destino = { modo: "contacto" | "busca" | "numero"; contactoId?: string; nombre?: string; telefono?: string };
 
@@ -32,6 +34,7 @@ function Pedir() {
   const [cuando, setCuando] = useState("Lo antes posible");
   const [direccion, setDireccion] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [otra, setOtra] = useState<Otra | null>(null);
   useEffect(() => { if (prefs.data) setRapido(prefs.data.forma_pedir === "rapido"); }, [prefs.data]);
 
   const tipos = contactos.data?.catalogo[def.categoria] ?? [];
@@ -39,14 +42,22 @@ function Pedir() {
   const sugeridos = delTipo.filter((c) => !subtipo || c.tipo === subtipo);
   // Si ya tiene un contacto de confianza de ese tipo, queda escogido.
   useEffect(() => { if (!destino && subtipo && sugeridos.length) setDestino({ modo: "contacto", contactoId: sugeridos[0].id }); }, [subtipo]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const contacto = delTipo.find((c) => c.id === destino?.contactoId);
+  const contacto = (contactos.data?.contactos ?? []).find((c) => c.id === destino?.contactoId);
+  const lista = contacto && !delTipo.some((c) => c.id === contacto.id) ? [...delTipo, contacto] : delTipo;  // un contacto nuevo de otra categoria tambien se ve
   const lineaDestino = !destino ? "Escoge a quién le escribo" : destino.modo === "busca" ? "Porfa va a buscar y te enseña 3 opciones antes de contactar a nadie" :
     destino.modo === "numero" ? `Porfa le va a escribir a: ${destino.nombre || "ese número"} por WhatsApp` : `Porfa le va a escribir a: ${contacto?.nombre} por ${contacto?.canal === "llamada" ? "llamada" : "WhatsApp"}`;
   const familiar = (familia.data ?? []).find((f) => f.id === para);
-  const pasos = ["que", ...(familia.data?.length && (def.id === "cita" || def.id === "servicio") ? ["para"] : []), "quien", "cuando"];
+  const conPara = def.id === "cita" || def.id === "servicio";
+  const pasos = ["que", "quien", "cuando"];  // 3 pasos como en el lienzo; "¿Para quién?" va dentro del primero
   const actual = pasos[paso];
   const listoQue = que.trim().length >= 2 || !!subtipo;
   const puede = actual === "que" ? listoQue : actual === "quien" ? !!destino && (destino.modo !== "numero" || (destino.telefono ?? "").replace(/\D/g, "").length >= 10) : true;
+
+  const guardarOtra = useMutation({
+    mutationFn: (x: Otra) => api<Contacto>("/contactos", { method: "POST", body: JSON.stringify({ ...x, con_quien: x.con_quien || null, notas: x.notas || null }) }),
+    onSuccess: (c) => { qc.invalidateQueries({ queryKey: ["contactos"] }); setSubtipo(c.tipo); setDestino({ modo: "contacto", contactoId: c.id }); setOtra(null); setError(null); },
+    onError: (x) => setError(x instanceof ApiError ? x.message : "No pude guardarlo."),
+  });
 
   async function cambiarForma(r: boolean) { setRapido(r); setRevisar(false); api("/preferencias", { method: "PUT", body: JSON.stringify({ forma_pedir: r ? "rapido" : "paso" }) }).then(() => qc.invalidateQueries({ queryKey: ["prefs"] })).catch(() => {}); }
 
@@ -68,7 +79,9 @@ function Pedir() {
   const bloqueQue = (
     <>
       <Etiqueta>{def.titulo}</Etiqueta>
-      <div className="flex flex-wrap gap-2">{tipos.map((x) => <Pildora key={x} activa={subtipo === x} onClick={() => { setSubtipo(subtipo === x ? null : x); setDestino(null); }}>{x}</Pildora>)}</div>
+      <div className="flex flex-wrap gap-2">{tipos.map((x) => <Pildora key={x} activa={subtipo === x} onClick={() => { setSubtipo(subtipo === x ? null : x); setDestino(null); }}>{x}</Pildora>)}
+        {subtipo && !tipos.includes(subtipo) && <Pildora activa onClick={() => { setSubtipo(null); setDestino(null); }}>{subtipo}</Pildora>}
+        <Pildora activa={false} onClick={() => { setError(null); setOtra({ categoria: def.categoria, tipo: "", nombre: "", pais: "MX", telefono: "", canal: "whatsapp", con_quien: "", notas: "" }); }}>Otra</Pildora></div>
       <Etiqueta>{def.pregunta}</Etiqueta>
       <textarea value={que} onChange={(e) => setQue(e.target.value)} rows={3} maxLength={500} placeholder={def.placeholder} className={`${campo} h-auto py-3`} />
     </>
@@ -78,13 +91,14 @@ function Pedir() {
       <Etiqueta>¿Para quién es?</Etiqueta>
       <div className="flex flex-wrap gap-2"><Pildora activa={para === null} onClick={() => setPara(null)}>Para mí</Pildora>
         {(familia.data ?? []).map((f) => <Pildora key={f.id} activa={para === f.id} onClick={() => setPara(f.id)}>{f.nombre}</Pildora>)}</div>
+      <Link href="/familia" className="mt-3 inline-flex h-11 items-center gap-1 text-[14px] font-bold text-[#2B4BF2]"><Icon name="plus" size={16} />Agregar a mi familia o a mi mascota</Link>
     </>
   );
   const bloqueQuien = (
     <>
       <Etiqueta>¿A quién le escribo?</Etiqueta>
       <div className="flex flex-col gap-2">
-        {delTipo.map((c) => <Opcion key={c.id} activo={destino?.contactoId === c.id} onClick={() => setDestino({ modo: "contacto", contactoId: c.id })} sub={`${c.tipo} · ${c.canal === "llamada" ? "Llamada" : "WhatsApp"}`}>{c.nombre}</Opcion>)}
+        {lista.map((c) => <Opcion key={c.id} activo={destino?.contactoId === c.id} onClick={() => setDestino({ modo: "contacto", contactoId: c.id })} sub={`${c.tipo} · ${c.canal === "llamada" ? "Llamada" : "WhatsApp"}`}>{c.nombre}</Opcion>)}
         <Opcion activo={destino?.modo === "busca"} onClick={() => setDestino({ modo: "busca" })} sub="Te enseño 3 opciones antes de contactar a nadie. Cuesta 1 crédito.">Que Porfa busque</Opcion>
         <Opcion activo={destino?.modo === "numero"} onClick={() => setDestino({ modo: "numero", nombre: "", telefono: "" })} sub="Tú me das el número">Yo te doy el número</Opcion>
       </div>
@@ -113,13 +127,34 @@ function Pedir() {
     </div>
   );
 
+  // --- Otra: la persona crea su propio tipo, lo asocia a una categoria y deja todos los datos ---
+  if (otra) return (
+    <Pantalla titulo="Otro tipo de contacto" atras="#">
+      <p className="-mt-2 text-[15px] text-[#4A5B73]">Lo guardo en tus contactos de confianza y le pregunto a él ahora.</p>
+      <Etiqueta>¿Qué tipo es?</Etiqueta><input aria-label="Tipo" className={campo} placeholder="Ej. Abogado, Nutrióloga…" value={otra.tipo} onChange={(e) => setOtra({ ...otra, tipo: e.target.value })} />
+      <Etiqueta>¿En cuál de estas va?</Etiqueta>
+      <div className="flex flex-wrap gap-2">{CATEGORIAS.map((c) => <Pildora key={c.id} activa={otra.categoria === c.id} onClick={() => setOtra({ ...otra, categoria: c.id })}>{c.nombre}</Pildora>)}</div>
+      <Etiqueta>Nombre</Etiqueta><input aria-label="Nombre" className={campo} value={otra.nombre} onChange={(e) => setOtra({ ...otra, nombre: e.target.value })} />
+      <Etiqueta>País</Etiqueta><div className="flex gap-2"><Pildora activa={otra.pais === "MX"} onClick={() => setOtra({ ...otra, pais: "MX" })}>México +52</Pildora><Pildora activa={otra.pais === "CO"} onClick={() => setOtra({ ...otra, pais: "CO" })}>Colombia +57</Pildora></div>
+      <Etiqueta>WhatsApp o teléfono</Etiqueta><input aria-label="Teléfono" inputMode="tel" className={campo} placeholder="10 dígitos" value={otra.telefono} onChange={(e) => setOtra({ ...otra, telefono: e.target.value })} />
+      <Etiqueta>¿Cómo le escribo?</Etiqueta><div className="flex gap-2"><Pildora activa={otra.canal === "whatsapp"} onClick={() => setOtra({ ...otra, canal: "whatsapp" })}>WhatsApp</Pildora><Pildora activa={otra.canal === "llamada"} onClick={() => setOtra({ ...otra, canal: "llamada" })}>Llamada</Pildora></div>
+      <Etiqueta>¿Con quién pides? (opcional)</Etiqueta><input aria-label="Con quién" className={campo} value={otra.con_quien} onChange={(e) => setOtra({ ...otra, con_quien: e.target.value })} />
+      <Etiqueta>Notas para Porfa (opcional)</Etiqueta><textarea aria-label="Notas" rows={2} className={`${campo} h-auto py-3`} value={otra.notas} onChange={(e) => setOtra({ ...otra, notas: e.target.value })} />
+      <Aviso texto={error} />
+      <div className="mt-auto flex flex-col gap-2 pt-6">
+        <button className={boton} disabled={!otra.tipo.trim() || !otra.nombre.trim() || otra.telefono.replace(/\D/g, "").length < 10 || guardarOtra.isPending} onClick={() => guardarOtra.mutate(otra)}>Guardar y seguir</button>
+        <button className="h-11 text-[15px] font-bold text-[#4A5B73]" onClick={() => setOtra(null)}>Cancelar</button>
+      </div>
+    </Pantalla>
+  );
+
   // --- Revisar y dar el OK ---
   if (revisar) return (
     <Pantalla titulo={`Va. ¿Le ${destino?.modo === "busca" ? "busco" : "marco"}?`} atras="#" derecha={null}>
       <p className="-mt-2 text-[16px] text-[#4A5B73]">{destino?.modo === "busca" ? "Busco opciones cerca y te las enseño antes de contactar a nadie." : `Le pido a ${contacto?.nombre ?? destino?.nombre ?? "ese lugar"}. Si no puede, te busco otro cerca.`}</p>
       <div className={`${tarjeta} mt-4 px-4`}>
         {fila("Qué", que.trim() || subtipo || def.nombre, () => { setRevisar(false); setPaso(0); })}
-        {familiar && fila("Para", familiar.nombre, () => { setRevisar(false); setPaso(pasos.indexOf("para")); })}
+        {familiar && fila("Para", familiar.nombre, () => { setRevisar(false); setPaso(0); })}
         {fila("Con", destino?.modo === "busca" ? "Que Porfa busque" : (contacto?.nombre ?? destino?.nombre ?? "Ese número"), () => { setRevisar(false); setPaso(pasos.indexOf("quien")); })}
         {fila("Cuándo", cuando, () => { setRevisar(false); setPaso(pasos.length - 1); })}
         {me.data?.home?.properties.find((p) => p.id === direccion) && fila("Desde", me.data.home.properties.find((p) => p.id === direccion)!.name, () => { setRevisar(false); setPaso(pasos.length - 1); })}
@@ -140,8 +175,8 @@ function Pedir() {
       {interruptor}
       {!rapido && <><p className="mt-4 text-[13px] font-bold text-[#4A5B73]">Paso {paso + 1} de {pasos.length}</p>
         <div aria-hidden="true" className="mt-2 flex gap-1">{pasos.map((p, i) => <span key={p} className={`h-1.5 flex-1 rounded-sm ${i <= paso ? "bg-[#2B4BF2]" : "bg-[#C9DCFF]"}`} />)}</div></>}
-      {rapido ? <>{bloqueQue}{familia.data?.length && (def.id === "cita" || def.id === "servicio") ? bloquePara : null}{bloqueQuien}{bloqueCuando}</> :
-        <>{actual === "que" && bloqueQue}{actual === "para" && bloquePara}{actual === "quien" && bloqueQuien}{actual === "cuando" && bloqueCuando}</>}
+      {rapido ? <>{bloqueQue}{conPara ? bloquePara : null}{bloqueQuien}{bloqueCuando}</> :
+        <>{actual === "que" && <>{bloqueQue}{conPara && bloquePara}</>}{actual === "quien" && bloqueQuien}{actual === "cuando" && bloqueCuando}</>}
       <div className="mt-auto flex flex-col gap-2 pt-6">
         <Aviso texto={error} />
         <button className={boton} disabled={rapido ? !(listoQue && puede) : !puede}
