@@ -55,6 +55,7 @@ export default function CuentaPantalla() {
       <h2 className="mb-2 mt-6 text-[20px] font-bold">Recordatorios</h2>
       <div className={`${tarjeta} divide-y divide-[#12263F]/8`}>{interruptor("recordar_dia_antes", "Un día antes")}{interruptor("recordar_hora_antes", "Una hora antes")}</div>
       <div className={`${tarjeta} mt-6 divide-y divide-[#12263F]/8`}>
+        <Fila href="/historial" icono="clock" titulo="Mi historial" sub="Lo que le has pedido a Porfa" />
         <Fila href="/contactos" icono="user" titulo="Contactos de confianza" />
         <Fila href="/plan" icono="star" titulo="Mi plan" />
         <Fila href="/saldo" icono="wallet" titulo="Mis créditos" />

@@ -330,6 +330,14 @@ def cancelar_encargo(encargo_id: uuid.UUID, org: Organization = Depends(current_
     return _encargo(db, e)
 
 
+@router.delete("/encargos/{encargo_id}", status_code=204)
+def quitar_encargo(encargo_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """Quita un encargo del historial. Si seguia en curso, Porfa deja de atenderlo (no vuelve a escribirle ni llamarle al negocio)."""
+    e = _propio(db, Encargo, org, encargo_id)
+    db.delete(e)
+    db.commit()
+
+
 @router.get("/encargos/{encargo_id}/mensaje")
 def mensaje_yo_lo_mando(encargo_id: uuid.UUID, user: User = Depends(current_user), org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     """'Yo lo mando': el mensaje ya redactado y el enlace de WhatsApp para que lo envie la propia persona."""

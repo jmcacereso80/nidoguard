@@ -124,3 +124,12 @@ def test_contactos_ver_y_editar_todo(pc):
     assert pc.patch(f"/contactos/{cid}", json={"con_quien": ""}).json()["con_quien"] is None
     assert pc.delete(f"/contactos/{cid}").status_code == 204
     assert cid not in [x["id"] for x in pc.get("/contactos").json()["contactos"]]
+
+
+def test_quitar_un_encargo_del_historial(pc, db):
+    cid = contacto(pc).json()["id"]
+    e = pc.post("/encargos", json={"tipo": "cita", "que": "Deslanado", "modo": "contacto", "contacto_id": cid, "autorizo": False}).json()
+    assert pc.delete(f"/encargos/{e['id']}").status_code == 204
+    assert pc.get(f"/encargos/{e['id']}").status_code == 404
+    assert e["id"] not in [x["id"] for x in pc.get("/encargos").json()]
+    assert pc.delete(f"/encargos/{e['id']}").status_code == 404
