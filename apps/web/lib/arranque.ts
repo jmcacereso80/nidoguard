@@ -2,7 +2,7 @@
 // Se vuelven a pedir al servidor en cuanto la sesion esta lista; esto solo evita la pantalla vacia.
 
 export const CLAVE_GUARDADO = "ng:arranque:v1";
-export const LLAVES_GUARDADAS = ["me", "assets", "spaces"] as const;
+export const LLAVES_GUARDADAS = ["me", "hoy", "contactos", "familia", "prefs", "assets", "spaces"] as const;
 export const VIGENCIA_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type Elemento = { llave: string; datos: unknown; actualizado: number };

@@ -27,7 +27,17 @@ export default function Inicio() {
   useEffect(() => {
     if (me.data && !me.data.home) api<Home>("/home", { method: "POST", body: JSON.stringify({ name: "Mi casa" }) }).then(() => qc.invalidateQueries({ queryKey: ["me"] })).catch(() => {});
   }, [me.data, api, qc]);
-  const hoy = useQuery({ queryKey: ["hoy"], queryFn: () => api<Hoy>("/hoy"), enabled: !!me.data?.home, refetchInterval: 15000, retry: false });
+  // "Tu día" se pide al mismo tiempo que "me" (antes esperaba a que llegara), sin barra de "Cargando…" y solo se refresca solo si Porfa está en algo.
+  const hoy = useQuery({ queryKey: ["hoy"], queryFn: () => api<Hoy>("/hoy", { quiet: true }), enabled: isLoaded && !!isSignedIn, retry: false,
+    refetchInterval: (q) => (q.state.data?.en_eso?.length || q.state.data?.necesita_ok?.length ? 10000 : false) });
+  useEffect(() => { if (me.data?.home && hoy.isError) hoy.refetch(); }, [me.data?.home]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Lo que se va a usar al tocar "Cita", "Servicio"…, ya listo antes de tocar.
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    qc.prefetchQuery({ queryKey: ["contactos"], queryFn: () => api("/contactos", { quiet: true }) });
+    qc.prefetchQuery({ queryKey: ["familia"], queryFn: () => api("/familia", { quiet: true }) });
+    qc.prefetchQuery({ queryKey: ["prefs"], queryFn: () => api("/preferencias", { quiet: true }) });
+  }, [isLoaded, isSignedIn, api, qc]);
 
   const ahora = new Date();
   const lunes = new Date(ahora); lunes.setDate(ahora.getDate() - ((ahora.getDay() + 6) % 7));
@@ -69,6 +79,7 @@ export default function Inicio() {
       </div>
 
       <div className="mt-3.5 flex flex-col gap-3">
+        {hoy.isPending && (<div aria-hidden="true" className="flex animate-pulse flex-col gap-3"><div className="h-24 rounded-[26px] bg-[#E7EEF6]" /><div className="h-16 rounded-[26px] bg-[#E7EEF6]" /></div>)}
         {okPendiente.map((e) => (
           <section key={e.id} aria-label="Necesita tu OK" className="rounded-[26px] bg-[#FFD3C2] p-4">
             <h2 className="text-[14px] font-bold leading-[1.3]">Necesita tu OK</h2>

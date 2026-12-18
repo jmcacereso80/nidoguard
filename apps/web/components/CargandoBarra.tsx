@@ -32,7 +32,8 @@ export function CargandoBarra() {
   // Pequeña espera para que las cargas instantaneas no parpadeen.
   useEffect(() => {
     if (!activo) { setVisible(false); return; }
-    const t = setTimeout(() => setVisible(true), 120);
+    // Al tocar un enlace sale casi de inmediato; una consulta a la API solo avisa si de verdad tarda.
+    const t = setTimeout(() => setVisible(true), nav ? 120 : 1200);
     return () => clearTimeout(t);
   }, [activo]);
 

@@ -25,7 +25,7 @@ export default function EncargoPantalla() {
   const [preguntando, setPreguntando] = useState(false);
   const [contestaron, setContestaron] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const q = useQuery({ queryKey: ["encargo", id], queryFn: () => api<Encargo>(`/encargos/${id}`), refetchInterval: (s) => (["preguntando", "confirmando"].includes(s.state.data?.estado ?? "") ? 8000 : false) });
+  const q = useQuery({ queryKey: ["encargo", id], queryFn: () => api<Encargo>(`/encargos/${id}`, { quiet: true }), refetchInterval: (s) => (["preguntando", "confirmando"].includes(s.state.data?.estado ?? "") ? 8000 : false) });
   const e = q.data;
   const msg = useQuery({ queryKey: ["mensaje", id], queryFn: () => api<{ texto: string; enlace: string }>(`/encargos/${id}/mensaje`), enabled: e?.modo === "yo" });
   const refrescar = () => { qc.invalidateQueries({ queryKey: ["encargo", id] }); qc.invalidateQueries({ queryKey: ["hoy"] }); };

@@ -15,9 +15,10 @@ export function useApi() {
   // Clerk tarda en cargar. Si se pide antes, la consulta sale sin sesion, la API responde 401 y se repite 1 s despues.
   const listo = useRef(isLoaded);
   listo.current = isLoaded;
-  return useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
-    busyStart();
-    try { return await llamar<T>(path, init); } finally { busyEnd(); }
+  return useCallback(async <T,>(path: string, init: RequestInit & { quiet?: boolean } = {}): Promise<T> => {
+    const { quiet, ...resto } = init;
+    if (!quiet) busyStart();   // "quiet": consultas de fondo (actualizar solas) no muestran "Cargando…"
+    try { return await llamar<T>(path, resto); } finally { if (!quiet) busyEnd(); }
   }, [getToken]);   // eslint-disable-line react-hooks/exhaustive-deps
   async function llamar<T>(path: string, init: RequestInit): Promise<T> {
     for (let i = 0; !listo.current && i < 200; i++) await new Promise((r) => setTimeout(r, 25));  // hasta 5 s
