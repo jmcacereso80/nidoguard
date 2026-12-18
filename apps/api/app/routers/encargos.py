@@ -2,7 +2,7 @@
 import re
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
@@ -256,6 +256,21 @@ def crear_encargo(body: EncargoIn, bg: BackgroundTasks, user: User = Depends(cur
 def listar_encargos(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     rows = db.scalars(select(Encargo).where(Encargo.organization_id == org.id).order_by(Encargo.created_at.desc()).limit(100)).all()
     return [_encargo(db, e) for e in rows]
+
+
+@router.get("/encargos/avisos")
+def avisos_encargos(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """Lo justo para que la app avise con ventanitas: que cambio en los encargos de los ultimos dias (sin las transcripciones)."""
+    desde = datetime.now(timezone.utc) - timedelta(days=7)
+    rows = db.scalars(select(Encargo).where(Encargo.organization_id == org.id, Encargo.estado.in_(("preguntando", "respuesta", "confirmando", "listo")),
+                                            Encargo.updated_at >= desde).order_by(Encargo.updated_at.desc()).limit(40)).all()
+    out = []
+    for e in rows:
+        v = (e.vueltas or [{}])[-1]
+        out.append({"id": str(e.id), "titulo": svc.titulo(e.tipo, e.que), "estado": e.estado, "vueltas": len(e.vueltas or []), "destino_nombre": e.destino_nombre,
+                    "dato_pendiente": e.dato_pendiente, "no_confirmada": bool(v.get("no_confirmada")), "resumen": (v.get("resumen") or "")[:200],
+                    "inicio": e.inicio.isoformat() if e.inicio else None, "lugar": (e.resultado or {}).get("lugar")})
+    return out
 
 
 @router.get("/encargos/{encargo_id}")

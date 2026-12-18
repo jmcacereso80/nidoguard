@@ -113,6 +113,12 @@ def _dejar_respuesta(db: Session, e: Encargo, resumen: str, **kw) -> None:
     _avisar(db, e, "encargo_respuesta")
 
 
+def _marcar_no_confirmada(e: Encargo) -> None:
+    """La segunda vuelta no termino en cita: la app lo dice claro en vez de parecer una respuesta mas."""
+    v = dict(e.vueltas[-1]); v["no_confirmada"] = True
+    e.vueltas = [*e.vueltas[:-1], v]
+
+
 def _sin_respuesta(db: Session, e: Encargo, motivo: str = "") -> None:
     quien = e.destino_nombre or "ese lugar"
     _dejar_respuesta(db, e, f"No pude hablar con {quien}{motivo}. ¿Intento con otro lugar cerca?")
@@ -120,7 +126,8 @@ def _sin_respuesta(db: Session, e: Encargo, motivo: str = "") -> None:
 
 def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime, cerrar: bool = False) -> str:
     """Interpreta la charla acumulada. Devuelve que paso (para el log y las pruebas)."""
-    fase = "segunda vuelta" if e.estado == "confirmando" else "primera vuelta"
+    era_confirmando = e.estado == "confirmando"
+    fase = "segunda vuelta" if era_confirmando else "primera vuelta"
     texto = (e.charla or "").strip()
     e.sin_leer = False
     if len(texto) < 25:
@@ -148,7 +155,8 @@ def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime, cerrar: 
             return "charla_incompleta"
         return "sin_info"
     if d.resultado == "rechazo":
-        _dejar_respuesta(db, e, resumen or "No pueden atender este pedido.", condiciones=scrub(d.condiciones), transcripcion=transcripcion, de="negocio")
+        _dejar_respuesta(db, e, ("No quedó confirmada. " if era_confirmando else "") + (resumen or "No pueden atender este pedido."), condiciones=scrub(d.condiciones), transcripcion=transcripcion, de="negocio")
+        _marcar_no_confirmada(e) if era_confirmando else None
         return "rechazo"
     if e.estado == "confirmando" and d.confirmado:
         inicio = None
@@ -162,8 +170,10 @@ def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime, cerrar: 
         reiniciar(e)
         _avisar(db, e, "encargo_listo")
         return "listo"
-    _dejar_respuesta(db, e, resumen or "Esto me contestaron.", precio=d.precio, incluye=d.incluye, horarios=d.horarios, condiciones=scrub(d.condiciones),
-                     transcripcion=transcripcion, de="negocio")
+    _dejar_respuesta(db, e, ("No quedó confirmada. " if era_confirmando else "") + (resumen or "Esto me contestaron."), precio=d.precio, incluye=d.incluye, horarios=d.horarios,
+                     condiciones=scrub(d.condiciones), transcripcion=transcripcion, de="negocio")
+    if era_confirmando:
+        _marcar_no_confirmada(e)
     return "respuesta"
 
 

@@ -250,3 +250,16 @@ def test_titulo_corto_y_mensaje_de_apartar_concreto():
     assert t.startswith("Cita: Revisar si hay") and t.endswith("…") and len(t) <= 60 and "par…" not in t
     m = ag.mensaje_apartar(cliente="Juan", que="x", acuerdo="largo " * 30, horario="Martes 22 de diciembre, 14:00", precio="135 pesos", para="Capuchina")
     assert "Martes 22 de diciembre, 14:00 para Capuchina (135 pesos)" in m and "largo" not in m and "BAJA" in m
+
+
+def test_si_no_confirman_la_segunda_vuelta_la_app_lo_dice_y_los_avisos_lo_reflejan(listo, db):
+    c, llamadas = listo
+    eid = pedir(c, canal="llamada")
+    motor.handle_call(db, {"event": "call_analyzed", "call": {"metadata": {"encargo_id": eid}, "transcript": "x " * 40}}, Lector())
+    assert c.post(f"/encargos/{eid}/siguiente", json={"accion": "apartar", "nota": "jueves a las 10"}).status_code == 200
+    ev = {"event": "call_analyzed", "call": {"metadata": {"encargo_id": eid}, "transcript": "Ese horario ya se ocupó, no podemos. " * 3}}
+    assert motor.handle_call(db, ev, Lector(confirmado=False, resumen="Ese horario ya no está.")) == "respuesta"
+    r = c.get(f"/encargos/{eid}").json()
+    assert r["estado"] == "respuesta" and r["vueltas"][-1]["no_confirmada"] and r["vueltas"][-1]["resumen"].startswith("No quedó confirmada.")
+    a = next(x for x in c.get("/encargos/avisos").json() if x["id"] == eid)
+    assert a["estado"] == "respuesta" and a["no_confirmada"] and a["vueltas"] == 2 and "transcripcion" not in a

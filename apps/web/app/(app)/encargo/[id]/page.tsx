@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Error as Aviso, Gesto, Pantalla, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
-import { API_URL, ApiError, useApi } from "@/lib/api";
+import { ApiError, useApi } from "@/lib/api";
+import { CalendarioHoja } from "@/components/porfa/Calendario";
 import { Encargo, diaLargo, hora } from "@/lib/porfa";
 
 const SIGUIENTE: { id: string; t: string; d: string }[] = [
@@ -20,11 +20,11 @@ export default function EncargoPantalla() {
   const { id } = useParams<{ id: string }>();
   const api = useApi();
   const qc = useQueryClient();
-  const { getToken } = useAuth();
   const [nota, setNota] = useState("");
   const [preguntando, setPreguntando] = useState(false);
   const [contestaron, setContestaron] = useState("");
   const [dato, setDato] = useState("");
+  const [calendarioAbierto, setCalendarioAbierto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["encargo", id], queryFn: () => api<Encargo>(`/encargos/${id}`, { quiet: true }), refetchInterval: (s) => (["preguntando", "confirmando"].includes(s.state.data?.estado ?? "") ? 8000 : false) });
   const e = q.data;
@@ -37,14 +37,6 @@ export default function EncargoPantalla() {
   const elegir = useMutation({ mutationFn: (indice: number) => api(`/encargos/${id}/elegir`, { method: "POST", body: JSON.stringify({ indice }) }), onSuccess: refrescar, onError: fallo });
   const darDato = useMutation({ mutationFn: () => api(`/encargos/${id}/dato`, { method: "POST", body: JSON.stringify({ texto: dato.trim() }) }), onSuccess: () => { setDato(""); refrescar(); }, onError: fallo });
   const ya = useMutation({ mutationFn: () => api(`/encargos/${id}/ya-contestaron`, { method: "POST", body: JSON.stringify({ texto: contestaron }) }), onSuccess: refrescar, onError: fallo });
-
-  async function calendario() {
-    const token = await getToken();
-    const r = await fetch(`${API_URL}/encargos/${id}/ics`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    if (!r.ok) { setError("Esta cita todavía no tiene fecha."); return; }
-    const url = URL.createObjectURL(await r.blob());
-    const a = document.createElement("a"); a.href = url; a.download = "porfa.ics"; a.click(); URL.revokeObjectURL(url);
-  }
 
   if (!e) return <Pantalla atras="/inicio"><p>Cargando…</p></Pantalla>;
   const v = e.vueltas.at(-1);
@@ -62,18 +54,19 @@ export default function EncargoPantalla() {
         {e.resultado?.folio && <p className="mt-1 text-[13px] text-[#4A5B73]">Folio {e.resultado.folio}</p>}
         {e.para && <p className="mt-1 text-[13px] text-[#4A5B73]">Para {e.para}</p>}
       </div>
-      <p className="mt-3 text-[14px] text-[#4A5B73]">Te aviso por WhatsApp un día y una hora antes.</p>
+      <p className="mt-3 text-[14px] text-[#4A5B73]">Te lo recuerdo aquí en la app un día y una hora antes.</p>
       <Aviso texto={error} />
       <div className="mt-auto flex flex-col gap-3 pt-6">
-        {e.inicio && <button className={boton} onClick={calendario}><Icon name="calendar" size={20} />Agregar a mi calendario</button>}
+        {e.inicio && <button className={boton} onClick={() => setCalendarioAbierto(true)}><Icon name="calendar" size={20} />Agregar a mi calendario</button>}
         <Link href="/inicio" className={botonSuave}>Volver al inicio</Link>
       </div>
+      {calendarioAbierto && e.inicio && <CalendarioHoja cita={{ id: e.id, titulo: e.resultado?.titulo ?? e.titulo, inicio: e.inicio, fin: e.fin, lugar: e.resultado?.lugar }} onClose={() => setCalendarioAbierto(false)} />}
     </Pantalla>
   );
 
   if (e.estado === "respuesta" && v) return (
     <Pantalla titulo={e.titulo} atras="/inicio">
-      <p className="-mt-2 text-[15px] text-[#4A5B73]">{e.destino_nombre ? `Esto me dijo ${e.destino_nombre}` : "Esto me contestaron"}</p>
+      <p className="-mt-2 text-[15px] text-[#4A5B73]">{v.no_confirmada ? "La cita no quedó confirmada" : e.destino_nombre ? `Esto me dijo ${e.destino_nombre}` : "Esto me contestaron"}</p>
       <section className="mt-4 rounded-[26px] bg-[#FFD3C2] p-4">
         <p className="text-[17px] font-bold leading-snug">{v.resumen}</p>
         {v.precio && <p className="mt-2 text-[28px] font-bold">{v.precio}</p>}
@@ -139,7 +132,7 @@ export default function EncargoPantalla() {
           <li className="font-bold">… Esperando que confirmen. Te aviso cuando contesten.</li>
         </ul>
       )}
-      <p className="mt-4 text-center text-[15px] font-semibold">Puedes cerrar la app. Te aviso por WhatsApp.</p>
+      <p className="mt-4 text-center text-[15px] font-semibold">Puedes salir de la app: cuando conteste, te aviso aquí con una ventanita.</p>
       <Aviso texto={error} />
       <div className="mt-auto flex flex-col gap-2 pt-6">
         <Link href="/inicio" className={boton}>Volver al inicio</Link>

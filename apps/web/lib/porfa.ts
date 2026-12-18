@@ -25,7 +25,7 @@ export const CATALOGO_BASE: Record<Categoria, string[]> = {
 export type Contactos = { catalogo: Record<Categoria, string[]>; contactos: Contacto[] };
 export type Familiar = { id: string; clase: "persona" | "mascota"; nombre: string; detalle: string | null; raza: string | null; edad: string | null; notas: string | null };
 export type Preferencias = { recordar_dia_antes: boolean; recordar_hora_antes: boolean; tope_gasto: number; forma_pedir: "paso" | "rapido" };
-export type Vuelta = { n: number; de: string; resumen: string; precio: string | null; incluye: string[]; horarios: string[]; condiciones: string | null; transcripcion: string | null; at: string; siguiente: { accion: string; nota: string | null } | null; opciones?: { nombre: string; telefono: string; direccion: string; calificacion: number | null }[] };
+export type Vuelta = { n: number; de: string; resumen: string; precio: string | null; incluye: string[]; horarios: string[]; condiciones: string | null; transcripcion: string | null; no_confirmada?: boolean; at: string; siguiente: { accion: string; nota: string | null } | null; opciones?: { nombre: string; telefono: string; direccion: string; calificacion: number | null }[] };
 export type Encargo = {
   id: string; tipo: Tipo; subtipo: string | null; titulo: string; que: string; estado: "borrador" | "preguntando" | "respuesta" | "confirmando" | "listo" | "cancelado";
   modo: "contacto" | "busca" | "numero" | "yo"; para: string | null; contacto_id: string | null; destino_nombre: string | null; destino_telefono: string | null;
