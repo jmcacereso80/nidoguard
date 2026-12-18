@@ -20,7 +20,7 @@ export default function Planes() {
   const actual = sum.data?.plan;
   const planes = cat.data?.plans ?? [];
   return (
-    <Shell title="Planes" subtitle="Elige el que va con tu casa" back="/saldo" nav="inicio">
+    <Shell title="Planes" subtitle="Elige el que va contigo" back="/saldo" nav="inicio">
       <div role="radiogroup" aria-label="Cada cuándo pagas" className="mb-4 grid grid-cols-2 gap-2">
         {([["year", "Anual"], ["month", "Mensual"]] as const).map(([k, t]) => (
           <button key={k} role="radio" aria-checked={intervalo === k} onClick={() => setIntervalo(k)} className={`min-h-11 rounded-full text-[14px] font-extrabold ${intervalo === k ? "bg-[#2B4BF2] text-white" : "g"}`}>{t}</button>
