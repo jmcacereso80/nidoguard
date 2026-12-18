@@ -22,7 +22,7 @@ export default function FamiliaPantalla() {
   const quitar = useMutation({ mutationFn: (id: string) => api(`/familia/${id}`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["familia"] }) });
 
   if (b) return (
-    <Pantalla titulo={b.clase === "mascota" ? "Agrega a tu mascota" : "Agrega a alguien"} atras="#">
+    <Pantalla titulo={b.clase === "mascota" ? "Agrega a tu mascota" : "Agrega a alguien"} atras={() => setB(null)}>
       <p className="-mt-2 text-[15px] text-[#4A5B73]">Así sé para quién pedir y qué datos dar.</p>
       <div className="mt-4 flex gap-2"><Pildora activa={b.clase === "persona"} onClick={() => setB({ ...b, clase: "persona" })}>Persona</Pildora><Pildora activa={b.clase === "mascota"} onClick={() => setB({ ...b, clase: "mascota" })}>Mascota</Pildora></div>
       <Etiqueta>Nombre</Etiqueta><input aria-label="Nombre" className={campo} value={b.nombre} onChange={(e) => setB({ ...b, nombre: e.target.value })} />

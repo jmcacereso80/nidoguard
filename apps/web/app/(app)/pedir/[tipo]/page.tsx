@@ -129,7 +129,7 @@ function Pedir() {
 
   // --- Otra: la persona crea su propio tipo, lo asocia a una categoria y deja todos los datos ---
   if (otra) return (
-    <Pantalla titulo="Otro tipo de contacto" atras="#">
+    <Pantalla titulo="Otro tipo de contacto" atras={() => setOtra(null)}>
       <p className="-mt-2 text-[15px] text-[#4A5B73]">Lo guardo en tus contactos de confianza y le pregunto a él ahora.</p>
       <Etiqueta>¿Qué tipo es?</Etiqueta><input aria-label="Tipo" className={campo} placeholder="Ej. Abogado, Nutrióloga…" value={otra.tipo} onChange={(e) => setOtra({ ...otra, tipo: e.target.value })} />
       <Etiqueta>¿En cuál de estas va?</Etiqueta>
@@ -150,7 +150,7 @@ function Pedir() {
 
   // --- Revisar y dar el OK ---
   if (revisar) return (
-    <Pantalla titulo={`Va. ¿Le ${destino?.modo === "busca" ? "busco" : "marco"}?`} atras="#" derecha={null}>
+    <Pantalla titulo={`Va. ¿Le ${destino?.modo === "busca" ? "busco" : "marco"}?`} atras={() => setRevisar(false)} derecha={null}>
       <p className="-mt-2 text-[16px] text-[#4A5B73]">{destino?.modo === "busca" ? "Busco opciones cerca y te las enseño antes de contactar a nadie." : `Le pido a ${contacto?.nombre ?? destino?.nombre ?? "ese lugar"}. Si no puede, te busco otro cerca.`}</p>
       <div className={`${tarjeta} mt-4 px-4`}>
         {fila("Qué", que.trim() || subtipo || def.nombre, () => { setRevisar(false); setPaso(0); })}
@@ -171,7 +171,7 @@ function Pedir() {
   );
 
   return (
-    <Pantalla titulo={rapido ? def.titulo : undefined} atras="/inicio">
+    <Pantalla titulo={rapido ? def.titulo : undefined} atras={!rapido && paso > 0 ? () => setPaso(paso - 1) : "/inicio"}>
       {interruptor}
       {!rapido && <><p className="mt-4 text-[13px] font-bold text-[#4A5B73]">Paso {paso + 1} de {pasos.length}</p>
         <div aria-hidden="true" className="mt-2 flex gap-1">{pasos.map((p, i) => <span key={p} className={`h-1.5 flex-1 rounded-sm ${i <= paso ? "bg-[#2B4BF2]" : "bg-[#C9DCFF]"}`} />)}</div></>}

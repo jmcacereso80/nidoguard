@@ -25,7 +25,7 @@ export default function ContactosPantalla() {
   const nuevo = (categoria: Categoria, tipo: string, esOtro = false) => { setB({ categoria, tipo, nombre: "", pais: "MX", telefono: "", canal: "whatsapp", con_quien: "", notas: "" }); setOtro(esOtro); setError(null); };
 
   if (b) return (
-    <Pantalla titulo={otro ? "Otro contacto" : `Agrega tu ${b.tipo.toLowerCase()}`} atras="#">
+    <Pantalla titulo={otro ? "Otro contacto" : `Agrega tu ${b.tipo.toLowerCase()}`} atras={() => { setB(null); setOtro(false); setError(null); }}>
       <p className="-mt-2 text-[15px] text-[#4A5B73]">Cuando me pidas algo, le escribo primero aquí.</p>
       {otro && <><Etiqueta>Tipo</Etiqueta><input aria-label="Tipo" className={campo} placeholder="Ej. Abogado" value={b.tipo} onChange={(e) => setB({ ...b, tipo: e.target.value })} /></>}
       <Etiqueta>Nombre</Etiqueta><input aria-label="Nombre" className={campo} value={b.nombre} onChange={(e) => setB({ ...b, nombre: e.target.value })} />
