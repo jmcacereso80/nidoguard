@@ -37,8 +37,11 @@ def telefono(pais: str, raw: str) -> str | None:
 
 def titulo(tipo: str, que: str) -> str:
     base = {"cita": "Cita", "servicio": "Servicio", "plan": "Plan", "empresa": "Empresa"}[tipo]
-    q = (que or "").strip().split("\n")[0]
-    return f"{base}: {q[:60]}" if q else base
+    q = re.sub(r"^(quiero|quisiera|necesito|busco|me gustaría|favor de)\s+", "", (que or "").strip().split("\n")[0], flags=re.I).strip()
+    q = (q[:1].upper() + q[1:]) if q else q
+    if len(q) > 50:  # se corta en una palabra completa, no a la mitad
+        q = q[:50].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
+    return f"{base}: {q}" if q else base
 
 
 def mensaje_yo_lo_mando(nombre_persona: str | None, destino: str | None, que: str, para: str | None, cuando: str | None) -> str:

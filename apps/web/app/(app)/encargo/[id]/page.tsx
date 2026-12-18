@@ -120,7 +120,7 @@ export default function EncargoPantalla() {
       <div className="flex flex-col items-center pt-8 text-center">
         <Gesto nombre="en-llamada" tam={120} />
         <h1 className="mt-4 text-[32px] font-bold leading-[1.1]">Va, estoy en eso</h1>
-        <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? "Les estoy confirmando lo que me dijeron." : e.destino_nombre ? `Le estoy escribiendo a ${e.destino_nombre}.` : "Estoy buscando opciones cerca."}</p>
+        <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? `Ya le pedí a ${e.destino_nombre ?? "el negocio"} que aparte lo que escogiste. Falta que lo confirme.` : e.destino_nombre ? `Le escribí a ${e.destino_nombre}. Falta que conteste.` : "Estoy buscando opciones cerca."}</p>
       </div>
       <div className={`${tarjeta} mt-8 p-4`}><p className="text-[18px] font-bold">{e.titulo}</p>{e.cuando_texto && <p className="mt-1 text-[14px] text-[#4A5B73]">{e.cuando_texto}</p>}{e.para && <p className="text-[14px] text-[#4A5B73]">Para {e.para}</p>}</div>
       {e.dato_pendiente && (
@@ -131,6 +131,13 @@ export default function EncargoPantalla() {
           <textarea aria-label="Tu respuesta" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="Escribe tu respuesta" value={dato} onChange={(x) => setDato(x.target.value)} />
           <button className={`${boton} mt-3`} disabled={!dato.trim() || darDato.isPending} onClick={() => darDato.mutate()}>Contestar</button>
         </section>
+      )}
+      {e.estado === "confirmando" && (
+        <ul className="mt-4 flex flex-col gap-2 text-[15px]">
+          <li>✓ Le pregunté a {e.destino_nombre ?? "el negocio"}</li>
+          <li>✓ Tú escogiste: <b>{e.vueltas.at(-1)?.siguiente?.nota ?? "el horario"}</b></li>
+          <li className="font-bold">… Esperando que confirmen. Te aviso cuando contesten.</li>
+        </ul>
       )}
       <p className="mt-4 text-center text-[15px] font-semibold">Puedes cerrar la app. Te aviso por WhatsApp.</p>
       <Aviso texto={error} />

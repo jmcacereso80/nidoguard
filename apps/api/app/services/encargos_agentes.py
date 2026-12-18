@@ -81,7 +81,11 @@ def mensaje_inicial(tipo: str, *, cliente: str, que: str, para: str | None, cuan
     return f"{ap}{cuerpo}{pie} {texts.BAJA}"
 
 
-def mensaje_apartar(*, cliente: str, que: str, acuerdo: str) -> str:
+def mensaje_apartar(*, cliente: str, que: str, acuerdo: str, horario: str | None = None, precio: str | None = None, para: str | None = None) -> str:
+    if horario:  # corto y concreto: solo lo que la persona escogio
+        cosas = horario.strip().rstrip(".") + (f" para {para}" if para else "") + (f" ({precio.strip()})" if precio else "")
+        return (f"Hola, de nuevo Porfa, {texts.PLATAFORMA}, de parte de {cliente}. Quiere apartar: {cosas}. "
+                f"¿Nos lo confirma? Si hay folio o a nombre de quién queda, indíquelo por favor. {texts.BAJA}")
     return (f"Hola, de nuevo Porfa, {texts.PLATAFORMA}, de parte de {cliente}. Quiere apartar con lo que nos dijo: {acuerdo}. "
             f"¿Nos lo confirma? Si hay folio o a nombre de quién queda, indíquelo por favor. {texts.BAJA}")
 

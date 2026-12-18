@@ -237,7 +237,7 @@ def _enviar_whatsapp(db: Session, e: Encargo, now: datetime, extractor=None) -> 
     cliente = _cliente(db, e)
     if e.estado == "confirmando":
         sig = ((e.vueltas or [{}])[-1].get("siguiente") or {})
-        cuerpo = ag.mensaje_pregunta(cliente=cliente, pregunta=sig.get("nota") or "") if sig.get("accion") == "preguntar" else ag.mensaje_apartar(cliente=cliente, que=e.que, acuerdo=acuerdo(e))
+        cuerpo = ag.mensaje_pregunta(cliente=cliente, pregunta=sig.get("nota") or "") if sig.get("accion") == "preguntar" else ag.mensaje_apartar(cliente=cliente, que=e.que, acuerdo=acuerdo(e), horario=sig.get("nota") if sig.get("accion") == "apartar" else None, precio=(e.vueltas or [{}])[-1].get("precio"), para=_para(db, e))
     else:
         cuerpo = _primer_mensaje(db, e, extractor, now)
     whatsapp.queue(db, None, e.destino_telefono, "encargo", cuerpo, cold=True, now=now)

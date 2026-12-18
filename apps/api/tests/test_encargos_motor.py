@@ -242,3 +242,11 @@ def test_si_conversar_falla_se_interpreta_la_charla_como_antes(listo, db):
     eid = _con_perrita(c, db)
     e = _negocio_escribe(db, eid, "Hola, hay lugar el jueves a las 10 y cuesta 800 pesos", 1)
     assert motor.avanzar(db, e, Lector(), datetime.now(timezone.utc) + timedelta(minutes=3)) == "respuesta"  # Lector no sabe conversar
+
+
+def test_titulo_corto_y_mensaje_de_apartar_concreto():
+    from app.services import encargos as svc
+    t = svc.titulo("cita", "Quiero revisar si hay disponibilidad la siguiente semana para un deslanado de mi perrita")
+    assert t.startswith("Cita: Revisar si hay") and t.endswith("…") and len(t) <= 60 and "par…" not in t
+    m = ag.mensaje_apartar(cliente="Juan", que="x", acuerdo="largo " * 30, horario="Martes 22 de diciembre, 14:00", precio="135 pesos", para="Capuchina")
+    assert "Martes 22 de diciembre, 14:00 para Capuchina (135 pesos)" in m and "largo" not in m and "BAJA" in m
