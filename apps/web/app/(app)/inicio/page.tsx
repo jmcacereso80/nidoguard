@@ -8,11 +8,10 @@ import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { Tutorial } from "@/components/Tutorial";
 import { InstalarApp } from "@/components/InstalarApp";
+import { Agenda, LoProximo } from "@/components/porfa/Agenda";
 import { Gesto } from "@/components/porfa/ui";
 import { Home, Me, useApi } from "@/lib/api";
-import { Hoy, TIPOS, hora } from "@/lib/porfa";
-
-const DIAS = ["D", "L", "M", "M", "J", "V", "S"];
+import { Hoy, TIPOS } from "@/lib/porfa";
 
 export default function Inicio() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -40,15 +39,11 @@ export default function Inicio() {
   }, [isLoaded, isSignedIn, api, qc]);
 
   const ahora = new Date();
-  const lunes = new Date(ahora); lunes.setDate(ahora.getDate() - ((ahora.getDay() + 6) % 7));
-  const semana = Array.from({ length: 7 }, (_, i) => { const d = new Date(lunes); d.setDate(lunes.getDate() + i); return d; });
-  const conCita = new Set((hoy.data?.agenda ?? []).filter((e) => e.inicio).map((e) => new Date(e.inicio!).toDateString()));
+  const agenda = hoy.data?.agenda ?? [];
   const nombreDia = ahora.toLocaleDateString("es-MX", { weekday: "long" });
   const inicial = (me.data?.user.first_name ?? me.data?.user.name ?? "").trim().charAt(0).toUpperCase();
-  const proximas = (hoy.data?.agenda ?? []).filter((e) => e.inicio && new Date(e.inicio).toDateString() === ahora.toDateString());
   const enEso = hoy.data?.en_eso ?? [];
   const okPendiente = hoy.data?.necesita_ok ?? [];
-  const vacio = hoy.isSuccess && !okPendiente.length && !enEso.length && !(hoy.data?.agenda.length);
 
   function pedir(e: React.FormEvent) {
     e.preventDefault();
@@ -65,19 +60,6 @@ export default function Inicio() {
         <Link href="/cuenta" aria-label="Mi cuenta y mi familia" className="grid h-11 w-11 place-items-center rounded-full bg-[#E7EEF6] text-[16px] font-bold">{inicial || <Icon name="user" size={22} />}</Link>
       </div>
       <h1 className="mt-3.5 text-[40px] font-bold capitalize leading-[1.1] tracking-[-0.8px]">{nombreDia}</h1>
-      <div aria-label="Esta semana" className="mt-2.5 flex gap-0.5">
-        {semana.map((d) => {
-          const hoyEs = d.toDateString() === ahora.toDateString();
-          return (
-            <span key={d.toISOString()} className={`flex flex-1 flex-col items-center gap-0.5 rounded-[14px] py-[7px] ${hoyEs ? "bg-[#12263F] text-[#F5F7FC]" : ""}`}>
-              <span className={`text-[11px] font-semibold ${hoyEs ? "" : "text-[#4A5B73]"}`}>{DIAS[d.getDay()]}</span>
-              <span className="text-[19px] font-bold leading-[1.1]">{d.getDate()}</span>
-              <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full" style={{ background: conCita.has(d.toDateString()) ? "#2B4BF2" : hoyEs ? "#C9DCFF" : "transparent" }} />
-            </span>
-          );
-        })}
-      </div>
-
       <div className="mt-3.5 flex flex-col gap-3">
         {hoy.isPending && (<div aria-hidden="true" className="flex animate-pulse flex-col gap-3"><div className="h-24 rounded-[26px] bg-[#E7EEF6]" /><div className="h-16 rounded-[26px] bg-[#E7EEF6]" /></div>)}
         {okPendiente.map((e) => (
@@ -102,16 +84,8 @@ export default function Inicio() {
             </span>
           </Link>
         ))}
-        <section aria-label="Tu día" className="px-1 pt-1">
-          <h2 className="text-[20px] font-bold">Tu día</h2>
-          {proximas.length ? proximas.map((e) => (
-            <Link key={e.id} href={`/encargo/${e.id}`} className="mt-2 flex items-stretch gap-3.5">
-              <span className="w-[62px] whitespace-nowrap text-[15px] font-bold leading-[1.35]">{hora(e.inicio!)}</span>
-              <span aria-hidden="true" className="w-[3px] flex-none rounded-sm bg-[#12263F]" />
-              <span className="flex-1"><span className="block text-[16px] font-bold leading-[1.35]">{e.resultado?.titulo ?? e.titulo}</span>{e.resultado?.lugar && <span className="mt-px block text-[13px] text-[#4A5B73]">{e.resultado.lugar}</span>}</span>
-            </Link>
-          )) : <p className="mt-2 text-[15px] text-[#4A5B73]">{vacio ? "Aquí vas a ver tus citas. Pídele algo a Porfa y ella se encarga." : "Nada agendado para hoy."}</p>}
-        </section>
+        <LoProximo agenda={agenda} />
+        <Agenda agenda={agenda} />
       </div>
       <InstalarApp />
 

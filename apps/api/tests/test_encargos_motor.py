@@ -263,3 +263,17 @@ def test_si_no_confirman_la_segunda_vuelta_la_app_lo_dice_y_los_avisos_lo_reflej
     assert r["estado"] == "respuesta" and r["vueltas"][-1]["no_confirmada"] and r["vueltas"][-1]["resumen"].startswith("No quedó confirmada.")
     a = next(x for x in c.get("/encargos/avisos").json() if x["id"] == eid)
     assert a["estado"] == "respuesta" and a["no_confirmada"] and a["vueltas"] == 2 and "transcripcion" not in a
+
+
+def test_cuando_queda_listo_el_resumen_dice_cuanto_cuesta_y_que_llevar(listo, db):
+    c, _ = listo
+    eid = pedir(c, canal="llamada")
+    primera = Lector(precio="$135", llevar=["Cartilla de vacunación al día"], duracion="1 hora", anticipo=None, condiciones="Llegar 10 minutos antes")
+    motor.handle_call(db, {"event": "call_analyzed", "call": {"metadata": {"encargo_id": eid}, "transcript": "x " * 40}}, primera)
+    assert c.post(f"/encargos/{eid}/siguiente", json={"accion": "apartar", "nota": "martes a las 2"}).status_code == 200
+    segunda = Lector(confirmado=True, precio=None, condiciones=None, inicio_iso="2026-12-22T14:00", lugar="Veterinaria Luna", folio="V-9", llevar=["Collar con placa"])
+    motor.handle_call(db, {"event": "call_analyzed", "call": {"metadata": {"encargo_id": eid}, "transcript": "Sí, queda el martes a las dos. " * 3}}, segunda)
+    r = c.get(f"/encargos/{eid}").json()["resumen_listo"]
+    assert r["precio"] == "$135" and r["duracion"] == "1 hora" and r["condiciones"] == "Llegar 10 minutos antes"
+    assert r["llevar"] == ["Cartilla de vacunación al día", "Collar con placa"] and r["lugar"] == "Veterinaria Luna" and r["folio"] == "V-9"
+    assert c.get(f"/encargos/{eid}").json()["estado"] == "listo"

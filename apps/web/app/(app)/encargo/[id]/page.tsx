@@ -7,7 +7,7 @@ import { Icon } from "@/components/Icon";
 import { Error as Aviso, Gesto, Pantalla, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
 import { ApiError, useApi } from "@/lib/api";
 import { CalendarioHoja } from "@/components/porfa/Calendario";
-import { Encargo, diaLargo, hora } from "@/lib/porfa";
+import { Encargo, ResumenListo, diaLargo, hora } from "@/lib/porfa";
 
 const SIGUIENTE: { id: string; t: string; d: string }[] = [
   { id: "apartar", t: "Apartar con estos datos", d: "Vuelvo a contactarlos para confirmar lo que me dijeron." },
@@ -15,6 +15,31 @@ const SIGUIENTE: { id: string; t: string; d: string }[] = [
   { id: "comparar", t: "Comparar con otro lugar", d: "Busco otro lugar cerca y lo comparamos." },
   { id: "guardar", t: "Guardarlo", d: "Lo dejo anotado por si luego lo quieres." },
 ];
+
+/** Lo que la persona necesita saber cuando ya quedó: cuánto cuesta, qué llevar, anticipo, duración y condiciones. */
+function ResumenCita({ r }: { r: ResumenListo }) {
+  const filas: [string, string][] = [];
+  if (r.precio) filas.push(["Te va a costar", r.precio]);
+  if (r.anticipo) filas.push(["Anticipo", r.anticipo]);
+  if (r.duracion) filas.push(["Dura", r.duracion]);
+  if (r.incluye.length) filas.push(["Incluye", r.incluye.join(", ")]);
+  if (r.condiciones) filas.push(["Ten en cuenta", r.condiciones]);
+  if (!filas.length && !r.llevar.length) return null;
+  return (
+    <section aria-label="Resumen de tu cita" className="mt-4 rounded-[26px] bg-[#E6EEFF] p-4">
+      <h2 className="text-[17px] font-bold">Resumen</h2>
+      {r.llevar.length > 0 && (
+        <div className="mt-2">
+          <p className="text-[13px] font-bold text-[#3D4E66]">Debes llevar</p>
+          <ul className="mt-1 flex flex-col gap-1">{r.llevar.map((x) => <li key={x} className="flex gap-2 text-[16px] font-semibold leading-snug"><span aria-hidden="true">✓</span>{x}</li>)}</ul>
+        </div>
+      )}
+      <dl className="mt-3 flex flex-col gap-2">
+        {filas.map(([k, v]) => <div key={k}><dt className="text-[13px] font-bold text-[#3D4E66]">{k}</dt><dd className="text-[16px] font-semibold leading-snug">{v}</dd></div>)}
+      </dl>
+    </section>
+  );
+}
 
 export default function EncargoPantalla() {
   const { id } = useParams<{ id: string }>();
@@ -54,6 +79,7 @@ export default function EncargoPantalla() {
         {e.resultado?.folio && <p className="mt-1 text-[13px] text-[#4A5B73]">Folio {e.resultado.folio}</p>}
         {e.para && <p className="mt-1 text-[13px] text-[#4A5B73]">Para {e.para}</p>}
       </div>
+      {e.resumen_listo && <ResumenCita r={e.resumen_listo} />}
       <p className="mt-3 text-[14px] text-[#4A5B73]">Te lo recuerdo aquí en la app un día y una hora antes.</p>
       <Aviso texto={error} />
       <div className="mt-auto flex flex-col gap-3 pt-6">

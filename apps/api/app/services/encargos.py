@@ -58,9 +58,10 @@ def enlace_whatsapp(tel: str | None, texto: str) -> str:
 
 
 def agregar_vuelta(enc, *, resumen: str, precio: str | None = None, incluye: list[str] | None = None, horarios: list[str] | None = None,
-                   condiciones: str | None = None, transcripcion: str | None = None, de: str = "porfa") -> dict:
+                   condiciones: str | None = None, transcripcion: str | None = None, de: str = "porfa",
+                   llevar: list[str] | None = None, anticipo: str | None = None, duracion: str | None = None) -> dict:
     v = {"n": len(enc.vueltas or []) + 1, "de": de, "resumen": resumen.strip(), "precio": precio, "incluye": incluye or [],
-         "horarios": horarios or [], "condiciones": condiciones, "transcripcion": transcripcion,
+         "horarios": horarios or [], "condiciones": condiciones, "transcripcion": transcripcion, "llevar": llevar or [], "anticipo": anticipo, "duracion": duracion,
          "at": datetime.now(timezone.utc).isoformat(), "siguiente": None}
     enc.vueltas = [*(enc.vueltas or []), v]
     return v
@@ -70,7 +71,28 @@ def pasar_a_respuesta(enc) -> None:
     enc.estado = "respuesta"
 
 
-def marcar_listo(enc, *, titulo_: str, inicio: datetime | None, fin: datetime | None, lugar: str | None, folio: str | None = None) -> None:
+def resumen_listo(enc, para: str | None = None) -> dict:
+    """Lo que la persona necesita saber cuando ya quedo: cuanto cuesta, que llevar, anticipo, duracion, donde y con que folio.
+    Junta lo que dijo el negocio en todas las vueltas (lo ultimo que dijo gana)."""
+    r = {"precio": None, "anticipo": None, "duracion": None, "condiciones": None, "llevar": [], "incluye": []}
+    for v in enc.vueltas or []:
+        if v.get("de") != "negocio":
+            continue
+        for k in ("precio", "anticipo", "duracion", "condiciones"):
+            if v.get(k):
+                r[k] = v[k]
+        for k in ("llevar", "incluye"):
+            r[k] = [*r[k], *[x for x in (v.get(k) or []) if x not in r[k]]]
+    res = enc.resultado or {}
+    for k in ("precio", "anticipo", "duracion"):
+        if res.get(k):
+            r[k] = res[k]
+    r["llevar"] = [*r["llevar"], *[x for x in (res.get("llevar") or []) if x not in r["llevar"]]]
+    r.update({"lugar": res.get("lugar") or enc.destino_nombre, "folio": res.get("folio"), "para": para, "atiende": enc.destino_nombre})
+    return r
+
+
+def marcar_listo(enc, *, titulo_: str, inicio: datetime | None, fin: datetime | None, lugar: str | None, folio: str | None = None, **extra) -> None:
     enc.estado = "listo"
     enc.inicio, enc.fin = inicio, fin
-    enc.resultado = {"titulo": titulo_, "lugar": lugar, "folio": folio}
+    enc.resultado = {"titulo": titulo_, "lugar": lugar, "folio": folio, **{k: v for k, v in extra.items() if v}}

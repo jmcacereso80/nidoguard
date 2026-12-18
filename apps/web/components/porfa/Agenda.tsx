@@ -1,0 +1,125 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { cap, cuando } from "@/lib/calendario";
+import { Encargo, hora } from "@/lib/porfa";
+
+type Vista = "dia" | "semana" | "mes";
+const VISTAS: { id: Vista; nombre: string }[] = [{ id: "dia", nombre: "Día" }, { id: "semana", nombre: "Semana" }, { id: "mes", nombre: "Mes" }];
+const INICIALES = ["L", "M", "M", "J", "V", "S", "D"];  // la semana empieza en lunes
+const CLAVE = "porfa:agenda:vista";
+
+const mismoDia = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const mas = (d: Date, dias: number) => { const x = new Date(d); x.setDate(x.getDate() + dias); return x; };
+const lunesDe = (d: Date) => mas(d, -((d.getDay() + 6) % 7));
+const largo = (d: Date) => d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+
+function Fila({ e, conDia }: { e: Encargo; conDia?: boolean }) {
+  return (
+    <Link href={`/encargo/${e.id}`} className="mt-2 flex items-stretch gap-3.5">
+      <span className="w-[62px] flex-none whitespace-nowrap text-[15px] font-bold leading-[1.35]">{hora(e.inicio!)}</span>
+      <span aria-hidden="true" className="w-[3px] flex-none rounded-sm bg-[#12263F]" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[16px] font-bold leading-[1.35]">{e.resultado?.titulo ?? e.titulo}</span>
+        {(conDia || e.resultado?.lugar) && <span className="mt-px block truncate text-[13px] capitalize text-[#4A5B73]">{conDia ? new Date(e.inicio!).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "short" }) : ""}{conDia && e.resultado?.lugar ? " · " : ""}{e.resultado?.lugar ? <span className="normal-case">{e.resultado.lugar}</span> : null}</span>}
+      </span>
+    </Link>
+  );
+}
+
+/** Lo más próximo que ya está agendado: siempre visible, sin importar qué vista del calendario esté abierta. */
+export function LoProximo({ agenda }: { agenda: Encargo[] }) {
+  const prox = agenda.filter((e) => e.inicio).slice(0, 2);
+  const ahora = new Date();
+  return (
+    <section aria-label="Lo más próximo" className="rounded-[26px] bg-[#C9DCFF] p-4">
+      <h2 className="text-[14px] font-bold leading-[1.3]">Lo más próximo</h2>
+      {prox.length ? prox.map((e) => (
+        <Link key={e.id} href={`/encargo/${e.id}`} className="mt-2.5 flex items-center gap-3">
+          <span aria-hidden="true" className="grid h-12 w-12 flex-none place-items-center rounded-full bg-[#FDFDFF]"><Icon name="calendar" size={24} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[19px] font-bold leading-[1.15]">{e.resultado?.titulo ?? e.titulo}</span>
+            <span className="mt-0.5 block text-[14px] leading-[1.35]">{cuando(e.inicio!, ahora)} a las {hora(e.inicio!)}{e.resultado?.lugar ? ` · ${e.resultado.lugar}` : ""}</span>
+          </span>
+          <Icon name="chevron" size={18} />
+        </Link>
+      )) : <p className="mt-1.5 text-[15px] leading-snug">Todavía no tienes nada agendado. Pídele algo a Porfa y aquí aparece lo que sigue.</p>}
+    </section>
+  );
+}
+
+/** Calendario de las citas agendadas: por día, por semana o por mes. */
+export function Agenda({ agenda }: { agenda: Encargo[] }) {
+  const [vista, setVista] = useState<Vista>("semana");
+  const [ancla, setAncla] = useState(() => new Date());
+  useEffect(() => { try { const v = localStorage.getItem(CLAVE) as Vista | null; if (v && VISTAS.some((x) => x.id === v)) setVista(v); } catch {} }, []);
+  const elegirVista = (v: Vista) => { setVista(v); try { localStorage.setItem(CLAVE, v); } catch {} };
+
+  const ahora = new Date();
+  const citas = agenda.filter((e) => e.inicio);
+  const delDia = (d: Date) => citas.filter((e) => mismoDia(new Date(e.inicio!), d));
+  const conCita = new Set(citas.map((e) => new Date(e.inicio!).toDateString()));
+
+  const lunes = lunesDe(ancla);
+  const semana = Array.from({ length: 7 }, (_, i) => mas(lunes, i));
+  const primero = new Date(ancla.getFullYear(), ancla.getMonth(), 1);
+  const huecos = (primero.getDay() + 6) % 7;
+  const diasMes = new Date(ancla.getFullYear(), ancla.getMonth() + 1, 0).getDate();
+  const celdas: (Date | null)[] = [...Array(huecos).fill(null), ...Array.from({ length: diasMes }, (_, i) => new Date(ancla.getFullYear(), ancla.getMonth(), i + 1))];
+  while (celdas.length % 7) celdas.push(null);
+
+  const mover = (n: number) => setAncla((a) => vista === "mes" ? new Date(a.getFullYear(), a.getMonth() + n, 1) : mas(a, n * (vista === "semana" ? 7 : 1)));
+  const titulo = vista === "dia" ? cap(largo(ancla))
+    : vista === "semana" ? `${semana[0].toLocaleDateString("es-MX", { day: "numeric", month: "short" })} – ${semana[6].toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`
+    : cap(ancla.toLocaleDateString("es-MX", { month: "long", year: "numeric" }));
+
+  const diaBoton = (d: Date) => {
+    const sel = mismoDia(d, ancla), hoyEs = mismoDia(d, ahora);
+    return (
+      <button key={d.toISOString()} type="button" aria-label={largo(d)} aria-pressed={sel} onClick={() => setAncla(d)}
+        className={`flex flex-1 flex-col items-center gap-0.5 rounded-[14px] py-[7px] ${sel ? "bg-[#12263F] text-[#F5F7FC]" : hoyEs ? "bg-[#E7EEF6]" : ""}`}>
+        {vista === "semana" && <span className={`text-[11px] font-semibold ${sel ? "" : "text-[#4A5B73]"}`}>{INICIALES[(d.getDay() + 6) % 7]}</span>}
+        <span className="text-[17px] font-bold leading-[1.1]">{d.getDate()}</span>
+        <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full" style={{ background: conCita.has(d.toDateString()) ? (sel ? "#C9DCFF" : "#2B4BF2") : "transparent" }} />
+      </button>
+    );
+  };
+
+  const lista = vista === "semana" ? semana.flatMap((d) => delDia(d)) : delDia(ancla);
+  const vacio = vista === "semana" ? "No tienes nada esta semana." : vista === "dia" ? "No tienes nada este día." : "Nada agendado este día.";
+  return (
+    <section aria-label="Mi calendario" className="px-1 pt-1">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[20px] font-bold">Mi calendario</h2>
+        <div role="tablist" aria-label="Ver por" className="flex rounded-full bg-[#E7EEF6] p-0.5">
+          {VISTAS.map((v) => (
+            <button key={v.id} role="tab" aria-selected={vista === v.id} type="button" onClick={() => elegirVista(v.id)}
+              className={`h-8 rounded-full px-3 text-[13px] font-bold ${vista === v.id ? "bg-[#12263F] text-[#F5F7FC]" : "text-[#12263F]"}`}>{v.nombre}</button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-2.5 flex items-center gap-1">
+        <button type="button" aria-label="Anterior" onClick={() => mover(-1)} className="grid h-9 w-9 place-items-center rounded-full bg-[#E7EEF6]"><span className="rotate-180"><Icon name="chevron" size={18} /></span></button>
+        <p className="flex-1 text-center text-[15px] font-bold">{titulo}</p>
+        <button type="button" aria-label="Siguiente" onClick={() => mover(1)} className="grid h-9 w-9 place-items-center rounded-full bg-[#E7EEF6]"><Icon name="chevron" size={18} /></button>
+        {!mismoDia(ancla, ahora) && <button type="button" onClick={() => setAncla(new Date())} className="ml-1 h-9 rounded-full px-3 text-[13px] font-bold text-[#2B4BF2]">Hoy</button>}
+      </div>
+
+      {vista === "semana" && <div className="mt-2 flex gap-0.5">{semana.map(diaBoton)}</div>}
+      {vista === "mes" && (
+        <div className="mt-2">
+          <div className="flex gap-0.5">{INICIALES.map((l, i) => <span key={i} className="flex-1 text-center text-[11px] font-semibold text-[#4A5B73]">{l}</span>)}</div>
+          {Array.from({ length: celdas.length / 7 }, (_, r) => (
+            <div key={r} className="mt-0.5 flex gap-0.5">{celdas.slice(r * 7, r * 7 + 7).map((d, i) => d ? diaBoton(d) : <span key={i} className="flex-1" />)}</div>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-2">
+        {vista !== "dia" && vista !== "semana" && <p className="text-[14px] font-bold capitalize text-[#4A5B73]">{largo(ancla)}</p>}
+        {lista.length ? lista.map((e) => <Fila key={e.id} e={e} conDia={vista === "semana"} />) : <p className="mt-2 text-[15px] text-[#4A5B73]">{vacio}</p>}
+      </div>
+    </section>
+  );
+}

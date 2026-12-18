@@ -14,3 +14,16 @@ export function enlaceOutlook(c: CitaCal): string {
   const q = new URLSearchParams({ path: "/calendar/action/compose", rru: "addevent", subject: c.titulo, startdt: new Date(c.inicio).toISOString(), enddt: fin(c).toISOString(), body: detalles, location: c.lugar ?? "" });
   return `https://outlook.live.com/calendar/0/deeplink/compose?${q}`;
 }
+
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "Hoy", "Mañana", "En 3 días" o el día, para decir cuándo es lo más próximo. */
+export function cuando(inicio: string, ahora = new Date()): string {
+  const d = new Date(inicio);
+  const dias = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime()) / 86400000);
+  if (dias <= 0) return "Hoy";
+  if (dias === 1) return "Mañana";
+  if (dias < 7) return `En ${dias} días`;
+  return cap(d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "short" }));
+}
+
