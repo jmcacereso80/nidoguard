@@ -25,5 +25,7 @@ if [ "${OK:-0}" != 1 ]; then
   exit 1
 fi
 echo "$GIT_SHA" > .ultima
-docker image prune -f >/dev/null
+# El disco se llenaba con imagenes viejas (una por deploy): se borran las que ya no usa nadie y tienen mas de un dia
+docker image prune -af --filter "until=24h" >/dev/null
+docker builder prune -af --filter "until=48h" >/dev/null
 echo "Listo: $GIT_SHA"
