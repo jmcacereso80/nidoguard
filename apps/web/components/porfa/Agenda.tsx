@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { cap, cuando } from "@/lib/calendario";
-import { Encargo, hora } from "@/lib/porfa";
+import { cap, diaCorto } from "@/lib/calendario";
+import { Encargo, hora, tipoDe } from "@/lib/porfa";
 
 type Vista = "dia" | "semana" | "mes";
 const VISTAS: { id: Vista; nombre: string }[] = [{ id: "dia", nombre: "Día" }, { id: "semana", nombre: "Semana" }, { id: "mes", nombre: "Mes" }];
@@ -28,29 +28,61 @@ function Fila({ e, conDia }: { e: Encargo; conDia?: boolean }) {
   );
 }
 
-/** Lo más próximo que ya está agendado: siempre visible, sin importar qué vista del calendario esté abierta. */
+/** Lo próximo que ya está agendado: una sola tarjeta, con el lugar como título y el día y la hora debajo. */
 export function LoProximo({ agenda }: { agenda: Encargo[] }) {
-  const prox = agenda.filter((e) => e.inicio).slice(0, 2);
+  const e = agenda.find((x) => x.inicio);
   const ahora = new Date();
+  if (!e) return (
+    <section aria-label="Lo próximo" className="rounded-[24px] bg-[#E6EEFF] p-4">
+      <h2 className="text-[13px] font-bold text-[#3D4E66]">Lo próximo</h2>
+      <p className="mt-1.5 text-[15px] leading-snug">Todavía no tienes nada agendado. Pídele algo a Porfa y aquí aparece lo que sigue.</p>
+    </section>
+  );
   return (
-    <section aria-label="Lo más próximo" className="rounded-[26px] bg-[#C9DCFF] p-4">
-      <h2 className="text-[14px] font-bold leading-[1.3]">Lo más próximo</h2>
-      {prox.length ? prox.map((e) => (
-        <Link key={e.id} href={`/encargo/${e.id}`} className="mt-2.5 flex items-center gap-3">
-          <span aria-hidden="true" className="grid h-12 w-12 flex-none place-items-center rounded-full bg-[#FDFDFF]"><Icon name="calendar" size={24} /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[19px] font-bold leading-[1.15]">{e.resultado?.titulo ?? e.titulo}</span>
-            <span className="mt-0.5 block text-[14px] leading-[1.35]">{cuando(e.inicio!, ahora)} a las {hora(e.inicio!)}{e.resultado?.lugar ? ` · ${e.resultado.lugar}` : ""}</span>
-          </span>
-          <Icon name="chevron" size={18} />
-        </Link>
-      )) : <p className="mt-1.5 text-[15px] leading-snug">Todavía no tienes nada agendado. Pídele algo a Porfa y aquí aparece lo que sigue.</p>}
+    <Link href={`/encargo/${e.id}`} aria-label={`Lo próximo: ${e.destino_nombre ?? e.titulo}`} className="block rounded-[24px] bg-[#E6EEFF] p-4">
+      <span className="block text-[13px] font-bold text-[#3D4E66]">Lo próximo</span>
+      <span className="mt-2 flex items-center gap-3">
+        <span aria-hidden="true" className="grid h-[46px] w-[46px] flex-none place-items-center rounded-full bg-white"><Icon name={tipoDe(e.tipo).icono} size={22} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[21px] font-bold leading-[1.2]">{e.destino_nombre ?? e.resultado?.titulo ?? e.titulo}</span>
+          <span className="mt-0.5 block text-[14px] text-[#3D4E66]">{tipoDe(e.tipo).nombre} · {diaCorto(e.inicio!, ahora).toLowerCase().replace(/^./, (c) => c.toUpperCase())}, {hora(e.inicio!)}</span>
+        </span>
+        <span className="flex text-[#3D4E66]"><Icon name="chevron" size={18} /></span>
+      </span>
+    </Link>
+  );
+}
+
+/** La semana en una tira: puntos en los días con algo agendado. Día, Semana y Mes viven en /calendario. */
+export function TiraSemana({ agenda }: { agenda: Encargo[] }) {
+  const ahora = new Date();
+  const lunes = lunesDe(ahora);
+  const dias = Array.from({ length: 7 }, (_, i) => mas(lunes, i));
+  const conCita = new Set(agenda.filter((e) => e.inicio).map((e) => new Date(e.inicio!).toDateString()));
+  return (
+    <section aria-label="Esta semana" className="rounded-[20px] border border-[#12263F]/8 bg-white px-3 pb-2 pt-1 shadow-[0_2px_10px_rgba(18,38,63,.04)]">
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-[14px] font-bold">Esta semana</h2>
+        <Link href="/calendario" className="flex min-h-11 items-center gap-0.5 text-[14px] font-bold text-[#2B4BF2]">Ver calendario<Icon name="chevron" size={16} stroke={2.4} /></Link>
+      </div>
+      <Link href="/calendario" aria-label="Ver mi calendario" className="-mt-1 flex gap-0.5">
+        {dias.map((d, i) => {
+          const hoyEs = mismoDia(d, ahora);
+          return (
+            <span key={i} className={`flex flex-1 flex-col items-center gap-0.5 rounded-[14px] py-[7px] ${hoyEs ? "bg-[#12263F] text-[#F5F7FC]" : ""}`}>
+              <span className={`text-[11px] font-semibold ${hoyEs ? "" : "text-[#4A5B73]"}`}>{INICIALES[i]}</span>
+              <span className="text-[17px] font-bold leading-[1.1]">{d.getDate()}</span>
+              <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full" style={{ background: conCita.has(d.toDateString()) ? (hoyEs ? "#C9DCFF" : "#2B4BF2") : "transparent" }} />
+            </span>
+          );
+        })}
+      </Link>
     </section>
   );
 }
 
 /** Calendario de las citas agendadas: por día, por semana o por mes. */
-export function Agenda({ agenda }: { agenda: Encargo[] }) {
+export function Agenda({ agenda, conTitulo = true }: { agenda: Encargo[]; conTitulo?: boolean }) {
   const [vista, setVista] = useState<Vista>("semana");
   const [ancla, setAncla] = useState(() => new Date());
   useEffect(() => { try { const v = localStorage.getItem(CLAVE) as Vista | null; if (v && VISTAS.some((x) => x.id === v)) setVista(v); } catch {} }, []);
@@ -60,6 +92,7 @@ export function Agenda({ agenda }: { agenda: Encargo[] }) {
   const citas = agenda.filter((e) => e.inicio);
   const delDia = (d: Date) => citas.filter((e) => mismoDia(new Date(e.inicio!), d));
   const conCita = new Set(citas.map((e) => new Date(e.inicio!).toDateString()));
+  const proxima = citas.find((e) => new Date(e.inicio!).getTime() >= new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime());
 
   const lunes = lunesDe(ancla);
   const semana = Array.from({ length: 7 }, (_, i) => mas(lunes, i));
@@ -91,7 +124,7 @@ export function Agenda({ agenda }: { agenda: Encargo[] }) {
   return (
     <section aria-label="Mi calendario" className="px-1 pt-1">
       <div className="flex items-center justify-between">
-        <h2 className="text-[20px] font-bold">Mi calendario</h2>
+        {conTitulo && <h2 className="text-[20px] font-bold">Mi calendario</h2>}
         <div role="tablist" aria-label="Ver por" className="flex rounded-full bg-[#E7EEF6] p-0.5">
           {VISTAS.map((v) => (
             <button key={v.id} role="tab" aria-selected={vista === v.id} type="button" onClick={() => elegirVista(v.id)}
@@ -118,7 +151,15 @@ export function Agenda({ agenda }: { agenda: Encargo[] }) {
 
       <div className="mt-2">
         {vista !== "dia" && vista !== "semana" && <p className="text-[14px] font-bold capitalize text-[#4A5B73]">{largo(ancla)}</p>}
-        {lista.length ? lista.map((e) => <Fila key={e.id} e={e} conDia={vista === "semana"} />) : <p className="mt-2 text-[15px] text-[#4A5B73]">{vacio}</p>}
+        {lista.length ? lista.map((e) => <Fila key={e.id} e={e} conDia={vista === "semana"} />) : (
+          <div className="mt-3 rounded-[20px] border border-[#12263F]/8 bg-white p-4 text-center">
+            <p className="text-[16px] font-bold">{vacio}</p>
+            {proxima && (<>
+              <p className="mt-1.5 text-[14px] leading-snug text-[#4A5B73]">Lo próximo es {diaCorto(proxima.inicio!, ahora).toLowerCase()}, {hora(proxima.inicio!)}{proxima.destino_nombre ? `, en ${proxima.destino_nombre}` : ""}.</p>
+              <button type="button" onClick={() => setAncla(new Date(proxima.inicio!))} className="mt-3 flex h-12 w-full items-center justify-center rounded-full bg-[#2B4BF2] text-[16px] font-bold text-[#F5F7FC]">Ir a {diaCorto(proxima.inicio!, ahora).toLowerCase()}</button>
+            </>)}
+          </div>
+        )}
       </div>
     </section>
   );

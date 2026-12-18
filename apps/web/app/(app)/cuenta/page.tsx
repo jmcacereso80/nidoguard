@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useClerk } from "@clerk/nextjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
+import { InstalarFila } from "@/components/InstalarApp";
 import { Pantalla, tarjeta } from "@/components/porfa/ui";
+import { textoVersion } from "@/lib/version";
 import { Me, useApi } from "@/lib/api";
 import { Familiar, Preferencias } from "@/lib/porfa";
 
@@ -59,8 +61,10 @@ export default function CuentaPantalla() {
         <Fila href="/contactos" icono="user" titulo="Contactos de confianza" />
         <Fila href="/plan" icono="star" titulo="Mi plan" />
         <Fila href="/saldo" icono="wallet" titulo="Mis créditos" />
+        <InstalarFila />
         <Fila href="/inicio?tutorial=1" icono="info" titulo="Ver el recorrido de Porfa" />
       </div>
+      <p className="mt-4 text-center text-[13px] font-semibold text-[#4A5B73]">{textoVersion}</p>
       <button className="mt-6 h-12 rounded-full text-[15px] font-bold text-[#4A5B73]" onClick={() => signOut({ redirectUrl: "/sign-in" })}>Cerrar sesión</button>
     </Pantalla>
   );

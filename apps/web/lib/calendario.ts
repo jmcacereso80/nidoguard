@@ -27,3 +27,12 @@ export function cuando(inicio: string, ahora = new Date()): string {
   return cap(d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "short" }));
 }
 
+
+/** "Hoy", "Mañana" o "Martes 22": el día corto de una cita, para las tarjetas. */
+export function diaCorto(inicio: string, ahora = new Date()): string {
+  const d = new Date(inicio);
+  const dias = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime()) / 86400000);
+  if (dias === 0) return "Hoy";
+  if (dias === 1) return "Mañana";
+  return `${cap(d.toLocaleDateString("es-MX", { weekday: "long" }))} ${d.getDate()}`;
+}

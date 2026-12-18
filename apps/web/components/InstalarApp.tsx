@@ -10,8 +10,8 @@ function leerDescartada(): number | null {
   try { const v = localStorage.getItem(CLAVE); return v ? Number(v) : null; } catch { return null; }
 }
 
-/** Ícono del encabezado para agregar Porfa a la pantalla de inicio del teléfono. Se oculta si ya está instalada. */
-export function InstalarIcono() {
+/** Fila de Mi cuenta para agregar Porfa a la pantalla de inicio del teléfono. Se oculta si ya está instalada. */
+export function InstalarFila() {
   const [evento, setEvento] = useState<EventoInstalar | null>(null);
   const [iphone, setIphone] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -36,7 +36,11 @@ export function InstalarIcono() {
   };
   return (
     <>
-      <button type="button" onClick={tocar} aria-label="Agregar Porfa a la pantalla de inicio" className="grid h-11 w-11 place-items-center rounded-full bg-[#E7EEF6]"><Icon name="plus" size={22} stroke={2.4} /></button>
+      <button type="button" onClick={tocar} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+        <span aria-hidden="true" className="grid h-10 w-10 flex-none place-items-center rounded-full bg-[#E7EEF6]"><Icon name="plus" size={20} /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[16px] font-bold">Agregar Porfa a mi inicio</span><span className="block text-[13px] text-[#4A5B73]">La abres como cualquier app</span></span>
+        <Icon name="chevron" size={18} />
+      </button>
       {abierto && (
         <div className="fixed inset-0 z-50 flex items-end bg-[#12263F]/40" role="dialog" aria-modal="true" aria-label="Agregar a la pantalla de inicio" onClick={() => setAbierto(false)}>
           <div className="mx-auto w-full max-w-md rounded-t-[28px] bg-[#FBFCFE] px-5 pb-8 pt-6 text-[#12263F]" onClick={(e) => e.stopPropagation()}>

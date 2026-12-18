@@ -7,9 +7,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { Tutorial } from "@/components/Tutorial";
-import { InstalarApp, InstalarIcono } from "@/components/InstalarApp";
-import { textoVersion } from "@/lib/version";
-import { Agenda, LoProximo } from "@/components/porfa/Agenda";
+import { InstalarApp } from "@/components/InstalarApp";
+import { LoProximo, TiraSemana } from "@/components/porfa/Agenda";
 import { Gesto } from "@/components/porfa/ui";
 import { Home, Me, useApi } from "@/lib/api";
 import { Hoy, TIPOS } from "@/lib/porfa";
@@ -20,6 +19,9 @@ export default function Inicio() {
   const api = useApi();
   const qc = useQueryClient();
   const [texto, setTexto] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  // Al volver con "atrás" (el teléfono guarda la pantalla tal cual), se quita el "cargando" y se puede pedir otra vez.
+  useEffect(() => { const alVolver = () => setEnviando(false); window.addEventListener("pageshow", alVolver); return () => window.removeEventListener("pageshow", alVolver); }, []);
   useEffect(() => { if (isLoaded && !isSignedIn) router.replace("/sign-in"); }, [isLoaded, isSignedIn, router]);
 
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me"), enabled: isLoaded && !!isSignedIn, retry: false });
@@ -41,14 +43,17 @@ export default function Inicio() {
 
   const ahora = new Date();
   const agenda = hoy.data?.agenda ?? [];
-  const nombreDia = ahora.toLocaleDateString("es-MX", { weekday: "long" });
+  const fecha = ahora.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  const nombre = (me.data?.user.first_name ?? "").trim();
   const inicial = (me.data?.user.first_name ?? me.data?.user.name ?? "").trim().charAt(0).toUpperCase();
   const enEso = hoy.data?.en_eso ?? [];
   const okPendiente = hoy.data?.necesita_ok ?? [];
 
   function pedir(e: React.FormEvent) {
     e.preventDefault();
+    if (enviando) return;
     const q = texto.trim();
+    setEnviando(true);
     router.push(q ? `/pedir/cita?que=${encodeURIComponent(q)}&libre=1` : "/pedir/cita");
   }
 
@@ -58,11 +63,11 @@ export default function Inicio() {
       <div className="flex h-11 items-center gap-2">
         <Logo size={32} />
         <span className="flex-1" />
-        <InstalarIcono />
         <Link href="/cuenta" aria-label="Mi cuenta y mi familia" className="grid h-11 w-11 place-items-center rounded-full bg-[#E7EEF6] text-[16px] font-bold">{inicial || <Icon name="user" size={22} />}</Link>
       </div>
-      <h1 className="mt-3.5 text-[40px] font-bold capitalize leading-[1.1] tracking-[-0.8px]">{nombreDia}</h1>
-      <div className="mt-3.5 flex flex-col gap-3">
+      <h1 className="mt-3.5 text-[34px] font-bold leading-[1.1] tracking-[-0.6px]">{nombre ? `Hola, ${nombre}` : "Hola"}</h1>
+      <p className="mt-1 text-[15px] capitalize text-[#4A5B73]">{fecha}</p>
+      <div className="mt-[18px] flex flex-col gap-3">
         {hoy.isPending && (<div aria-hidden="true" className="flex animate-pulse flex-col gap-3"><div className="h-24 rounded-[26px] bg-[#E7EEF6]" /><div className="h-16 rounded-[26px] bg-[#E7EEF6]" /></div>)}
         {okPendiente.map((e) => (
           <section key={e.id} aria-label="Necesita tu OK" className="rounded-[26px] bg-[#FFD3C2] p-4">
@@ -87,26 +92,28 @@ export default function Inicio() {
           </Link>
         ))}
         <LoProximo agenda={agenda} />
-        <Agenda agenda={agenda} />
+        <TiraSemana agenda={agenda} />
       </div>
       <InstalarApp />
-      <p className="mt-4 text-center text-[12px] font-semibold text-[#4A5B73]/70">{textoVersion}</p>
 
-      <div className="mt-auto pt-6">
-        <div className="flex justify-between">
+      <section aria-labelledby="acc" className="mt-auto rounded-[28px] border border-[#12263F]/8 bg-white px-3.5 pb-3.5 pt-4 shadow-[0_8px_24px_rgba(18,38,63,.10)]">
+        <h2 id="acc" className="px-1 text-[22px] font-bold leading-[1.1]">Tú dile a Porfa.</h2>
+        <div className="mt-3 flex gap-2 px-0.5">
           {TIPOS.map((t) => (
-            <Link key={t.id} href={`/pedir/${t.id}`} className="flex w-16 flex-col items-center gap-[5px] text-[12px] font-bold">
-              <span aria-hidden="true" className="grid h-[46px] w-[46px] place-items-center rounded-full bg-[#E7EEF6]"><Icon name={t.icono} size={22} /></span>{t.nombre}
-            </Link>
+            <Link key={t.id} href={`/pedir/${t.id}`} aria-disabled={enviando} onClick={(e) => { if (enviando) e.preventDefault(); }}
+              className={`flex h-11 flex-1 items-center justify-center rounded-full bg-[#E7EEF6] px-2 text-[14px] font-bold ${enviando ? "opacity-50" : ""}`}>{t.nombre}</Link>
           ))}
         </div>
-        <form onSubmit={pedir} className="mt-3.5 flex items-center gap-2">
+        <form onSubmit={pedir} aria-busy={enviando} className="mt-3 flex items-center gap-1.5 rounded-full bg-[#F1F4F9] p-1">
           <label htmlFor="q" className="sr-only">Cuéntame qué necesitas</label>
-          <input id="q" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Cuéntame qué necesitas"
-            className="h-[52px] min-w-0 flex-1 rounded-full border border-[#12263F]/12 bg-white px-5 text-[16px] font-semibold placeholder:font-medium placeholder:text-[#4A5B73] focus:outline-none focus:ring-2 focus:ring-[#12263F]" />
-          <button aria-label="Pedirle a Porfa" className="grid h-[52px] w-[52px] flex-none place-items-center rounded-full bg-[#2B4BF2] text-white"><Icon name="chevron" size={22} stroke={2.6} /></button>
+          <input id="q" value={texto} onChange={(e) => setTexto(e.target.value)} readOnly={enviando} placeholder="Cuéntame qué necesitas"
+            className={`h-11 min-w-0 flex-1 bg-transparent px-3 text-[16px] font-semibold placeholder:font-medium placeholder:text-[#4A5B73] focus:outline-none ${enviando ? "text-[#4A5B73]" : ""}`} />
+          <button disabled={enviando} aria-label={enviando ? "Un momento, Porfa lo está leyendo" : "Pedirle a Porfa"} className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[#2B4BF2] text-white">
+            {enviando ? <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-[3px] border-white/40 border-t-white motion-reduce:animate-none" /> : <Icon name="chevron" size={22} stroke={2.6} />}
+          </button>
         </form>
-      </div>
+        <p role="status" aria-live="polite" className={`overflow-hidden px-3 text-[13px] font-semibold text-[#3D4E66] transition-all ${enviando ? "mt-2 max-h-6 opacity-100" : "max-h-0 opacity-0"}`}>{enviando ? "Un momento, Porfa lo está leyendo…" : ""}</p>
+      </section>
     </main>
   );
 }
