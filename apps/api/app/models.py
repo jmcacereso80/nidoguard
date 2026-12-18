@@ -58,6 +58,8 @@ class User(Base):
     first_name: Mapped[str | None] = mapped_column(String(120))
     last_name: Mapped[str | None] = mapped_column(String(160))
     phone_e164: Mapped[str | None] = mapped_column(String(20))  # para agendar; solo se comparte con permiso
+    gender: Mapped[str | None] = mapped_column(String(20))  # mujer | hombre | no_binario | prefiero_no_decir
+    birth_date: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = now()
 
 

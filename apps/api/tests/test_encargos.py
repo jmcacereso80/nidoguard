@@ -95,3 +95,14 @@ def test_yo_lo_mando_y_ya_me_contestaron(pc):
 def test_bandeja_solo_para_el_equipo(pc, monkeypatch):
     monkeypatch.setattr(get_settings(), "admin_email", "otro@correo.mx")
     assert pc.get("/operador/encargos").status_code == 403
+
+
+def test_datos_personales_sexo_y_fecha_de_nacimiento(pc):
+    assert pc.put("/me/profile", json={"first_name": "Alex", "gender": "no_binario", "birth_date": "1990-05-20"}).status_code == 200
+    u = pc.get("/me").json()["user"]
+    assert u["gender"] == "no_binario" and u["birth_date"] == "1990-05-20"
+    assert pc.put("/me/profile", json={"first_name": "Alex", "gender": "otro"}).status_code == 422
+    assert pc.put("/me/profile", json={"first_name": "Alex", "birth_date": "2999-01-01"}).status_code == 422
+    # sin mandar los campos no se borran
+    assert pc.put("/me/profile", json={"first_name": "Alex"}).status_code == 200
+    assert pc.get("/me").json()["user"]["gender"] == "no_binario"

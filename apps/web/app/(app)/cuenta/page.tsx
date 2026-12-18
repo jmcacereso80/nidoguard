@@ -38,6 +38,11 @@ export default function CuentaPantalla() {
   return (
     <Pantalla titulo="Mi cuenta" atras="/inicio">
       <p className="-mt-2 text-[15px] text-[#4A5B73]">{me.data?.user.email}</p>
+      <Link href="/hogar/datos?volver=/cuenta" className={`${tarjeta} mt-4 flex items-center gap-3 px-4 py-3.5`}>
+        <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[#C9DCFF]"><Icon name="user" size={22} /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Mis datos</span><span className="block truncate text-[13px] text-[#4A5B73]">{me.data?.user.first_name ? [[me.data.user.first_name, me.data.user.last_name].filter(Boolean).join(" "), me.data.user.gender ? ({ mujer: "Mujer", hombre: "Hombre", no_binario: "No binario", prefiero_no_decir: "" } as Record<string, string>)[me.data.user.gender] : ""].filter(Boolean).join(" · ") : "Agrega tu nombre, sexo y edad"}</span></span>
+        <Icon name="chevron" size={18} />
+      </Link>
       <Link href="/familia" className={`${tarjeta} mt-4 flex items-center gap-3 px-4 py-3.5`}>
         <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[#FFD3C2]"><Icon name="heart" size={22} /></span>
         <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Mi familia y mis mascotas</span><span className="block truncate text-[13px] text-[#4A5B73]">{familia.data?.length ? familia.data.map((f) => f.nombre).join(", ") : "Agrega a tu familia y a tu perro"}</span></span>

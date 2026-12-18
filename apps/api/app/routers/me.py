@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -39,6 +39,8 @@ class ProfileIn(BaseModel):
     first_name: str = Field(min_length=1, max_length=120)
     last_name: str | None = Field(default=None, max_length=160)
     phone: str | None = Field(default=None, max_length=30)
+    gender: str | None = Field(default=None, pattern="^(mujer|hombre|no_binario|prefiero_no_decir)$")
+    birth_date: date | None = None
 
 
 class PhoneIn(BaseModel):
@@ -73,7 +75,8 @@ def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
         .where(Membership.user_id == user.id)
     )
     return {"user": {"id": str(user.id), "email": user.email, "name": full_name(user), "first_name": user.first_name,
-                     "last_name": user.last_name, "phone": user.phone_e164},
+                     "last_name": user.last_name, "phone": user.phone_e164,
+                     "gender": user.gender, "birth_date": user.birth_date.isoformat() if user.birth_date else None},
             "home": _org_out(db, org) if org else None,
             "suggested_spaces": SUGGESTED_SPACES}
 
@@ -156,6 +159,12 @@ def set_profile(body: ProfileIn, user: User = Depends(current_user), db: Session
             if not e164:
                 raise HTTPException(422, "Escribe tu teléfono a 10 dígitos.")
             user.phone_e164 = e164
+    if "gender" in body.model_fields_set:
+        user.gender = body.gender
+    if "birth_date" in body.model_fields_set:
+        if body.birth_date and not (date(1900, 1, 1) <= body.birth_date <= date.today()):
+            raise HTTPException(422, "Revisa tu fecha de nacimiento.")
+        user.birth_date = body.birth_date
     db.commit()
     return {"first_name": user.first_name, "last_name": user.last_name, "name": user.name, "phone": user.phone_e164}
 
