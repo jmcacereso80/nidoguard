@@ -1,4 +1,5 @@
 """Porfa: encargos, contactos de confianza, familia y preferencias. Lo que hoy no hace un agente lo ve y lo resuelve una persona del equipo (bandeja del operador)."""
+import re
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -31,6 +32,9 @@ class ContactoIn(BaseModel):
 
 
 class ContactoEdit(BaseModel):
+    categoria: str | None = Field(default=None, pattern="^(citas|servicios|planes|empresas)$")
+    tipo: str | None = Field(default=None, max_length=60)
+    pais: str | None = Field(default=None, pattern="^(MX|CO)$")
     nombre: str | None = Field(default=None, max_length=120)
     telefono: str | None = Field(default=None, max_length=30)
     canal: str | None = Field(default=None, pattern="^(whatsapp|llamada)$")
@@ -73,12 +77,21 @@ def _propio(db: Session, model, org: Organization, id_: uuid.UUID):
 @router.patch("/contactos/{contacto_id}")
 def editar_contacto(contacto_id: uuid.UUID, body: ContactoEdit, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     c = _propio(db, Contacto, org, contacto_id)
-    if body.telefono is not None:
-        tel = svc.telefono(c.pais, body.telefono)
+    if body.tipo is not None and not body.tipo.strip():
+        raise HTTPException(422, "Escribe qué tipo de contacto es.")
+    if body.nombre is not None and not body.nombre.strip():
+        raise HTTPException(422, "Escribe el nombre.")
+    if body.pais is not None or body.telefono is not None:
+        pais = body.pais or c.pais
+        # Si solo cambia el país se vuelve a armar el mismo número con la lada nueva; si cambia el número se valida con el país.
+        crudo = body.telefono if body.telefono is not None else re.sub(r"^\+(52|57)", "", c.telefono_e164 or "")
+        tel = svc.telefono(pais, crudo)
         if not tel:
             raise HTTPException(422, "Revisa el número: debe tener 10 dígitos.")
-        c.telefono_e164 = tel
-    for k in ("nombre", "canal", "con_quien", "notas"):
+        c.pais, c.telefono_e164 = pais, tel
+    if body.categoria is not None:
+        c.categoria = body.categoria
+    for k in ("tipo", "nombre", "canal", "con_quien", "notas"):
         v = getattr(body, k)
         if v is not None:
             setattr(c, k, v.strip() or None if k in ("con_quien", "notas") else v.strip())

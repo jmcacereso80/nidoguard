@@ -106,3 +106,21 @@ def test_datos_personales_sexo_y_fecha_de_nacimiento(pc):
     # sin mandar los campos no se borran
     assert pc.put("/me/profile", json={"first_name": "Alex"}).status_code == 200
     assert pc.get("/me").json()["user"]["gender"] == "no_binario"
+
+
+def test_contactos_ver_y_editar_todo(pc):
+    cid = contacto(pc).json()["id"]
+    r = pc.patch(f"/contactos/{cid}", json={"tipo": "Abogado", "categoria": "servicios", "nombre": "Lic. Ruiz", "telefono": "55 9999 0000",
+                                            "canal": "llamada", "con_quien": "Con Ana", "notas": "Solo por la tarde"})
+    assert r.status_code == 200
+    c = next(x for x in pc.get("/contactos").json()["contactos"] if x["id"] == cid)
+    assert (c["tipo"], c["categoria"], c["nombre"], c["telefono"], c["canal"], c["con_quien"], c["notas"]) == \
+           ("Abogado", "servicios", "Lic. Ruiz", "+525599990000", "llamada", "Con Ana", "Solo por la tarde")
+    # cambiar solo el pais conserva el numero con la lada nueva
+    assert pc.patch(f"/contactos/{cid}", json={"pais": "CO", "telefono": "300 123 4567"}).json()["telefono"] == "+573001234567"
+    assert pc.patch(f"/contactos/{cid}", json={"pais": "MX"}).json()["telefono"] == "+523001234567"   # mismo numero, lada de Mexico
+    assert pc.patch(f"/contactos/{cid}", json={"tipo": "  "}).status_code == 422
+    assert pc.patch(f"/contactos/{cid}", json={"categoria": "compras"}).status_code == 422
+    assert pc.patch(f"/contactos/{cid}", json={"con_quien": ""}).json()["con_quien"] is None
+    assert pc.delete(f"/contactos/{cid}").status_code == 204
+    assert cid not in [x["id"] for x in pc.get("/contactos").json()["contactos"]]
