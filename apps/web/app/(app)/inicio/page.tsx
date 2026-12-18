@@ -52,6 +52,7 @@ export default function Inicio() {
       <div className="flex h-11 items-center gap-2">
         <Logo size={32} />
         <span className="flex-1" />
+        <Link href="/familia" aria-label="Tu familia y tus mascotas" className="grid h-11 w-11 place-items-center rounded-full border border-[#12263F]/10 bg-white"><Icon name="heart" size={22} /></Link>
         <Link href="/contactos" aria-label="Tus contactos de confianza" className="grid h-11 w-11 place-items-center rounded-full border border-[#12263F]/10 bg-white"><Icon name="user" size={22} /></Link>
         <span className="grid h-11 w-11 place-items-center rounded-full bg-[#E7EEF6] text-[16px] font-bold" title="Mi cuenta">
           <Link href="/cuenta" aria-label="Mi cuenta" className="grid h-full w-full place-items-center rounded-full">{inicial || <UserButton />}</Link>

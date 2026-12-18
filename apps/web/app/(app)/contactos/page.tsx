@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Error as Aviso, Etiqueta, Pantalla, Pildora, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
 import { ApiError, useApi } from "@/lib/api";
-import { CATEGORIAS, Categoria, Contacto, Contactos } from "@/lib/porfa";
+import Link from "next/link";
+import { CATEGORIAS, Categoria, Contacto, Contactos, Familiar } from "@/lib/porfa";
 
 type Borrador = { categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: "whatsapp" | "llamada"; con_quien: string; notas: string };
 
@@ -12,6 +13,7 @@ export default function ContactosPantalla() {
   const api = useApi();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["contactos"], queryFn: () => api<Contactos>("/contactos") });
+  const familia = useQuery({ queryKey: ["familia"], queryFn: () => api<Familiar[]>("/familia") });
   const [abierta, setAbierta] = useState<Categoria | null>("citas");
   const [b, setB] = useState<Borrador | null>(null);
   const [otro, setOtro] = useState(false);
@@ -44,6 +46,11 @@ export default function ContactosPantalla() {
   return (
     <Pantalla titulo="Tus contactos de confianza" atras="/inicio">
       <p className="-mt-2 text-[15px] text-[#4A5B73]">Porfa les escribe primero. Si no pueden, te busca otros cerca.</p>
+      <Link href="/familia" className={`${tarjeta} mt-4 flex items-center gap-3 px-4 py-3.5`}>
+        <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[#FFD3C2]"><Icon name="heart" size={22} /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Tu familia y tus mascotas</span><span className="block truncate text-[13px] text-[#4A5B73]">{familia.data?.length ? familia.data.map((f) => f.nombre).join(", ") : "Agrega a tu familia y a tu perro"}</span></span>
+        <Icon name="chevron" size={18} />
+      </Link>
       <div className="mt-4 flex flex-col gap-3">
         {CATEGORIAS.map((c) => {
           const tipos = q.data?.catalogo[c.id] ?? [];
