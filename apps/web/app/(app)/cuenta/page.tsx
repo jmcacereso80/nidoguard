@@ -38,6 +38,11 @@ export default function CuentaPantalla() {
   return (
     <Pantalla titulo="Mi cuenta" atras="/inicio">
       <p className="-mt-2 text-[15px] text-[#4A5B73]">{me.data?.user.email}</p>
+      <Link href="/familia" className={`${tarjeta} mt-4 flex items-center gap-3 px-4 py-3.5`}>
+        <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[#FFD3C2]"><Icon name="heart" size={22} /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Mi familia y mis mascotas</span><span className="block truncate text-[13px] text-[#4A5B73]">{familia.data?.length ? familia.data.map((f) => f.nombre).join(", ") : "Agrega a tu familia y a tu perro"}</span></span>
+        <Icon name="chevron" size={18} />
+      </Link>
       <h2 className="mb-2 mt-5 text-[20px] font-bold">Tus direcciones</h2>
       <div className={`${tarjeta} divide-y divide-[#12263F]/8`}>
         {props.map((x) => <Link key={x.id} href="/hogar" className="flex items-center gap-3 px-4 py-3.5"><Icon name="pin" size={20} /><span className="flex-1 text-[16px] font-bold">{x.name}</span><Icon name="chevron" size={18} /></Link>)}
