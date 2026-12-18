@@ -14,6 +14,14 @@ export const CATEGORIAS: { id: Categoria; nombre: string }[] = [
 export const tipoDe = (id: string) => TIPOS.find((t) => t.id === id) ?? TIPOS[0];
 
 export type Contacto = { id: string; categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: "whatsapp" | "llamada"; con_quien: string | null; notas: string | null };
+/** Los predefinidos de cada categoria (copia de los del servidor, para que siempre salgan aunque tarde en cargar). */
+export const CATALOGO_BASE: Record<Categoria, string[]> = {
+  citas: ["Dentista", "Doctor", "Salón de belleza", "Uñas", "Barbería", "Spa o masajes", "Gimnasio o clases", "Veterinario", "Estética para tu mascota", "Laboratorio de análisis"],
+  servicios: ["Plomero", "Electricista", "Limpieza de casa", "Tintorería y lavandería", "Cerrajero", "Pintor", "Jardinero", "Fumigación", "Técnico de aparatos", "Fletes y mudanzas"],
+  planes: ["Restaurantes", "Bares", "Cafeterías", "Salón de fiestas", "Pastelería", "Taquiza o banquete", "Cine y teatro", "Conciertos y eventos", "Hoteles", "Actividades con niños"],
+  empresas: ["Internet y cable", "Celular", "Luz", "Gas", "Agua", "Banco", "Tarjetas de crédito", "Seguros", "Paquetería", "Tiendas en línea"],
+};
+
 export type Contactos = { catalogo: Record<Categoria, string[]>; contactos: Contacto[] };
 export type Familiar = { id: string; clase: "persona" | "mascota"; nombre: string; detalle: string | null; raza: string | null; edad: string | null; notas: string | null };
 export type Preferencias = { recordar_dia_antes: boolean; recordar_hora_antes: boolean; tope_gasto: number; forma_pedir: "paso" | "rapido" };

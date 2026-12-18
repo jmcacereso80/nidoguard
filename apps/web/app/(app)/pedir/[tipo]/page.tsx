@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Error as Aviso, Etiqueta, Opcion, Pantalla, Pildora, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
 import { ApiError, Me, useApi } from "@/lib/api";
-import { CATEGORIAS, CUANDO, Categoria, Contacto, Contactos, Encargo, Familiar, Preferencias, TIPOS, Tipo } from "@/lib/porfa";
+import { CATALOGO_BASE, CATEGORIAS, CUANDO, Categoria, Contacto, Contactos, Encargo, Familiar, Preferencias, TIPOS, Tipo } from "@/lib/porfa";
 
 type Otra = { categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: "whatsapp" | "llamada"; con_quien: string; notas: string };
 
@@ -37,7 +37,7 @@ function Pedir() {
   const [otra, setOtra] = useState<Otra | null>(null);
   useEffect(() => { if (prefs.data) setRapido(prefs.data.forma_pedir === "rapido"); }, [prefs.data]);
 
-  const tipos = contactos.data?.catalogo[def.categoria] ?? [];
+  const tipos = contactos.data?.catalogo[def.categoria] ?? CATALOGO_BASE[def.categoria];
   const delTipo = useMemo(() => (contactos.data?.contactos ?? []).filter((c) => c.categoria === def.categoria), [contactos.data, def.categoria]);
   const sugeridos = delTipo.filter((c) => !subtipo || c.tipo === subtipo);
   // Si ya tiene un contacto de confianza de ese tipo, queda escogido.

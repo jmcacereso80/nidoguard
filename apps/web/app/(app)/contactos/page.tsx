@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Error as Aviso, Etiqueta, Pantalla, Pildora, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
 import { ApiError, useApi } from "@/lib/api";
-import { CATEGORIAS, Categoria, Contacto, Contactos } from "@/lib/porfa";
+import { CATALOGO_BASE, CATEGORIAS, Categoria, Contacto, Contactos } from "@/lib/porfa";
 
 type Borrador = { categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: "whatsapp" | "llamada"; con_quien: string; notas: string };
 
@@ -46,7 +46,7 @@ export default function ContactosPantalla() {
       <p className="-mt-2 text-[15px] text-[#4A5B73]">Porfa les escribe primero. Si no pueden, te busca otros cerca.</p>
       <div className="mt-4 flex flex-col gap-3">
         {CATEGORIAS.map((c) => {
-          const tipos = q.data?.catalogo[c.id] ?? [];
+          const tipos = q.data?.catalogo[c.id] ?? CATALOGO_BASE[c.id];
           const mios = todos.filter((x) => x.categoria === c.id);
           const abiertaEsta = abierta === c.id;
           return (
