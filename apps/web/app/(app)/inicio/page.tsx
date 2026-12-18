@@ -7,7 +7,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { Tutorial } from "@/components/Tutorial";
-import { InstalarApp } from "@/components/InstalarApp";
+import { InstalarApp, InstalarIcono } from "@/components/InstalarApp";
+import { textoVersion } from "@/lib/version";
 import { Agenda, LoProximo } from "@/components/porfa/Agenda";
 import { Gesto } from "@/components/porfa/ui";
 import { Home, Me, useApi } from "@/lib/api";
@@ -57,6 +58,7 @@ export default function Inicio() {
       <div className="flex h-11 items-center gap-2">
         <Logo size={32} />
         <span className="flex-1" />
+        <InstalarIcono />
         <Link href="/cuenta" aria-label="Mi cuenta y mi familia" className="grid h-11 w-11 place-items-center rounded-full bg-[#E7EEF6] text-[16px] font-bold">{inicial || <Icon name="user" size={22} />}</Link>
       </div>
       <h1 className="mt-3.5 text-[40px] font-bold capitalize leading-[1.1] tracking-[-0.8px]">{nombreDia}</h1>
@@ -88,6 +90,7 @@ export default function Inicio() {
         <Agenda agenda={agenda} />
       </div>
       <InstalarApp />
+      <p className="mt-4 text-center text-[12px] font-semibold text-[#4A5B73]/70">{textoVersion}</p>
 
       <div className="mt-auto pt-6">
         <div className="flex justify-between">

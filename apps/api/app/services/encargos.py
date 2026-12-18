@@ -59,9 +59,11 @@ def enlace_whatsapp(tel: str | None, texto: str) -> str:
 
 def agregar_vuelta(enc, *, resumen: str, precio: str | None = None, incluye: list[str] | None = None, horarios: list[str] | None = None,
                    condiciones: str | None = None, transcripcion: str | None = None, de: str = "porfa",
-                   llevar: list[str] | None = None, anticipo: str | None = None, duracion: str | None = None) -> dict:
+                   llevar: list[str] | None = None, anticipo: str | None = None, duracion: str | None = None,
+                   atiende: str | None = None, garantia: str | None = None, solucion: str | None = None, plazo: str | None = None, folio: str | None = None) -> dict:
     v = {"n": len(enc.vueltas or []) + 1, "de": de, "resumen": resumen.strip(), "precio": precio, "incluye": incluye or [],
          "horarios": horarios or [], "condiciones": condiciones, "transcripcion": transcripcion, "llevar": llevar or [], "anticipo": anticipo, "duracion": duracion,
+         "atiende": atiende, "garantia": garantia, "solucion": solucion, "plazo": plazo, "folio": folio,
          "at": datetime.now(timezone.utc).isoformat(), "siguiente": None}
     enc.vueltas = [*(enc.vueltas or []), v]
     return v
@@ -74,21 +76,22 @@ def pasar_a_respuesta(enc) -> None:
 def resumen_listo(enc, para: str | None = None) -> dict:
     """Lo que la persona necesita saber cuando ya quedo: cuanto cuesta, que llevar, anticipo, duracion, donde y con que folio.
     Junta lo que dijo el negocio en todas las vueltas (lo ultimo que dijo gana)."""
-    r = {"precio": None, "anticipo": None, "duracion": None, "condiciones": None, "llevar": [], "incluye": []}
+    r = {"tipo": enc.tipo, "folio": None, "precio": None, "anticipo": None, "duracion": None, "condiciones": None, "garantia": None, "solucion": None, "plazo": None, "llevar": [], "incluye": []}
     for v in enc.vueltas or []:
         if v.get("de") != "negocio":
             continue
-        for k in ("precio", "anticipo", "duracion", "condiciones"):
+        for k in ("precio", "anticipo", "duracion", "condiciones", "garantia", "solucion", "plazo", "folio"):
             if v.get(k):
                 r[k] = v[k]
         for k in ("llevar", "incluye"):
             r[k] = [*r[k], *[x for x in (v.get(k) or []) if x not in r[k]]]
     res = enc.resultado or {}
-    for k in ("precio", "anticipo", "duracion"):
+    for k in ("precio", "anticipo", "duracion", "garantia", "solucion", "plazo"):
         if res.get(k):
             r[k] = res[k]
     r["llevar"] = [*r["llevar"], *[x for x in (res.get("llevar") or []) if x not in r["llevar"]]]
-    r.update({"lugar": res.get("lugar") or enc.destino_nombre, "folio": res.get("folio"), "para": para, "atiende": enc.destino_nombre})
+    r.update({"lugar": res.get("lugar") or enc.destino_nombre, "folio": res.get("folio") or r["folio"], "para": para, "negocio": enc.destino_nombre,
+              "atiende": next((v.get("atiende") for v in reversed(enc.vueltas or []) if v.get("atiende")), None) or res.get("atiende")})
     return r
 
 

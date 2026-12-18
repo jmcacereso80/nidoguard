@@ -277,3 +277,17 @@ def test_cuando_queda_listo_el_resumen_dice_cuanto_cuesta_y_que_llevar(listo, db
     assert r["precio"] == "$135" and r["duracion"] == "1 hora" and r["condiciones"] == "Llegar 10 minutos antes"
     assert r["llevar"] == ["Cartilla de vacunación al día", "Collar con placa"] and r["lugar"] == "Veterinaria Luna" and r["folio"] == "V-9"
     assert c.get(f"/encargos/{eid}").json()["estado"] == "listo"
+
+
+def test_la_pantalla_listo_sirve_para_servicio_y_asuntos_sin_fecha(listo, db):
+    c, _ = listo
+    eid = pedir(c, tipo="servicio", canal="llamada")
+    r = Lector(precio="$450 la visita", garantia="30 días", atiende="Don Luis", solucion="Cambiar el empaque", plazo="2 días", folio="F-77", llevar=[])
+    motor.handle_call(db, {"event": "call_analyzed", "call": {"metadata": {"encargo_id": eid}, "transcript": "x " * 40}}, r)
+    assert c.post(f"/encargos/{eid}/siguiente", json={"accion": "guardar"}).status_code == 200  # sin fecha: solo se guarda lo que dijeron
+    e = c.get(f"/encargos/{eid}").json()
+    rl = e["resumen_listo"]
+    assert e["estado"] == "listo" and e["inicio"] is None and rl["tipo"] == "servicio"
+    assert (rl["garantia"], rl["atiende"], rl["solucion"], rl["plazo"], rl["folio"], rl["precio"]) == ("30 días", "Don Luis", "Cambiar el empaque", "2 días", "F-77", "$450 la visita")
+    a = next(x for x in c.get("/encargos/avisos").json() if x["id"] == eid)
+    assert a["tipo"] == "servicio" and a["guardado"] is True

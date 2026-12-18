@@ -16,21 +16,34 @@ const SIGUIENTE: { id: string; t: string; d: string }[] = [
   { id: "guardar", t: "Guardarlo", d: "Lo dejo anotado por si luego lo quieres." },
 ];
 
-/** Lo que la persona necesita saber cuando ya quedó: cuánto cuesta, qué llevar, anticipo, duración y condiciones. */
+/** Textos de la pantalla "Listo" según el caso: es la misma pantalla para cita, servicio, plan y empresa. */
+const LISTO: Record<string, { titulo: string; precio: string; atiende: string; llevar: string }> = {
+  cita: { titulo: "Listo, quedó agendado", precio: "Te va a costar", atiende: "Te atiende", llevar: "Debes llevar" },
+  servicio: { titulo: "Listo, quedó la visita", precio: "Costo", atiende: "Va a ir", llevar: "Ten listo" },
+  plan: { titulo: "Listo, quedó tu reservación", precio: "Costo o consumo mínimo", atiende: "Te atiende", llevar: "Debes llevar" },
+  empresa: { titulo: "Listo, ya lo aclaré", precio: "Costo", atiende: "Te atendió", llevar: "Ten a la mano" },
+};
+
+/** Lo que la persona necesita saber cuando ya quedó: costo, qué llevar, anticipo, duración, garantía, solución y plazo, según el caso. */
 function ResumenCita({ r }: { r: ResumenListo }) {
+  const t = LISTO[r.tipo] ?? LISTO.cita;
   const filas: [string, string][] = [];
-  if (r.precio) filas.push(["Te va a costar", r.precio]);
+  if (r.solucion) filas.push(["Solución propuesta", r.solucion]);
+  if (r.plazo) filas.push(["En cuánto tiempo", r.plazo]);
+  if (r.precio) filas.push([t.precio, r.precio]);
   if (r.anticipo) filas.push(["Anticipo", r.anticipo]);
   if (r.duracion) filas.push(["Dura", r.duracion]);
+  if (r.garantia) filas.push(["Garantía", r.garantia]);
+  if (r.atiende) filas.push([t.atiende, r.atiende]);
   if (r.incluye.length) filas.push(["Incluye", r.incluye.join(", ")]);
   if (r.condiciones) filas.push(["Ten en cuenta", r.condiciones]);
   if (!filas.length && !r.llevar.length) return null;
   return (
-    <section aria-label="Resumen de tu cita" className="mt-4 rounded-[26px] bg-[#E6EEFF] p-4">
+    <section aria-label="Resumen" className="mt-4 rounded-[26px] bg-[#E6EEFF] p-4">
       <h2 className="text-[17px] font-bold">Resumen</h2>
       {r.llevar.length > 0 && (
         <div className="mt-2">
-          <p className="text-[13px] font-bold text-[#3D4E66]">Debes llevar</p>
+          <p className="text-[13px] font-bold text-[#3D4E66]">{t.llevar}</p>
           <ul className="mt-1 flex flex-col gap-1">{r.llevar.map((x) => <li key={x} className="flex gap-2 text-[16px] font-semibold leading-snug"><span aria-hidden="true">✓</span>{x}</li>)}</ul>
         </div>
       )}
@@ -70,17 +83,17 @@ export default function EncargoPantalla() {
     <Pantalla atras="/inicio">
       <div className="flex flex-col items-center pt-6 text-center">
         <Gesto nombre="listo" tam={120} />
-        <h1 className="mt-4 text-[34px] font-bold leading-[1.1]">{e.resultado?.guardado ? "Listo, lo guardé" : "Listo, quedó agendado"}</h1>
+        <h1 className="mt-4 text-[34px] font-bold leading-[1.1]">{e.resultado?.guardado ? "Listo, lo guardé" : (LISTO[e.tipo] ?? LISTO.cita).titulo}</h1>
       </div>
       <div className={`${tarjeta} mt-6 p-4`}>
         <p className="text-[20px] font-bold leading-tight">{e.resultado?.titulo ?? e.titulo}</p>
         {e.inicio && <p className="mt-2 text-[16px] font-semibold capitalize">{diaLargo(e.inicio)} · {hora(e.inicio)}</p>}
-        {e.resultado?.lugar && <p className="mt-1 text-[15px] text-[#4A5B73]">{e.resultado.lugar}</p>}
-        {e.resultado?.folio && <p className="mt-1 text-[13px] text-[#4A5B73]">Folio {e.resultado.folio}</p>}
+        {(e.resultado?.lugar ?? e.destino_nombre) && <p className="mt-1 text-[15px] text-[#4A5B73]">{e.resultado?.lugar ?? e.destino_nombre}</p>}
+        {(e.resumen_listo?.folio ?? e.resultado?.folio) && <p className="mt-1 text-[14px] font-semibold text-[#4A5B73]">Folio {e.resumen_listo?.folio ?? e.resultado?.folio}</p>}
         {e.para && <p className="mt-1 text-[13px] text-[#4A5B73]">Para {e.para}</p>}
       </div>
       {e.resumen_listo && <ResumenCita r={e.resumen_listo} />}
-      <p className="mt-3 text-[14px] text-[#4A5B73]">Te lo recuerdo aquí en la app un día y una hora antes.</p>
+      {e.inicio && <p className="mt-3 text-[14px] text-[#4A5B73]">Te lo recuerdo aquí en la app un día y una hora antes.</p>}
       <Aviso texto={error} />
       <div className="mt-auto flex flex-col gap-3 pt-6">
         {e.inicio && <button className={boton} onClick={() => setCalendarioAbierto(true)}><Icon name="calendar" size={20} />Agregar a mi calendario</button>}

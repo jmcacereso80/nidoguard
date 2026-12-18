@@ -166,12 +166,14 @@ def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime, cerrar: 
             except ValueError:
                 inicio = None
         svc.marcar_listo(e, titulo_=svc.titulo(e.tipo, e.que), inicio=inicio, fin=inicio + timedelta(hours=1) if inicio else None,
-                         lugar=scrub(d.lugar) or e.destino_nombre, folio=d.folio, precio=d.precio, anticipo=d.anticipo, duracion=d.duracion, llevar=d.llevar)
+                         lugar=scrub(d.lugar) or e.destino_nombre, folio=d.folio, precio=d.precio, anticipo=d.anticipo, duracion=d.duracion, llevar=d.llevar,
+                         atiende=scrub(d.atiende), garantia=d.garantia, solucion=scrub(d.solucion), plazo=d.plazo)
         reiniciar(e)
         _avisar(db, e, "encargo_listo")
         return "listo"
     _dejar_respuesta(db, e, ("No quedó confirmada. " if era_confirmando else "") + (resumen or "Esto me contestaron."), precio=d.precio, incluye=d.incluye, horarios=d.horarios,
-                     condiciones=scrub(d.condiciones), transcripcion=transcripcion, de="negocio", llevar=d.llevar, anticipo=d.anticipo, duracion=d.duracion)
+                     condiciones=scrub(d.condiciones), transcripcion=transcripcion, de="negocio", llevar=d.llevar, anticipo=d.anticipo, duracion=d.duracion,
+                     atiende=scrub(d.atiende), garantia=d.garantia, solucion=scrub(d.solucion), plazo=d.plazo, folio=d.folio)
     if era_confirmando:
         _marcar_no_confirmada(e)
     return "respuesta"

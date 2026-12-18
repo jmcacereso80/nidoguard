@@ -27,8 +27,11 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     revisarVersion();
     const alVolver = () => { if (document.visibilityState === "visible") revisarVersion(); };
+    const alMostrar = (e: PageTransitionEvent) => { if (e.persisted) revisarVersion(); };  // al volver de la memoria del navegador (iPhone)
     document.addEventListener("visibilitychange", alVolver);
-    return () => document.removeEventListener("visibilitychange", alVolver);
+    window.addEventListener("pageshow", alMostrar);
+    window.addEventListener("focus", alVolver);
+    return () => { document.removeEventListener("visibilitychange", alVolver); window.removeEventListener("pageshow", alMostrar); window.removeEventListener("focus", alVolver); };
   }, []);
   return <QueryClientProvider client={qc}><CargandoBarra /><Arranque />{children}<Avisos /></QueryClientProvider>;
 }

@@ -56,7 +56,11 @@ const config: NextConfig = {
   },
   async headers() {
     // El service worker nunca se guarda en cache: asi el telefono detecta una version nueva en cuanto entra.
-    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }];
+    return [
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+      // Las páginas siempre se revisan contra el servidor, así al abrir la app se carga la versión más reciente (los archivos con hash sí se guardan).
+      { source: "/((?!_next/static|_next/image|icons|fonts|marca|splash|notificaciones).*)", headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }] },
+    ];
   },
 };
 export default config;

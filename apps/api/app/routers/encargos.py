@@ -267,9 +267,9 @@ def avisos_encargos(org: Organization = Depends(current_org), db: Session = Depe
     out = []
     for e in rows:
         v = (e.vueltas or [{}])[-1]
-        out.append({"id": str(e.id), "titulo": svc.titulo(e.tipo, e.que), "estado": e.estado, "vueltas": len(e.vueltas or []), "destino_nombre": e.destino_nombre,
+        out.append({"id": str(e.id), "tipo": e.tipo, "titulo": svc.titulo(e.tipo, e.que), "estado": e.estado, "vueltas": len(e.vueltas or []), "destino_nombre": e.destino_nombre,
                     "dato_pendiente": e.dato_pendiente, "no_confirmada": bool(v.get("no_confirmada")), "resumen": (v.get("resumen") or "")[:200],
-                    "inicio": e.inicio.isoformat() if e.inicio else None, "lugar": (e.resultado or {}).get("lugar")})
+                    "inicio": e.inicio.isoformat() if e.inicio else None, "lugar": (e.resultado or {}).get("lugar"), "guardado": bool((e.resultado or {}).get("guardado"))})
     return out
 
 

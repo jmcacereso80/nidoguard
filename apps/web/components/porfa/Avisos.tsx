@@ -8,7 +8,7 @@ import { CalendarioHoja } from "@/components/porfa/Calendario";
 import { useApi } from "@/lib/api";
 import { diaLargo, hora } from "@/lib/porfa";
 
-type Aviso = { id: string; titulo: string; estado: string; vueltas: number; destino_nombre: string | null; dato_pendiente: string | null; no_confirmada: boolean; resumen: string; inicio: string | null; lugar: string | null };
+type Aviso = { id: string; tipo: string; titulo: string; estado: string; vueltas: number; destino_nombre: string | null; dato_pendiente: string | null; no_confirmada: boolean; resumen: string; inicio: string | null; lugar: string | null; guardado?: boolean };
 type Popup = { clave: string; id: string; titulo: string; texto: string; ver: string; tipo: "respuesta" | "dato" | "listo" | "recordatorio" | "no_confirmada"; aviso: Aviso };
 const VISTOS = "porfa:avisos:vistos";
 const HORA = 3600_000;
@@ -23,8 +23,11 @@ function eventos(a: Aviso, ahora: number, prefs?: { recordar_dia_antes: boolean;
   if (a.dato_pendiente) out.push({ clave: `dato:${a.id}:${a.dato_pendiente}`, id: a.id, titulo: "Necesito un dato tuyo", texto: a.dato_pendiente, ver: "Contestar", tipo: "dato", aviso: a });
   else if (a.estado === "respuesta" && a.no_confirmada) out.push({ clave: `nc:${a.id}:${a.vueltas}`, id: a.id, titulo: "No quedó confirmada", texto: a.resumen.replace(/^No quedó confirmada\.\s*/, "") || `${quien} no pudo confirmar.`, ver: "Ver qué sigue", tipo: "no_confirmada", aviso: a });
   else if (a.estado === "respuesta") out.push({ clave: `resp:${a.id}:${a.vueltas}`, id: a.id, titulo: `${quien} ya contestó`, texto: a.resumen || "Entra para ver qué me dijeron.", ver: "Ver respuesta", tipo: "respuesta", aviso: a });
-  else if (a.estado === "listo" && a.inicio) {
-    out.push({ clave: `listo:${a.id}`, id: a.id, titulo: "¡Listo, quedó agendado!", texto: `${a.titulo}. ${diaLargo(a.inicio)} a las ${hora(a.inicio)}.`, ver: "Ver", tipo: "listo", aviso: a });
+  else if (a.estado === "listo" && !a.inicio && !a.guardado) {  // por ejemplo un asunto con una empresa: no hay fecha ni calendario, pero sí un resultado
+    out.push({ clave: `listo:${a.id}`, id: a.id, titulo: "¡Listo, ya lo aclaré!", texto: a.resumen || a.titulo, ver: "Ver resumen", tipo: "recordatorio", aviso: a });
+  } else if (a.estado === "listo" && a.inicio) {
+    const titulo = a.tipo === "servicio" ? "¡Listo, quedó la visita!" : a.tipo === "plan" ? "¡Listo, quedó tu reservación!" : "¡Listo, quedó agendado!";
+    out.push({ clave: `listo:${a.id}`, id: a.id, titulo, texto: `${a.titulo}. ${diaLargo(a.inicio)} a las ${hora(a.inicio)}.`, ver: "Ver resumen", tipo: "listo", aviso: a });
     const falta = new Date(a.inicio).getTime() - ahora;
     if (falta > 0 && falta <= HORA && prefs?.recordar_hora_antes) out.push({ clave: `rec-hora:${a.id}`, id: a.id, titulo: "Tu cita es en una hora", texto: `${a.titulo}, a las ${hora(a.inicio)}.`, ver: "Ver", tipo: "recordatorio", aviso: a });
     else if (falta > HORA && falta <= 24 * HORA && prefs?.recordar_dia_antes) out.push({ clave: `rec-dia:${a.id}`, id: a.id, titulo: "Tienes una cita pronto", texto: `${a.titulo}. ${diaLargo(a.inicio)} a las ${hora(a.inicio)}.`, ver: "Ver", tipo: "recordatorio", aviso: a });
