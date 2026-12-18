@@ -7,7 +7,6 @@ import { Pantalla, tarjeta } from "@/components/porfa/ui";
 import { Me, useApi } from "@/lib/api";
 import { Familiar, Preferencias } from "@/lib/porfa";
 
-const TOPES = [300, 500, 800, 1500, 3000];
 
 function Fila({ href, icono, titulo, sub }: { href: string; icono: string; titulo: string; sub?: string }) {
   return (
@@ -55,8 +54,6 @@ export default function CuentaPantalla() {
       </div>
       <h2 className="mb-2 mt-6 text-[20px] font-bold">Recordatorios</h2>
       <div className={`${tarjeta} divide-y divide-[#12263F]/8`}>{interruptor("recordar_dia_antes", "Un día antes")}{interruptor("recordar_hora_antes", "Una hora antes")}</div>
-      <h2 className="mb-2 mt-6 text-[20px] font-bold">Te pregunto antes de gastar más de</h2>
-      <div className="flex flex-wrap gap-2">{TOPES.map((t) => <button key={t} aria-pressed={p?.tope_gasto === t} onClick={() => guardar.mutate({ tope_gasto: t })} className={`h-11 rounded-full px-4 text-[15px] font-bold ${p?.tope_gasto === t ? "bg-[#12263F] text-[#F5F7FC]" : "bg-[#E7EEF6]"}`}>${t.toLocaleString("es-MX")}</button>)}</div>
       <div className={`${tarjeta} mt-6 divide-y divide-[#12263F]/8`}>
         <Fila href="/contactos" icono="user" titulo="Contactos de confianza" />
         <Fila href="/plan" icono="star" titulo="Mi plan" />
