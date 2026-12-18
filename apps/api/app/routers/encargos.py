@@ -203,7 +203,7 @@ def _encargo(db: Session, e: Encargo) -> dict:
             "destino_nombre": e.destino_nombre, "destino_telefono": e.destino_telefono, "cuando_texto": e.cuando_texto,
             "vueltas": e.vueltas or [], "resultado": e.resultado, "inicio": e.inicio.isoformat() if e.inicio else None,
             "fin": e.fin.isoformat() if e.fin else None, "creditos": e.creditos,
-            "necesita_ok": e.estado == "respuesta",
+            "necesita_ok": e.estado == "respuesta", "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
             "creado": e.created_at.isoformat() if e.created_at else None}
 
 
@@ -337,6 +337,22 @@ def mensaje_yo_lo_mando(encargo_id: uuid.UUID, user: User = Depends(current_user
     fam = db.get(Familiar, e.familiar_id) if e.familiar_id else None
     texto = svc.mensaje_yo_lo_mando(user.first_name or user.name, e.destino_nombre, e.que, fam.nombre if fam else None, e.cuando_texto)
     return {"texto": texto, "enlace": svc.enlace_whatsapp(e.destino_telefono, texto)}
+
+
+class DatoIn(BaseModel):
+    texto: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/encargos/{encargo_id}/dato")
+def dar_dato(encargo_id: uuid.UUID, body: DatoIn, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """La persona contesta el dato que el negocio pidio y Porfa no tenia; Porfa lo usa en la siguiente respuesta al negocio."""
+    e = _propio(db, Encargo, org, encargo_id)
+    if e.estado not in ("preguntando", "confirmando") or not e.dato_pendiente:
+        raise HTTPException(409, "Ya no necesito ese dato.")
+    e.charla = f"{(e.charla or '').strip()}\nCliente (contesta lo que pidió Porfa: {e.dato_pendiente}): {body.texto.strip()}"[-30000:]
+    e.dato_pendiente, e.sin_leer = None, True
+    db.commit()
+    return _encargo(db, e)
 
 
 class YaContestaronIn(BaseModel):

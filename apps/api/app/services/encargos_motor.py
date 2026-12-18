@@ -24,6 +24,15 @@ ESPERA_LLAMADA_MIN = 120  # una llamada sin contestar se reintenta (por WhatsApp
 CALMA_S = 75  # se lee la charla de WhatsApp cuando el negocio lleva este tiempo sin escribir (a veces contesta en varios mensajes)
 MAX_INTENTOS = 2
 MAX_PREGUNTAS = 2
+MAX_TURNOS = 8  # mensajes de Porfa por vuelta de WhatsApp; despues se deja lo que haya para que la persona decida
+ESPERA_CHARLA_MIN = 90  # el negocio ya contesto algo y dejo de escribir: se cierra con lo que haya
+ESPERA_DATO_H = 6  # se espera tanto a que la persona conteste un dato que pidio el negocio
+META = {
+    "cita": "Conseguir los días y horarios disponibles (los más cercanos a lo que pide el cliente), el costo, y si piden anticipo o algo previo.",
+    "servicio": "Conseguir si pueden ir y cuándo (dos o tres opciones de día y hora), cuánto cobran la visita o el diagnóstico y un rango aproximado del trabajo.",
+    "plan": "Conseguir si hay lugar o fecha para lo que quiere el cliente (o las opciones más cercanas), el consumo mínimo, anticipo o costo, y las políticas de cancelación.",
+    "empresa": "Conseguir el folio o número de caso, qué solución proponen, en cuánto tiempo y quién atiende.",
+}
 EN_CURSO = ("preguntando", "confirmando")
 
 
@@ -43,6 +52,20 @@ def _cliente(db: Session, e: Encargo) -> str:
 def _para(db: Session, e: Encargo) -> str | None:
     f = db.get(Familiar, e.familiar_id) if e.familiar_id else None
     return f.nombre if f else None
+
+
+def _datos_para(db: Session, e: Encargo) -> str:
+    """Lo que Porfa sabe de la persona o mascota del encargo, para contestar lo que pregunte el negocio."""
+    f = db.get(Familiar, e.familiar_id) if e.familiar_id else None
+    if f is None:
+        return "no se eligió a nadie en particular"
+    clase = "mascota" if f.clase == "mascota" else "persona"
+    partes = [f"nombre {f.nombre}", f"es {clase}" + (f" ({f.detalle})" if f.detalle else "")]
+    falta = []
+    for etiqueta, valor in (("raza", f.raza), ("edad", f.edad), ("notas", f.notas)):
+        (partes.append(f"{etiqueta}: {valor}") if valor else falta.append(etiqueta))
+    out = "; ".join(partes)
+    return out + (f". No registrado: {', '.join(falta)}" if falta else "")
 
 
 def _canal_preferido(db: Session, e: Encargo) -> str:
@@ -73,6 +96,7 @@ def acuerdo(e: Encargo) -> str:
 def reiniciar(e: Encargo) -> None:
     """Deja el encargo listo para una nueva ronda de contacto (otra vuelta o otro lugar)."""
     e.contactado_at, e.intentos, e.charla, e.canal, e.sin_leer, e.retell_call_id = None, 0, None, None, False, None
+    e.dato_pendiente = None
 
 
 def _avisar(db: Session, e: Encargo, plantilla: str) -> None:
@@ -94,13 +118,17 @@ def _sin_respuesta(db: Session, e: Encargo, motivo: str = "") -> None:
     _dejar_respuesta(db, e, f"No pude hablar con {quien}{motivo}. ¿Intento con otro lugar cerca?")
 
 
-def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime) -> str:
+def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime, cerrar: bool = False) -> str:
     """Interpreta la charla acumulada. Devuelve que paso (para el log y las pruebas)."""
     fase = "segunda vuelta" if e.estado == "confirmando" else "primera vuelta"
     texto = (e.charla or "").strip()
     e.sin_leer = False
     if len(texto) < 25:
         return "poco_texto"
+    if e.canal == "whatsapp" and not cerrar and e.destino_telefono:
+        r = _conversar(db, e, extractor, now, texto)
+        if r:
+            return r
     try:
         d: RespuestaDraft = extractor.encargo(texto[-12000:], e.que, fase, now.astimezone(MX).date())
     except Exception:
@@ -114,6 +142,10 @@ def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime) -> str:
             whatsapp.queue(db, None, e.destino_telefono, "encargo", ag.mensaje_pregunta(cliente=_cliente(db, e), pregunta=scrub(d.pregunta) or d.pregunta))
             e.charla = texto + f"\nPorfa: {d.pregunta}"
             return "pregunta_de_seguimiento"
+        if cerrar:
+            quien = e.destino_nombre or "El negocio"
+            _dejar_respuesta(db, e, f"{quien} no terminó de darme lo que necesitaba. Esto fue lo último que hablamos.", transcripcion=transcripcion, de="negocio")
+            return "charla_incompleta"
         return "sin_info"
     if d.resultado == "rechazo":
         _dejar_respuesta(db, e, resumen or "No pueden atender este pedido.", condiciones=scrub(d.condiciones), transcripcion=transcripcion, de="negocio")
@@ -136,7 +168,69 @@ def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime) -> str:
 
 
 # ---------------------------------------------------------------- envio
-def _enviar_whatsapp(db: Session, e: Encargo, now: datetime) -> bool:
+def _contexto(db: Session, e: Encargo) -> str:
+    prop = db.get(Property, e.property_id) if e.property_id else None
+    c = db.get(Contacto, e.contacto_id) if e.contacto_id else None
+    lineas = [f"Cliente (de parte de quien escribes): {_cliente(db, e)}", f"Tipo de encargo: {e.tipo}", f"Pedido del cliente, en sus palabras: {e.que}",
+              f"Para quién es: {_datos_para(db, e)}", f"Cuándo lo quiere: {e.cuando_texto or 'lo antes posible'}",
+              f"Negocio al que le escribes: {e.destino_nombre or 'sin nombre'}"]
+    if c and c.con_quien:
+        lineas.append(f"Con quién suele atenderse el cliente: {c.con_quien}")
+    if c and c.notas:
+        lineas.append(f"Notas sobre este negocio: {c.notas}")
+    if prop and prop.city:
+        lineas.append(f"Zona del cliente: {prop.city}")
+    lineas.append(f"META: {META[e.tipo]}")
+    if e.estado == "confirmando":
+        lineas.append(f"FASE: segunda vuelta. La persona YA autorizó apartar exactamente esto y nada más: {acuerdo(e)}. Confírmalo con el negocio, pide folio y nombre de quien atiende.")
+    else:
+        lineas.append("FASE: primera vuelta. Solo consigues información; no apartas ni confirmas nada.")
+    if e.dato_pendiente:
+        lineas.append(f"dato_pendiente (ya se le preguntó a la persona y aún no contesta): {e.dato_pendiente}")
+    return "\n".join(lineas)
+
+
+def _primer_mensaje(db: Session, e: Encargo, extractor, now: datetime) -> str:
+    """Primer mensaje al negocio: lo redacta el modelo con los datos del encargo; si falla o sale raro, va la plantilla."""
+    base = ag.mensaje_inicial(e.tipo, cliente=_cliente(db, e), que=e.que, para=_para(db, e), cuando=e.cuando_texto, con_quien=_con_quien(db, e), seed=str(e.id))
+    if extractor is None or e.estado == "confirmando":
+        return base
+    try:
+        d = extractor.conversar(_contexto(db, e), "", now.astimezone(MX).date())
+        m = (scrub(d.mensaje) or "").strip()
+        if d.accion == "responder" and 40 <= len(m) <= 600 and "porfa" in m.lower() and "asistente virtual" in m.lower():
+            return f"{m} {texts.BAJA}"
+    except Exception:
+        log.warning("No se pudo redactar el primer mensaje del encargo %s; va la plantilla", e.id)
+    return base
+
+
+def _conversar(db: Session, e: Encargo, extractor: Extractor, now: datetime, texto: str) -> str | None:
+    """El negocio escribio por WhatsApp: Porfa entiende lo que dijo o pregunto, le contesta y sigue hacia la meta.
+    None si ya no hay nada que decirle (la meta se logro, rechazo, o se acabaron los turnos): ahi se interpreta la charla."""
+    if texto.count("Porfa:") >= MAX_TURNOS:
+        return None
+    try:
+        d = extractor.conversar(_contexto(db, e), texto[-6000:], now.astimezone(MX).date())
+    except Exception:
+        log.warning("No se pudo conversar en el encargo %s; se interpreta la charla", e.id, exc_info=True)
+        return None
+    if d.accion == "terminar":
+        return None
+    mensaje = (scrub(d.mensaje) or "").strip()
+    pidio_dato = d.accion == "preguntar_al_cliente" and (d.dato_cliente or "").strip()
+    if pidio_dato and not e.dato_pendiente:
+        e.dato_pendiente = scrub(d.dato_cliente.strip())[:300]
+        _avisar(db, e, "encargo_dato")
+    if not mensaje:
+        return None
+    whatsapp.queue(db, None, e.destino_telefono, "encargo", mensaje)
+    e.charla = f"{texto}\nPorfa: {mensaje}"
+    e.contactado_at = now
+    return "pregunta_al_cliente" if pidio_dato else "conversando"
+
+
+def _enviar_whatsapp(db: Session, e: Encargo, now: datetime, extractor=None) -> bool:
     ok, _ = whatsapp.allowed(e.destino_telefono)
     if not (whatsapp.enabled() and ok and e.destino_telefono):
         return False
@@ -145,7 +239,7 @@ def _enviar_whatsapp(db: Session, e: Encargo, now: datetime) -> bool:
         sig = ((e.vueltas or [{}])[-1].get("siguiente") or {})
         cuerpo = ag.mensaje_pregunta(cliente=cliente, pregunta=sig.get("nota") or "") if sig.get("accion") == "preguntar" else ag.mensaje_apartar(cliente=cliente, que=e.que, acuerdo=acuerdo(e))
     else:
-        cuerpo = ag.mensaje_inicial(e.tipo, cliente=cliente, que=e.que, para=_para(db, e), cuando=e.cuando_texto, con_quien=_con_quien(db, e), seed=str(e.id))
+        cuerpo = _primer_mensaje(db, e, extractor, now)
     whatsapp.queue(db, None, e.destino_telefono, "encargo", cuerpo, cold=True, now=now)
     e.charla = (e.charla or "") + f"\nPorfa: {cuerpo}"
     return True
@@ -163,7 +257,7 @@ def _variables(db: Session, e: Encargo) -> dict[str, str]:
     sig = ((e.vueltas or [{}])[-1].get("siguiente") or {}) if e.estado == "confirmando" else {}
     accion = sig.get("accion") or "apartar"
     v = {"cliente": _cliente(db, e), "tipo": e.tipo, "que": e.que, "subtipo": e.subtipo or "", "para": _para(db, e) or "el cliente",
-         "cuando": e.cuando_texto or "lo antes posible", "con_quien": _con_quien(db, e), "notas": "", "zona": zona,
+         "cuando": e.cuando_texto or "lo antes posible", "con_quien": _con_quien(db, e), "notas": "", "zona": zona, "datos_para": _datos_para(db, e),
          "accion": accion, "acuerdo": acuerdo(e) if e.estado == "confirmando" else "", "pregunta": sig.get("nota") or ""}
     rol = "confirmar" if e.estado == "confirmando" else ag.ROL_DE_TIPO[e.tipo]
     v["saludo"] = ag.saludo(rol).replace("{{cliente}}", v["cliente"]).replace("{{que}}", e.que)
@@ -190,13 +284,13 @@ def _llamar(db: Session, e: Encargo, now: datetime) -> bool:
     return True
 
 
-def contactar(db: Session, e: Encargo, now: datetime) -> bool:
+def contactar(db: Session, e: Encargo, now: datetime, extractor=None) -> bool:
     """Un intento de contacto: canal preferido y, si no esta disponible, el otro; el segundo intento va por el canal contrario. False si ninguno sirvio."""
     pref = _canal_preferido(db, e)
     orden = [pref, "llamada" if pref == "whatsapp" else "whatsapp"]
     candidatos = orden if e.intentos == 0 else orden[1:2] if e.intentos == 1 else []
     for c in candidatos:
-        if (_enviar_whatsapp(db, e, now) if c == "whatsapp" else _llamar(db, e, now)):
+        if (_enviar_whatsapp(db, e, now, extractor) if c == "whatsapp" else _llamar(db, e, now)):
             e.canal, e.contactado_at = c, now
             e.intentos += 1
             return True
@@ -274,23 +368,31 @@ def avanzar(db: Session, e: Encargo, extractor: Extractor, now: datetime | None 
         if e.canal == "llamada" or not ultimo or now - _utc(ultimo) >= timedelta(seconds=CALMA_S):
             return _leer(db, e, extractor, now)
         return "esperando_calma"
+    if e.dato_pendiente and not e.sin_leer:  # el negocio pidio un dato que solo la persona tiene
+        if e.contactado_at and now - _utc(e.contactado_at) >= timedelta(hours=ESPERA_DATO_H):
+            return _leer(db, e, extractor, now, cerrar=True)
+        return "esperando_cliente"
     if e.retell_call_id:  # llamada en curso; si se perdio el aviso, a la media hora se da por no contestada
         if e.contactado_at and now - _utc(e.contactado_at) > timedelta(minutes=30):
             e.retell_call_id = None
         return "llamando"
     if e.contactado_at is None:
-        if contactar(db, e, now):
+        if contactar(db, e, now, extractor):
             return "contactado"
         if e.intentos == 0 and not whatsapp.enabled() and get_settings().voice != "retell":
             return "canales_apagados"
         _sin_respuesta(db, e, " por ahora")
         return "sin_canal"
-    espera = ESPERA_WA_MIN if e.canal == "whatsapp" else ESPERA_LLAMADA_MIN
+    en_charla = e.canal == "whatsapp" and "Negocio:" in (e.charla or "")
+    espera = ESPERA_CHARLA_MIN if en_charla else ESPERA_WA_MIN if e.canal == "whatsapp" else ESPERA_LLAMADA_MIN
     if now - _utc(e.contactado_at) >= timedelta(minutes=espera):
+        if en_charla:  # ya hubo charla: no se vuelve a escribir ni a llamar, se cierra con lo que haya
+            e.sin_leer = True
+            return _leer(db, e, extractor, now, cerrar=True)
         if e.intentos >= MAX_INTENTOS:
             _sin_respuesta(db, e)
             return "sin_respuesta"
-        if contactar(db, e, now):
+        if contactar(db, e, now, extractor):
             return "reintento"
         _sin_respuesta(db, e)
         return "sin_respuesta"

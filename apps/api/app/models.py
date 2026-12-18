@@ -810,6 +810,7 @@ class Encargo(Base):
     nota_operador: Mapped[str | None] = mapped_column(Text)
     charla: Mapped[str | None] = mapped_column(Text)  # lo que se ha dicho con el negocio en esta vuelta (WhatsApp o llamada)
     sin_leer: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # llego algo del negocio que aun no se interpreta
+    dato_pendiente: Mapped[str | None] = mapped_column(Text)  # algo que el negocio pidio y Porfa no sabe: se le pregunta a la persona
     canal: Mapped[str | None] = mapped_column(String(10))  # whatsapp | llamada: por donde se esta hablando ahora
     intentos: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     contactado_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

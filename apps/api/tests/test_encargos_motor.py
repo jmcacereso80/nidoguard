@@ -40,7 +40,7 @@ def listo(make_client, db, monkeypatch):
 
 def pedir(c, tipo="cita", canal="whatsapp", **kw):
     cid = c.post("/contactos", json={"categoria": {"cita": "citas", "servicio": "servicios"}[tipo], "tipo": "Dentista", "nombre": "Dra. Pérez", "telefono": "55 1234 5678", "canal": canal}).json()["id"]
-    r = c.post("/encargos", json={"tipo": tipo, "que": "limpieza dental", "modo": "contacto", "contacto_id": cid, "autorizo": True, "cuando_texto": "Esta semana", **kw})
+    r = c.post("/encargos", json={"tipo": tipo, **{"que": "limpieza dental"}, **kw, "modo": "contacto", "contacto_id": cid, "autorizo": True, "cuando_texto": "Esta semana"})
     assert r.status_code == 201
     return r.json()["id"]
 
@@ -149,3 +149,96 @@ def test_que_porfa_busque_ensena_tres_y_la_persona_escoge(listo, db):
 
 def test_un_mensaje_de_un_numero_sin_encargo_no_es_del_motor(listo, db):
     assert motor.handle_whatsapp(db, Incoming(number="+525599999999", text="hola", id="z"), Lector()) is None
+
+
+# ---------------------------------------------------------------- la charla sigue hasta lograr la meta
+class Conversador(Lector):
+    """Lector que tambien decide que le dice Porfa al negocio (guion en `pasos`, uno por turno)."""
+    def __init__(self, pasos, **over):
+        super().__init__(**over)
+        self.pasos, self.contextos = list(pasos), []
+
+    def conversar(self, contexto, transcript, today):
+        from app.services.quote_extractor import ConversaDraft
+        self.contextos.append((contexto, transcript))
+        return ConversaDraft(**self.pasos.pop(0))
+
+
+def _con_perrita(c, db, **fam):
+    f = c.post("/familia", json={"clase": "mascota", "nombre": "Capuchina", "detalle": "perro", **fam}).json()["id"]
+    return pedir(c, que="Quiero verificar si hay agenda para un deslanado para mi perrita", familiar_id=f)
+
+
+def _negocio_escribe(db, eid, texto, n):
+    assert motor.handle_whatsapp(db, Incoming(number=NEG, text=texto, id=f"w{n}-{eid}"), Lector()) == "recibido"
+    return enc(db, eid)
+
+
+def _salientes(db):
+    return [m.body for m in db.scalars(select(WhatsappMessage).where(WhatsappMessage.phone_e164 == NEG, WhatsappMessage.direction == "sal").order_by(WhatsappMessage.created_at))]
+
+
+def test_primer_mensaje_no_pega_frases_ni_repite_el_pedido_suelto(listo, db):
+    c, _ = listo
+    eid = _con_perrita(c, db, raza="Poodle")
+    primero = _salientes(db)[-1]
+    assert "Quisiera saber si hay lugar para Quiero" not in primero
+    assert "«Quiero verificar si hay agenda para un deslanado para mi perrita»" in primero and "(para Capuchina)" in primero
+
+
+def test_si_el_negocio_pregunta_porfa_contesta_con_lo_que_sabe_y_sigue_hasta_la_agenda(listo, db):
+    c, _ = listo
+    eid = _con_perrita(c, db, raza="Poodle", edad="3 años")
+    ahora = datetime.now(timezone.utc)
+    lector = Conversador([dict(accion="responder", mensaje="Capuchina es una perrita Poodle de 3 años. ¿Qué días y horas tienen disponibles la próxima semana, y cuánto cuesta el deslanado?")])
+    e = _negocio_escribe(db, eid, "Que perrita es?", 1)
+    assert motor.avanzar(db, e, lector, ahora + timedelta(minutes=3)) == "conversando"
+    ctx, charla = lector.contextos[0]
+    assert "Capuchina" in ctx and "Poodle" in ctx and "3 años" in ctx and "META:" in ctx and "Que perrita es?" in charla
+    ultimo = _salientes(db)[-1]
+    assert "Poodle" in ultimo and "¿Qué perrita es?" not in ultimo and "Una pregunta más" not in ultimo
+    e = enc(db, eid)
+    assert e.estado == "preguntando" and not e.sin_leer
+    # el negocio da la agenda: la meta se logro, se interpreta y queda lista para la persona
+    e = _negocio_escribe(db, eid, "Tenemos lugar el martes a las 11 y el jueves a las 4. El deslanado cuesta 600", 2)
+    lector.pasos.append(dict(accion="terminar"))
+    assert motor.avanzar(db, e, lector, ahora + timedelta(minutes=6)) == "respuesta"
+    assert c.get(f"/encargos/{eid}").json()["estado"] == "respuesta"
+
+
+def test_si_falta_un_dato_porfa_avisa_a_la_persona_y_con_su_respuesta_sigue(listo, db):
+    c, _ = listo
+    eid = _con_perrita(c, db)  # sin raza registrada
+    ahora = datetime.now(timezone.utc)
+    lector = Conversador([dict(accion="preguntar_al_cliente", dato_cliente="¿De qué raza es Capuchina?",
+                               mensaje="Le confirmo la raza en un momento. Mientras, ¿qué días y horas tienen disponibles la próxima semana?")])
+    e = _negocio_escribe(db, eid, "Que raza es?", 1)
+    assert motor.avanzar(db, e, lector, ahora + timedelta(minutes=3)) == "pregunta_al_cliente"
+    assert "No registrado: raza" in lector.contextos[0][0]
+    r = c.get(f"/encargos/{eid}").json()
+    assert r["dato_pendiente"] == "¿De qué raza es Capuchina?" and r["estado"] == "preguntando"
+    assert motor.avanzar(db, enc(db, eid), lector, ahora + timedelta(minutes=10)) == "esperando_cliente"  # no reescribe ni llama mientras espera
+    assert c.post(f"/encargos/{eid}/dato", json={"texto": "Es una Schnauzer"}).json()["dato_pendiente"] is None
+    assert c.post(f"/encargos/{eid}/dato", json={"texto": "otra vez"}).status_code == 409
+    lector.pasos.append(dict(accion="responder", mensaje="Capuchina es una Schnauzer. ¿Qué día y hora les queda bien?"))
+    assert motor.avanzar(db, enc(db, eid), lector, ahora + timedelta(minutes=20)) == "conversando"
+    assert "Es una Schnauzer" in lector.contextos[-1][1] and "Schnauzer" in _salientes(db)[-1]
+
+
+def test_si_el_negocio_deja_de_contestar_a_media_charla_se_cierra_con_lo_que_hay(listo, db):
+    c, _ = listo
+    eid = _con_perrita(c, db)
+    ahora = datetime.now(timezone.utc)
+    lector = Conversador([dict(accion="responder", mensaje="Claro, ¿qué días tienen disponibles?")], resultado="sin_info", resumen="")
+    e = _negocio_escribe(db, eid, "Hola, buen día, ¿en qué le ayudo?", 1)
+    assert motor.avanzar(db, e, lector, ahora + timedelta(minutes=3)) == "conversando"
+    assert motor.avanzar(db, enc(db, eid), lector, ahora + timedelta(minutes=30)) == "esperando"
+    assert motor.avanzar(db, enc(db, eid), lector, ahora + timedelta(minutes=120)) == "charla_incompleta"
+    assert c.get(f"/encargos/{eid}").json()["estado"] == "respuesta"
+
+
+def test_si_conversar_falla_se_interpreta_la_charla_como_antes(listo, db):
+    c, _ = listo
+    eid = _con_perrita(c, db)
+    e = _negocio_escribe(db, eid, "Hola, hay lugar el jueves a las 10 y cuesta 800 pesos", 1)
+    assert motor.avanzar(db, e, Lector(), datetime.now(timezone.utc) + timedelta(minutes=3)) == "respuesta"  # Lector no sabe conversar

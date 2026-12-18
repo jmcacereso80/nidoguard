@@ -30,7 +30,7 @@ export type Encargo = {
   id: string; tipo: Tipo; subtipo: string | null; titulo: string; que: string; estado: "borrador" | "preguntando" | "respuesta" | "confirmando" | "listo" | "cancelado";
   modo: "contacto" | "busca" | "numero" | "yo"; para: string | null; contacto_id: string | null; destino_nombre: string | null; destino_telefono: string | null;
   cuando_texto: string | null; vueltas: Vuelta[]; resultado: { titulo?: string; lugar?: string | null; folio?: string | null; guardado?: boolean } | null;
-  inicio: string | null; fin: string | null; creditos: number; necesita_ok: boolean; creado: string;
+  inicio: string | null; fin: string | null; creditos: number; necesita_ok: boolean; dato_pendiente?: string | null; creado: string;
 };
 export type Hoy = { necesita_ok: Encargo[]; en_eso: Encargo[]; agenda: Encargo[] };
 

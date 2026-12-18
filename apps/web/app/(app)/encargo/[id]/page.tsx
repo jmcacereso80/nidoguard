@@ -24,6 +24,7 @@ export default function EncargoPantalla() {
   const [nota, setNota] = useState("");
   const [preguntando, setPreguntando] = useState(false);
   const [contestaron, setContestaron] = useState("");
+  const [dato, setDato] = useState("");
   const [error, setError] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["encargo", id], queryFn: () => api<Encargo>(`/encargos/${id}`, { quiet: true }), refetchInterval: (s) => (["preguntando", "confirmando"].includes(s.state.data?.estado ?? "") ? 8000 : false) });
   const e = q.data;
@@ -34,6 +35,7 @@ export default function EncargoPantalla() {
   const cancelar = useMutation({ mutationFn: () => api(`/encargos/${id}/cancelar`, { method: "POST" }), onSuccess: refrescar, onError: fallo });
   const [horario, setHorario] = useState<string | null>(null);
   const elegir = useMutation({ mutationFn: (indice: number) => api(`/encargos/${id}/elegir`, { method: "POST", body: JSON.stringify({ indice }) }), onSuccess: refrescar, onError: fallo });
+  const darDato = useMutation({ mutationFn: () => api(`/encargos/${id}/dato`, { method: "POST", body: JSON.stringify({ texto: dato.trim() }) }), onSuccess: () => { setDato(""); refrescar(); }, onError: fallo });
   const ya = useMutation({ mutationFn: () => api(`/encargos/${id}/ya-contestaron`, { method: "POST", body: JSON.stringify({ texto: contestaron }) }), onSuccess: refrescar, onError: fallo });
 
   async function calendario() {
@@ -121,6 +123,15 @@ export default function EncargoPantalla() {
         <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? "Les estoy confirmando lo que me dijeron." : e.destino_nombre ? `Le estoy escribiendo a ${e.destino_nombre}.` : "Estoy buscando opciones cerca."}</p>
       </div>
       <div className={`${tarjeta} mt-8 p-4`}><p className="text-[18px] font-bold">{e.titulo}</p>{e.cuando_texto && <p className="mt-1 text-[14px] text-[#4A5B73]">{e.cuando_texto}</p>}{e.para && <p className="text-[14px] text-[#4A5B73]">Para {e.para}</p>}</div>
+      {e.dato_pendiente && (
+        <section className="mt-4 rounded-[26px] bg-[#FFD3C2] p-4">
+          <p className="text-[13px] font-bold uppercase tracking-wide text-[#12263F]/70">Necesito un dato tuyo</p>
+          <p className="mt-1 text-[18px] font-bold leading-tight">{e.dato_pendiente}</p>
+          <p className="mt-1 text-[14px] text-[#12263F]/80">El negocio lo preguntó y yo no lo tengo. Mientras tanto sigo con lo demás.</p>
+          <textarea aria-label="Tu respuesta" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="Escribe tu respuesta" value={dato} onChange={(x) => setDato(x.target.value)} />
+          <button className={`${boton} mt-3`} disabled={!dato.trim() || darDato.isPending} onClick={() => darDato.mutate()}>Contestar</button>
+        </section>
+      )}
       <p className="mt-4 text-center text-[15px] font-semibold">Puedes cerrar la app. Te aviso por WhatsApp.</p>
       <Aviso texto={error} />
       <div className="mt-auto flex flex-col gap-2 pt-6">
