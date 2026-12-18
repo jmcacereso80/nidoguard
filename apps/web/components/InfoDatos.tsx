@@ -26,9 +26,8 @@ export function InfoDatos({ className = "" }: { className?: string }) {
               <button ref={cerrar} type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="grid h-11 w-11 flex-none place-items-center rounded-full text-navy"><Icon name="x" size={20} stroke={2.4} /></button>
             </div>
             <ul className="mt-1 flex flex-col gap-3 text-[14px] leading-snug">
-              <li><b>Técnicos:</b> antes de que elijas, solo ven tu colonia y qué equipo es. Al confirmar la visita reciben tu dirección y tu nombre de pila. Tu teléfono, solo si lo permites en cada cita.</li>
-              <li><b>Fabricante:</b> solo si agendas con él. Ves sus datos antes de autorizar.</li>
-              <li><b>Porfa:</b> guarda tus datos para ayudarte a pedir servicios y no los vende. El servicio se paga directo al técnico.</li>
+              <li><b>Quien atiende:</b> solo ve lo necesario para tu encargo y tu nombre de pila. Tu dirección y tu teléfono, solo si tú das el OK.</li>
+              <li><b>Porfa:</b> guarda tus datos para ayudarte con tus encargos y no los vende.</li>
             </ul>
           </div>
         </div>

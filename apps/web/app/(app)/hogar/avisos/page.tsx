@@ -36,11 +36,11 @@ export default function Avisos() {
       <div className="mb-2 flex justify-center"><PushToggle /></div>
       <Card>
         <p className="flex items-center gap-2 text-[15px] font-extrabold"><Icon name="lock" size={18} stroke={2.4} />Siempre te los mandamos</p>
-        <p className="mt-1 text-[13px] leading-snug text-muted">Las cotizaciones, la confirmación de tus visitas, los recordatorios de tu cita y lo de tu cuenta. Son parte de lo que pediste y no se pueden apagar.</p>
+        <p className="mt-1 text-[13px] leading-snug text-muted">Las respuestas a tus encargos, la confirmación de tus citas y lo de tu cuenta. Son parte de lo que pediste y no se pueden apagar.</p>
       </Card>
       <Card className="mt-3 divide-y divide-[rgba(18,38,63,.08)] !py-2">
-        <Opcion titulo="Recordatorios" texto="Equipos por confirmar, garantías por vencer y el resumen semanal de cuidados." valor={p?.recordatorios ?? true} disabled={!p} onChange={(v) => cambiar({ recordatorios: v })} />
-        <Opcion titulo="Novedades y ofertas" texto="Etiquetas, planes y noticias de Porfa. Pocas, y solo cuando sirven." valor={p?.comercial ?? true} disabled={!p} onChange={(v) => cambiar({ comercial: v })} />
+        <Opcion titulo="Recordatorios" texto="Recordatorios de tus citas y pendientes." valor={p?.recordatorios ?? true} disabled={!p} onChange={(v) => cambiar({ recordatorios: v })} />
+        <Opcion titulo="Novedades y ofertas" texto="Planes y noticias de Porfa. Pocas, y solo cuando sirven." valor={p?.comercial ?? true} disabled={!p} onChange={(v) => cambiar({ comercial: v })} />
       </Card>
       <ErrorNote text={err} />
     </Shell>

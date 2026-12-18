@@ -27,7 +27,7 @@ export function PushAsk({ motivo = "cuando lleguen las cotizaciones" }: { motivo
           {estado === "iphone_sin_instalar" && <p className="mt-0.5 text-muted">En iPhone, primero agrega Porfa a tu pantalla de inicio (Compartir → Agregar a pantalla de inicio) y ábrela desde ahí.</p>}
           {estado === "bloqueado" && <p className="mt-0.5 text-muted">Los avisos están bloqueados en este navegador. Actívalos en los ajustes del sitio y vuelve a intentar.</p>}
           {estado === "apagado" && (<>
-            <p className="mt-0.5 text-muted">Solo te mandamos lo importante: cotizaciones listas, visitas y garantías por vencer.</p>
+            <p className="mt-0.5 text-muted">Solo te mandamos lo importante: cuando Porfa tenga respuesta, tus citas confirmadas y los recordatorios.</p>
             <button onClick={activar} disabled={ocupado} className="btn-primary mt-2 flex min-h-11 items-center rounded-full px-4 text-[14px] font-extrabold">{ocupado ? "Activando…" : "Activar avisos"}</button>
           </>)}
           {error && <p role="alert" className="mt-1.5 text-[12.5px] font-bold text-[#12263F]">{error}</p>}

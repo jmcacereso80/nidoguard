@@ -1,16 +1,15 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
-import { BottomNav, NavKey } from "./BottomNav";
+type NavKey = string;
 import { Icon } from "./Icon";
-import { ReanclarMenu } from "./ReanclarMenu";
 
-/** Marco comun. `big` = titulo grande de pestana (Equipos, Cuidado); sin `big` = encabezado con volver o logotipo. */
+/** Marco comun. `big` = titulo grande de pestana ; sin `big` = encabezado con volver o logotipo. */
 export function Shell({ title, subtitle, back, nav, big, right, children }: {
   title?: string; subtitle?: string; back?: string; nav?: NavKey; big?: boolean; right?: React.ReactNode; children: React.ReactNode;
 }) {
   return (
     <>
-    <main className={`mx-auto w-full max-w-md px-4 pt-6 ${nav ? "pb-32" : "pb-10"}`}>
+    <main className={`mx-auto w-full max-w-md px-4 pt-6 pb-10`}>
       <header className={`flex min-h-11 items-center gap-3 ${big ? "" : "mb-5"}`}>
         {back ? (
           <Link href={back} aria-label="Volver" className="g grid h-11 w-11 flex-none place-items-center rounded-full text-navy"><Icon name="back" size={22} /></Link>
@@ -22,7 +21,6 @@ export function Shell({ title, subtitle, back, nav, big, right, children }: {
       {children}
     </main>
     {/* El menú va fuera de <main> para que ningún contenedor lo mueva al hacer scroll. */}
-    {nav && <><BottomNav active={nav} /><ReanclarMenu /></>}
     </>
   );
 }

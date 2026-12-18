@@ -91,11 +91,11 @@ function Form() {
         <div className="g mt-3 rounded-[24px] p-4">
           <p className="text-[14px] font-extrabold">¿Eliminar “{prop.name}”?</p>
           {(prop.assets_count ?? 0) > 0 ? (<>
-            <p className="mt-1 text-[13px] leading-snug text-muted">Tus {prop.assets_count} equipos no se borran. Elige a qué dirección pasarlos.</p>
-            <label htmlFor="dest" className="sr-only">Pasar equipos a</label>
+            <p className="mt-1 text-[13px] leading-snug text-muted">Tus datos de esta dirección no se pierden. Elige a qué dirección pasarlos.</p>
+            <label htmlFor="dest" className="sr-only">Pasar a</label>
             <select id="dest" className="field mt-2" value={destino} onChange={(e) => setDestino(e.target.value)}>
               <option value="">Elige una dirección</option>{otras.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></>)
-            : <p className="mt-1 text-[13px] text-muted">No tiene equipos.</p>}
+            : <p className="mt-1 text-[13px] text-muted">No tiene nada guardado.</p>}
           <ErrorNote text={eliminar.isError ? (eliminar.error as Error).message : null} />
           <div className="mt-3 flex gap-2"><button type="button" className="btn btn-ghost flex-1" onClick={() => setQuitar(false)}>Cancelar</button>
             <button type="button" className="btn flex-1" disabled={((prop.assets_count ?? 0) > 0 && !destino) || eliminar.isPending} onClick={() => eliminar.mutate()}>Eliminar</button></div>

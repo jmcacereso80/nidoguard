@@ -45,7 +45,6 @@ export default function Saldo() {
           {s.plan.cancel_at_period_end && <Chip tone="gray">Termina pronto</Chip>}</div>
         {s.plan.renews_at && <p className="text-[13px] text-muted">{s.plan.cancel_at_period_end ? "Termina" : "Se renueva"} el {fechaCorta(s.plan.renews_at)}{s.plan.interval ? ` · pago ${s.plan.interval === "year" ? "anual" : "mensual"}` : ""}</p>}
         <ul className="mt-3 space-y-1.5 text-[14px] font-semibold">
-          <li>Equipos: {de(s.usage.equipos, s.limits.equipos)}</li>
           <li>Direcciones: {de(s.usage.direcciones, s.limits.direcciones)}</li>
           {s.limits.creditos_por_ano > 0 && <li>{creditos(s.limits.creditos_por_ano)} incluidos al año</li>}
         </ul>

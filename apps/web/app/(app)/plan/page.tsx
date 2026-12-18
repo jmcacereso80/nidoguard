@@ -36,7 +36,7 @@ export default function Planes() {
               <p className="mt-1 text-[28px] font-extrabold leading-none">{p.code === "free" ? "Gratis" : pesos(precio)}<span className="ml-1 text-[13px] font-bold text-muted">{p.code === "free" ? "" : intervalo === "year" ? "al año" : "al mes"}</span></p>
               {p.code !== "free" && intervalo === "year" && <p className="mt-1 text-[12.5px] font-bold text-[#2B4BF2]">Ahorras {pesos(ahorroAnual(p))} frente al pago mensual</p>}
               <ul className="mt-3 space-y-1 text-[14px] font-semibold">
-                <li>Hasta {p.equipment} equipos en {p.properties} {p.properties === 1 ? "dirección" : "direcciones"}</li>
+                <li>{p.properties} {p.properties === 1 ? "dirección" : "direcciones"} para pedir desde donde estés</li>
                 {p.credits_per_year > 0 && <li>{creditos(p.credits_per_year)} incluidos al año</li>}
                 <li>Créditos extra a {pesos(p.credit_price)} cada uno</li>
               </ul>

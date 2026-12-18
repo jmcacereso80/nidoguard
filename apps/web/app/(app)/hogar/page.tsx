@@ -6,7 +6,6 @@ import { Chip } from "@/components/servicios/ui";
 import { useMe } from "@/components/useHome";
 import { AppVersion } from "@/components/AppVersion";
 import { InfoDatos } from "@/components/InfoDatos";
-import { useTecnicos } from "@/lib/trusted";
 import { iniciales, lineaDireccion, pendientes } from "@/lib/micasa";
 
 function Paso({ ok, texto, href, accion }: { ok: boolean; texto: string; href: string; accion: string }) {
@@ -22,7 +21,6 @@ function Paso({ ok, texto, href, accion }: { ok: boolean; texto: string; href: s
 
 export default function MiCasa() {
   const me = useMe();
-  const tecnicos = useTecnicos();
   const m = me.data;
   if (!m) return <Shell title="Mi casa" back="/inicio" nav="inicio"><p className="text-sm text-muted">Cargando…</p></Shell>;
   const p = pendientes(m);
@@ -61,7 +59,7 @@ export default function MiCasa() {
                 {x.address?.is_primary && <Chip tone="green" icon="check">Principal</Chip>}
                 {!x.address?.complete && <Chip tone="cobre" icon="pin">Falta ubicarla</Chip>}</span>
               <span className="mt-0.5 block text-[13.5px] font-semibold leading-snug">{lineaDireccion(x.address) || "Todavía sin dirección"}</span>
-              <span className="block text-[12.5px] text-muted">{x.address?.complete ? `Técnicos a menos de ${x.address.search_radius_km} km · ` : ""}{x.assets_count ?? 0} {x.assets_count === 1 ? "equipo" : "equipos"}</span>
+              <span className="block text-[12.5px] text-muted">{x.address?.complete ? `Busco opciones a menos de ${x.address.search_radius_km} km` : ""}</span>
             </span>
             <Icon name="chevron" size={18} stroke={2.4} />
           </Link>
@@ -85,11 +83,6 @@ export default function MiCasa() {
         <Icon name="chevron" size={18} stroke={2.4} />
       </Link>
 
-      <Link href="/hogar/tecnicos" className="g mt-3 flex items-center gap-3 rounded-[26px] px-4 py-3.5">
-        <span className="icon-tile"><Icon name="wrench" size={20} /></span>
-        <span className="flex-1"><span className="block text-[15px] font-extrabold">Mis técnicos de confianza</span><span className="block text-[12.5px] text-muted">{(tecnicos.data?.providers.length ?? 0) > 0 ? `${tecnicos.data?.providers.length} ${tecnicos.data?.providers.length === 1 ? "técnico guardado" : "técnicos guardados"}` : "Los que ya conoces: les pides cotización directo"}</span></span>
-        <Icon name="chevron" size={18} stroke={2.4} />
-      </Link>
       <Link href="/inicio?tutorial=1" className="mt-4 flex min-h-11 items-center justify-center gap-2 text-[14px] font-extrabold text-navy underline"><Icon name="info" size={17} stroke={2.2} />Ver el tutorial otra vez</Link>
       <AppVersion className="mb-2 mt-6 text-muted/80" />
     </Shell>

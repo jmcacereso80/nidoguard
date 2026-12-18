@@ -52,7 +52,7 @@ const config: NextConfig = {
   },
   // Pantallas viejas de equipos de casa: ya no existen en Porfa
   async redirects() {
-    return ["/equipos", "/equipos/:path*", "/cuidado", "/por-confirmar"].map((source) => ({ source, destination: "/inicio", permanent: false }));
+    return ["/equipos", "/equipos/:path*", "/cuidado", "/por-confirmar", "/escanear", "/alta/:path*", "/k/:path*", "/t/:path*", "/servicios", "/servicios/nuevo", "/hogar/tecnicos"].map((source) => ({ source, destination: "/inicio", permanent: false }));
   },
   async headers() {
     // El service worker nunca se guarda en cache: asi el telefono detecta una version nueva en cuanto entra.
