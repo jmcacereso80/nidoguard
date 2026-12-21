@@ -39,3 +39,15 @@ export const CUANDO = ["Lo antes posible", "Hoy", "Mañana", "Esta semana", "Fin
 
 export const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([ap])\.?\s?m\.?/i, " $1m");
 export const diaLargo = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+
+/** Adivina de qué tipo es lo que la persona escribió, por palabras clave (sin IA todavía). Si dudamos, es una cita; el paso siguiente deja corregirlo. */
+const PALABRAS: [Tipo, RegExp][] = [
+  ["cita", /\b(cita|dentista|doctor|doctora|medico|consulta|veterinari|vet\b|unas|barber|peluquer|corte de pelo|masaje|spa\b|estetica|gimnasio|clase|laboratorio|analisis)/],
+  ["empresa", /\b(cobro|cobraron|cobran|factura|recibo|reembolso|devolucion|reclam|queja|aclarar|internet|cable|celular|telcel|izzi|totalplay|cfe|luz\b|gas\b|agua\b|banco|tarjeta|seguro|paqueteria|pedido|contrato|cancelar mi)/],
+  ["servicio", /\b(plomer|electricist|cerrajer|pintor|jardiner|fumigaci|limpieza|destapar|fuga|reparar|arreglar|instalar|flete|mudanza|tecnico|tintoreria|lavanderia|cotizar|cotizacion)/],
+  ["plan", /\b(mesa|restaurante|reserva|cena\b|comida|fiesta|cumple|pastel|cine\b|concierto|hotel|bar\b|taquiza|evento|plan\b)/],
+];
+export function adivinarTipo(texto: string): Tipo {
+  const t = texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return PALABRAS.find(([, re]) => re.test(t))?.[0] ?? "cita";
+}

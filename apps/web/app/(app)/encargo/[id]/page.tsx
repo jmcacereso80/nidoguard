@@ -4,7 +4,8 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
-import { Error as Aviso, Gesto, Pantalla, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
+import { Pulpo } from "@/components/porfa/Pulpo";
+import { Error as Aviso, Pantalla, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
 import { ApiError, useApi } from "@/lib/api";
 import { CalendarioHoja } from "@/components/porfa/Calendario";
 import { Encargo, ResumenListo, diaLargo, hora } from "@/lib/porfa";
@@ -82,7 +83,7 @@ export default function EncargoPantalla() {
   if (e.estado === "listo") return (
     <Pantalla atras="/inicio">
       <div className="flex flex-col items-center pt-6 text-center">
-        <Gesto nombre="listo" tam={120} />
+        <Pulpo pose="listo" alto={132} alt="Porfa celebra" />
         <h1 className="mt-4 text-[34px] font-bold leading-[1.1]">{e.resultado?.guardado ? "Listo, lo guardé" : (LISTO[e.tipo] ?? LISTO.cita).titulo}</h1>
       </div>
       <div className={`${tarjeta} mt-6 p-4`}>
@@ -150,7 +151,7 @@ export default function EncargoPantalla() {
   return (
     <Pantalla atras="/inicio">
       <div className="flex flex-col items-center pt-8 text-center">
-        <Gesto nombre="en-llamada" tam={120} />
+        <Pulpo pose="llamada" alto={132} alt="Porfa está en eso" />
         <h1 className="mt-4 text-[32px] font-bold leading-[1.1]">Va, estoy en eso</h1>
         <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? `Ya le pedí a ${e.destino_nombre ?? "el negocio"} que aparte lo que escogiste. Falta que lo confirme.` : e.destino_nombre ? `Le escribí a ${e.destino_nombre}. Falta que conteste.` : "Estoy buscando opciones cerca."}</p>
       </div>

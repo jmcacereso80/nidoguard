@@ -62,6 +62,7 @@ const P: Record<string, React.ReactNode> = {
   nav: <path d="m3 11 18-8-8 18-2-8z"/>,
   copy: <><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></>,
   home2: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></>,
+  tareas: <path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />,
   dispensador: <><path d="M9 2h6l1 4H8z" /><rect x="6" y="9" width="12" height="12" rx="2.5" /><path d="M10 14h4M12 14v3" /></>,
 };
 
