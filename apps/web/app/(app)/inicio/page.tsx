@@ -45,7 +45,8 @@ export default function Inicio() {
     qc.prefetchQuery({ queryKey: ["prefs"], queryFn: () => api("/preferencias", { quiet: true }) });
   }, [isLoaded, isSignedIn, api, qc]);
 
-  const fecha = new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  const fechaLarga = new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  const fecha = fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1);   // "Lunes, 21 de diciembre" (con "capitalize" salía "De")
   const nombre = (me.data?.user.first_name ?? "").trim();
   const inicial = (me.data?.user.first_name ?? me.data?.user.name ?? "").trim().charAt(0).toUpperCase();
   const items = elegirInicio(hoy.data?.necesita_ok ?? [], hoy.data?.en_eso ?? [], hoy.data?.agenda ?? []);
@@ -110,7 +111,7 @@ export default function Inicio() {
           <div className="mt-3.5 flex items-end justify-between gap-2">
             <div className="min-w-0 pb-2">
               <h1 className="text-[34px] font-bold leading-[1.1] tracking-[-0.6px]">{nombre ? `Hola, ${nombre}` : "Hola"}</h1>
-              <p className="mt-1 text-[15px] capitalize text-[#4A5B73]">{fecha}</p>
+              <p className="mt-1 text-[15px] text-[#4A5B73]">{fecha}</p>
             </div>
             <Pulpo pose={enviando ? "busca" : "saluda"} alto={104} alt={enviando ? "Porfa está leyendo" : "Porfa te saluda"} />
           </div>
