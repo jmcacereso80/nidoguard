@@ -24,6 +24,7 @@ function Form() {
   const [creada, setCreada] = useState<string | null>(null);
   const [quitar, setQuitar] = useState(false);
   const [destino, setDestino] = useState("");
+  const [intento, setIntento] = useState(false);   // la persona ya toco "Guardar" con algo sin llenar
   useEffect(() => {
     if (esNueva) { setNombre(props.length === 0 ? "Casa" : ""); setOtro(props.length > 0); setPrincipal(false); return; }
     if (!prop) return;
@@ -46,10 +47,36 @@ function Form() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["me"] }); router.push("/hogar"); },
   });
   const otras = props.filter((p) => p.id !== prop?.id);
-  const listo = nombre.trim().length >= 1 && f.street.trim().length >= 3 && f.city.trim().length >= 2 && (!f.postal_code || /^\d{5}$/.test(f.postal_code));
-  const campo = (id: keyof typeof f, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <div className="flex-1"><label htmlFor={id} className="mx-2 text-[13px] font-extrabold">{label}</label><input id={id} className="field mt-1" value={f[id] as string} onChange={set(id)} {...extra} /></div>
-  );
+  // Que falta, con un mensaje claro por campo. "Calle y número" y "Ciudad" son obligatorios; lo demás es opcional.
+  const faltas: Partial<Record<keyof typeof VACIO | "nombre", string>> = {};
+  if (nombre.trim().length < 1) faltas.nombre = "Ponle un nombre a esta dirección.";
+  if (f.street.trim().length < 3) faltas.street = "Escribe la calle y el número.";
+  if (f.city.trim().length < 2) faltas.city = "Escribe tu ciudad.";
+  if (f.postal_code && !/^\d{5}$/.test(f.postal_code)) faltas.postal_code = "El código postal tiene 5 números.";
+  const ETIQ = { nombre: "el nombre", street: "calle y número", city: "ciudad", postal_code: "código postal" } as const;
+  const lista = (Object.keys(faltas) as (keyof typeof ETIQ)[]).map((k) => ETIQ[k]);
+  const err = (k: keyof typeof faltas) => (intento ? faltas[k] ?? null : null);
+  function intentar() {
+    setIntento(true);
+    const primero = (["nombre", "street", "postal_code", "city"] as const).find((k) => faltas[k]);
+    if (!primero) { guardar.mutate(); return; }
+    const el = document.getElementById(primero === "nombre" ? "nom" : primero);
+    (el ?? document.querySelector<HTMLElement>('[aria-label="Nombre de la dirección"]'))?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+  }
+  // Cada campo dice si es obligatorio u opcional y, si falta, qué hacer.
+  const campo = (id: keyof typeof f, label: string, etiqueta: "Obligatorio" | "Opcional", extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => {
+    const e = err(id as keyof typeof faltas);
+    return (
+      <div className="min-w-0 flex-1">
+        <div className="mx-2 flex items-baseline justify-between gap-2"><label htmlFor={id} className="text-[13px] font-extrabold">{label}</label>
+          <span className={`text-[12px] font-bold ${etiqueta === "Obligatorio" ? "text-[#3D4E66]" : "text-muted"}`}>{etiqueta}</span></div>
+        <input id={id} className="field mt-1" value={f[id] as string} onChange={set(id)} aria-invalid={!!e} aria-describedby={e ? `${id}-e` : undefined}
+          style={e ? { borderColor: "#C4302B", borderWidth: 2 } : undefined} {...extra} />
+        {e && <p id={`${id}-e`} className="mx-2 mt-1 text-[13px] font-bold text-[#C4302B]">{e}</p>}
+      </div>
+    );
+  };
   const chipCls = (on: boolean) => `flex min-h-11 items-center rounded-full px-[18px] text-[14px] ${on ? "gd font-extrabold" : "g font-bold text-navy"}`;
   return (
     <Shell title={esNueva ? "Nueva dirección" : prop?.name ?? "Dirección"} subtitle="Dirección" back={volver ?? "/hogar"}>
@@ -58,12 +85,13 @@ function Form() {
         {NOMBRES.map((n) => <button key={n} type="button" role="radio" aria-checked={!otro && nombre === n} className={chipCls(!otro && nombre === n)} onClick={() => { setNombre(n); setOtro(false); }}>{n}</button>)}
         <button type="button" role="radio" aria-checked={otro} className={chipCls(otro)} onClick={() => { setOtro(true); if ((NOMBRES as readonly string[]).includes(nombre)) setNombre(""); }}>Otra</button>
       </div>
-      {otro && <div className="mt-2"><label htmlFor="nom" className="sr-only">Nombre de la dirección</label><input id="nom" className="field" placeholder="Ej. Casa de la playa" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} /></div>}
+      {otro && <div className="mt-2"><label htmlFor="nom" className="sr-only">Nombre de la dirección</label><input id="nom" className="field" placeholder="Ej. Casa de la playa" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} aria-invalid={!!err("nombre")} aria-describedby={err("nombre") ? "nom-e" : undefined} style={err("nombre") ? { borderColor: "#C4302B", borderWidth: 2 } : undefined} />
+        {err("nombre") && <p id="nom-e" className="mx-2 mt-1 text-[13px] font-bold text-[#C4302B]">{err("nombre")}</p>}</div>}
 
       <div className="mt-4 flex flex-col gap-3">
-        {campo("street", "Calle y número", { autoComplete: "street-address", placeholder: "Gabriel Mancera 123" })}
-        <div className="flex gap-2.5">{campo("colony", "Colonia", { placeholder: "Del Valle Centro" })}{campo("postal_code", "Código postal", { inputMode: "numeric", maxLength: 5, placeholder: "03100" })}</div>
-        <div className="flex gap-2.5">{campo("city", "Ciudad", { placeholder: "Ciudad de México" })}{campo("state", "Estado", { placeholder: "CDMX" })}</div>
+        {campo("street", "Calle y número", "Obligatorio", { autoComplete: "street-address", placeholder: "Ej. Gabriel Mancera 123" })}
+        <div className="flex gap-2.5">{campo("colony", "Colonia", "Opcional", { placeholder: "Ej. Del Valle Centro" })}{campo("postal_code", "Código postal", "Opcional", { inputMode: "numeric", maxLength: 5, placeholder: "Ej. 03100" })}</div>
+        <div className="flex gap-2.5">{campo("city", "Ciudad", "Obligatorio", { placeholder: "Ej. Ciudad de México" })}{campo("state", "Estado", "Opcional", { placeholder: "Ej. CDMX" })}</div>
       </div>
       <div className="g mt-3 flex items-start gap-3 rounded-[22px] p-3"><span className="mt-0.5 text-navy"><Icon name="lock" size={18} /></span>
         <p className="text-[13px] leading-snug">Al buscar la ubicamos en el mapa. <b>Al técnico solo le decimos la colonia.</b> Tu dirección exacta la ve solo el que tú elijas.</p></div>
@@ -81,7 +109,8 @@ function Form() {
         </label>
       )}
       <ErrorNote text={guardar.isError ? (guardar.error as Error).message : null} />
-      <button type="button" className="btn mt-5 w-full" disabled={!listo || guardar.isPending} onClick={() => guardar.mutate()}>
+      {intento && lista.length > 0 && <p role="alert" className="mt-4 rounded-2xl bg-[#FDECEA] px-4 py-3 text-[14px] font-bold text-[#C4302B]">Revisa: {lista.join(", ")}.</p>}
+      <button type="button" className="btn mt-5 w-full" disabled={guardar.isPending} onClick={intentar}>
         <Icon name="check" size={20} stroke={2.2} />{guardar.isPending ? "Buscando tu dirección…" : "Guardar dirección"}</button>
 
       {prop && !esNueva && props.length > 1 && !quitar && (
