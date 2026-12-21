@@ -1,4 +1,4 @@
-/* Pagina de inicio de Porfa: replica del lienzo PorfaLanding. Todo va bajo .pf-root para no tocar la app. */
+/* Pagina de inicio de Porfa: igual al lienzo PorfaLanding (computadora y celular). Todo va bajo .pf-root para no tocar la app. */
 .pf-root{-webkit-font-smoothing:antialiased}
 .pf-root *{box-sizing:border-box}
 html:has(.pf-root),body:has(.pf-root){background:#FBFCFE;margin:0}
@@ -17,45 +17,64 @@ html:has(.pf-root),body:has(.pf-root){background:#FBFCFE;margin:0}
 .pf-root a.pf-navlink:hover{color:#2B4BF2}
 .pf-root a.pf-navbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;background:#E7EEF6;color:#12263F;font-size:16px;font-weight:700}
 .pf-root a.pf-navbtn:hover{background:#DCE8FF;color:#12263F}
-.pf-escena{position:relative;border-radius:40px;background:#DCE8FF;padding:56px 24px 0;display:flex;justify-content:center;overflow:hidden}
-.pf-flota{position:absolute;width:300px}
-.pf-paso{display:grid;grid-template-columns:1fr 1fr;gap:72px;align-items:center}
+.pf-salta{position:absolute;left:12px;top:-60px;z-index:10;padding:12px 18px;border-radius:12px;background:#12263F;color:#F5F7FC!important;font-weight:700}
+.pf-root a.pf-salta:focus{top:12px}
+.pf-paso{display:grid;grid-template-columns:1fr 1fr;gap:72px;align-items:center;margin-top:88px}
 .pf-paso.pf-voltea .pf-txt{order:2}
-.pf-panel{border-radius:36px;padding:48px;display:flex;align-items:center;justify-content:center;min-height:440px}
-.pf-dolores{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;text-align:left}
 .pf-encargos{display:flex;flex-direction:column;gap:16px}
 .pf-enc{display:grid;grid-template-columns:280px 1fr 1fr;gap:36px;align-items:start;padding:32px}
 .pf-barra{display:none}
 .pf-etq{font-size:13px;font-weight:700;color:#4A5B73;letter-spacing:.2px}
 .pf-precios{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .pf-navlinks{display:flex;align-items:center;gap:22px}
-@media (max-width:1060px){.pf-flota{display:none}.pf-dolores{grid-template-columns:1fr 1fr}.pf-enc{grid-template-columns:1fr 1fr}.pf-enc .pf-cab{grid-column:1/-1}}
+/* Portada: dos columnas; a la derecha el telefono con la pantalla de Inicio y el pulpito saludando */
+.pf-hero{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
+.pf-heroarte{position:relative;display:flex;justify-content:center;padding:24px 0 24px 60px}
+.pf-tel{position:relative;width:300px;border:10px solid #12263F;border-radius:46px;overflow:hidden;background:#FBFCFE;box-shadow:0 30px 60px -20px rgba(18,38,63,.35);flex:none}
+.pf-tel img{display:block;width:100%;height:auto}
+.pf-pulpo{position:absolute;pointer-events:none;height:auto}
+.pf-pulpohero{left:-20px;bottom:-10px;width:270px;animation:pf-saluda 1.6s ease-out .3s both}
+/* El unico movimiento de la pagina: el pulpito entra con un saludo corto al cargar */
+@keyframes pf-saluda{0%{transform:translateY(24px) rotate(-6deg);opacity:0}60%{transform:translateY(-6px) rotate(3deg);opacity:1}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pf-pulpohero{animation:none}}
+.pf-chips{list-style:none;margin:24px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.pf-chips li{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;background:#E7EEF6;font-size:15px;font-weight:700}
+/* Pasos: telefono con la pantalla cortada abajo y el pulpito al lado */
+.pf-pasopanel{position:relative;border-radius:36px;padding:48px 48px 0;display:flex;justify-content:center;align-items:flex-end;min-height:520px;overflow:hidden}
+.pf-pasopanel .pf-tel{width:280px;border-bottom:0;border-radius:40px 40px 0 0;box-shadow:none;margin-right:130px}
+.pf-pasopanel .pf-tel img{margin-bottom:-160px}
+.pf-pasopulpo{right:28px;bottom:28px;width:160px}
+@media (max-width:1060px){.pf-enc{grid-template-columns:1fr 1fr}.pf-enc .pf-cab{grid-column:1/-1}}
 @media (max-width:860px){
+ .pf-hero{grid-template-columns:1fr;gap:28px;text-align:center}
+ .pf-hero .pf-txt p{margin-left:auto!important;margin-right:auto!important}
+ .pf-chips,.pf-hero .pf-ctas{justify-content:center}
+ .pf-heroarte{padding:8px 0 0 40px}
+ .pf-tel{width:250px;border-width:8px;border-radius:38px}
+ .pf-pulpohero{width:150px;left:max(-12px,calc(50% - 205px));bottom:-4px}
+ .pf-pasopanel{padding:32px 20px 0;min-height:0;border-radius:28px}
+ .pf-pasopanel .pf-tel{width:230px;margin-right:78px}
+ .pf-pasopanel .pf-tel img{margin-bottom:-120px}
+ .pf-pasopulpo{width:100px;right:12px;bottom:16px}
+ html:has(.pf-root){scroll-padding-bottom:88px}  /* la barra fija de abajo no tapa lo que recibe el foco */
  .pf-wrap{padding:0 20px}
  .pf-root .pf-navlinks a.pf-navlink{display:none}
  .pf-h1big{font-size:60px!important;letter-spacing:-1.5px!important}
  .pf-h2big{font-size:40px!important}
- .pf-paso{grid-template-columns:1fr;gap:28px}
+ .pf-paso{grid-template-columns:1fr;gap:28px;margin-top:44px;gap:22px}
  .pf-paso.pf-voltea .pf-txt{order:0}
- .pf-panel{padding:28px 20px;min-height:0;border-radius:28px}
  .pf-precios{grid-template-columns:1fr}
  .pf-enc{grid-template-columns:1fr;gap:16px;padding:24px}
  .pf-enc .pf-dol{display:none}
  .pf-enc h3{font-size:24px!important}
+ .pf-paso h3{font-size:32px!important}
  .pf-root main>section{padding-bottom:72px!important}
  #inicio{padding-top:16px!important}
- #inicio>p:nth-of-type(1){font-size:19px!important;margin-top:18px!important}
- #inicio>h2{margin-top:48px!important;font-size:30px!important}
- .pf-dolores{margin-top:22px!important}
+ .pf-lead{font-size:19px!important;margin-top:18px!important}
  .pf-ctas{margin-top:24px!important}
- .pf-paso{margin-top:44px!important;gap:22px}
- .pf-paso h3{font-size:32px!important}
  .pf-encargos{margin-top:32px!important}
- .pf-escena{margin-top:36px!important;padding-bottom:32px!important}
- .pf-cierre{margin-top:56px!important}
+ .pf-cierre{margin-top:56px!important;padding:56px 24px!important;border-radius:28px!important}
  .pf-barra{display:block;position:sticky;bottom:0;z-index:5;padding:10px 20px calc(10px + env(safe-area-inset-bottom));background:rgba(251,252,254,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid rgba(18,38,63,.08)}
  .pf-root .pf-barra a.pf-cta{display:flex;width:100%;min-height:56px}
- .pf-escena{border-radius:28px;padding-top:36px}
- .pf-cierre{padding:56px 24px!important;border-radius:28px!important}
 }
-@media (max-width:520px){.pf-dolores{grid-template-columns:1fr}.pf-h1big{font-size:50px!important}.pf-ctas{flex-direction:column;align-items:stretch;gap:0}.pf-root .pf-ctas a.pf-cta{width:100%}.pf-root .pf-ctas a.pf-cta2{justify-content:center}.pf-dolores li{display:grid!important;grid-template-columns:48px 1fr;gap:2px 14px!important;padding:16px!important;align-items:start}.pf-dolores li>span{grid-row:1/3}.pf-dolores li>div{align-self:end}}
+@media (max-width:520px){.pf-chips{display:none}.pf-h1big{font-size:50px!important}.pf-ctas{flex-direction:column;align-items:stretch;gap:0}.pf-root .pf-ctas a.pf-cta{width:100%}.pf-root .pf-ctas a.pf-cta2{justify-content:center}}
