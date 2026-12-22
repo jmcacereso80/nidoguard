@@ -253,3 +253,12 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Capu y el escudo retirados.
 
 - D-dominio (2026-12-16): nidoguard.com se retira por completo. Cloudflare: rutas holaporfa.app, www, app y api en el tunel nidoguard-prod. Clerk: mismo entorno de produccion, dominio cambiado a holaporfa.app (clave publica nueva, clave secreta igual). Stripe: webhooks apuntan a api.holaporfa.app (mismo secreto de firma).
+
+## D-creditos-mitades (2026-12-21) Créditos en mitades y tipo de número
+- El crédito se guarda en piezas (1 crédito = 2 piezas); la persona ve 0.5, 1, 1.5... Lo ya comprado no cambia (3 créditos por $98 siguen siendo 3).
+- Precios: encargo por WhatsApp = medio crédito; llamada = 1 crédito; buscar el número de un lugar = medio crédito (solo se cobra si lo encuentra). Plan gratis: 1 crédito de regalo al año (2 citas por WhatsApp).
+- Si Porfa no logra hablar con el lugar, se devuelve lo cobrado. Cancelar antes de que contesten también lo devuelve.
+- El cobro siempre está encendido (`billing_enforced` por defecto en verdadero; en el servidor `BILLING_ENFORCED=true`).
+- Todo número que se da de alta dice si es WhatsApp o teléfono normal (Porfa lo verifica con el chequeo de WhatsApp y lo deja preseleccionado). Ya no se prueba WhatsApp y luego llamada: se usa solo el canal del número.
+- Buscar número: Google Maps vía Apify (sin modelo), hasta 3 lugares para confirmar; al elegir se guarda en contactos con su categoría.
+- Migración 0032 (créditos x2, `encargos.destino_canal`, `credit_movements.encargo_id`).
