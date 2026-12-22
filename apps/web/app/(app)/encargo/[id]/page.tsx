@@ -75,9 +75,10 @@ export default function EncargoPantalla() {
   const msg = useQuery({ queryKey: ["mensaje", id], queryFn: () => api<{ texto: string; enlace: string }>(`/encargos/${id}/mensaje`), enabled: e?.modo === "yo" });
   const refrescar = () => { qc.invalidateQueries({ queryKey: ["encargo", id] }); qc.invalidateQueries({ queryKey: ["hoy"] }); };
   const fallo = (x: unknown) => setError(x instanceof ApiError ? x.message : "Algo salió mal. Inténtalo de nuevo.");
-  const siguiente = useMutation({ mutationFn: (accion: string) => api(`/encargos/${id}/siguiente`, { method: "POST", body: JSON.stringify({ accion, nota: (accion === "apartar" ? horario : nota.trim()) || null }) }), onSuccess: refrescar, onError: fallo });
+  const siguiente = useMutation({ mutationFn: (accion: string) => api(`/encargos/${id}/siguiente`, { method: "POST", body: JSON.stringify({ accion, nota: (accion === "apartar" ? (horario || propuesta.trim()) : nota.trim()) || null }) }), onSuccess: refrescar, onError: fallo });
   const cancelar = useMutation({ mutationFn: () => api(`/encargos/${id}/cancelar`, { method: "POST" }), onSuccess: refrescar, onError: fallo });
   const [horario, setHorario] = useState<string | null>(null);
+  const [propuesta, setPropuesta] = useState("");
   const elegir = useMutation({ mutationFn: (indice: number) => api(`/encargos/${id}/elegir`, { method: "POST", body: JSON.stringify({ indice }) }), onSuccess: refrescar, onError: fallo });
   const enLinea = useMutation({ mutationFn: (indice: number) => api<{ url: string }>(`/encargos/${id}/en-linea`, { method: "POST", body: JSON.stringify({ indice }) }), onSuccess: refrescar, onError: fallo });
   const guardar = useMutation({ mutationFn: () => api(`/encargos/${id}/guardar-contacto`, { method: "POST" }), onSuccess: () => { refrescar(); qc.invalidateQueries({ queryKey: ["contactos"] }); }, onError: fallo });
@@ -155,7 +156,18 @@ export default function EncargoPantalla() {
       </section>
       {telefonoCard}{guardarCard}
       {v.transcripcion && <details className={`${tarjeta} mt-3 px-4 py-3`}><summary className="cursor-pointer text-[15px] font-bold">Ver lo que dijeron completo</summary><p className="mt-2 whitespace-pre-wrap text-[14px] text-[#4A5B73]">{v.transcripcion}</p></details>}
-      {!v.opciones?.length && <>
+      {v.incompleta && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-[22px] font-bold">¿Qué día y hora le propongo?</h2>
+          <textarea aria-label="Día y hora que propones" className={`${campo} h-auto py-3`} rows={2} placeholder="Por ejemplo: mañana a las 9 pm, o el jueves después de las 8" value={propuesta} onChange={(x) => setPropuesta(x.target.value)} />
+          <div className="mt-3 flex flex-col gap-2">
+            <button className={boton} disabled={siguiente.isPending || propuesta.trim().length < 3} onClick={() => (faltaReservar.length > 0 && (e.tipo === "plan" || e.tipo === "cita") ? setHojaDatos("apartar") : siguiente.mutate("apartar"))}>Proponérselo a {e.destino_nombre ?? "este lugar"}</button>
+            <button className={botonSuave} disabled={siguiente.isPending} onClick={() => siguiente.mutate("comparar")}>Buscar otro lugar</button>
+            <button className="flex min-h-11 w-full items-center justify-center text-[14px] font-extrabold text-[#4A5B73]" disabled={cancelar.isPending} onClick={() => cancelar.mutate()}>Ya no lo quiero</button>
+          </div>
+        </section>
+      )}
+      {!v.opciones?.length && !v.incompleta && <>
       <h2 className="mb-2 mt-6 text-[22px] font-bold">¿Qué hacemos?</h2>
       {faltaReservar.length > 0 && (e.tipo === "plan" || e.tipo === "cita") && <p className="mb-2 rounded-2xl bg-[#FFE9DF] px-3 py-2 text-[14px] font-semibold">Para apartar, completa {faltaReservar.join(" y ")}. <button type="button" className="underline" onClick={() => setHojaDatos("abierta")}>Completar mis datos</button></p>}
       {e.tipo === "plan" && <p className="mb-2 text-[13px] text-[#4A5B73]">Si el lugar pide un teléfono para mandarte la información, Porfa le da el tuyo. Después, la reservación la manejas tú desde tu celular.</p>}
@@ -168,7 +180,7 @@ export default function EncargoPantalla() {
         ))}
       </div>
       </>}
-      {preguntando && !v.opciones?.length && <textarea aria-label="Qué quieres preguntar" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="¿Qué quieres que les pregunte?" value={nota} onChange={(x) => setNota(x.target.value)} />}
+      {preguntando && !v.opciones?.length && !v.incompleta && <textarea aria-label="Qué quieres preguntar" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="¿Qué quieres que les pregunte?" value={nota} onChange={(x) => setNota(x.target.value)} />}
       <Aviso texto={error} />
       {hojaEl}
     </Pantalla>

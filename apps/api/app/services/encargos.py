@@ -60,11 +60,14 @@ def enlace_whatsapp(tel: str | None, texto: str) -> str:
 def agregar_vuelta(enc, *, resumen: str, precio: str | None = None, incluye: list[str] | None = None, horarios: list[str] | None = None,
                    condiciones: str | None = None, transcripcion: str | None = None, de: str = "porfa",
                    llevar: list[str] | None = None, anticipo: str | None = None, duracion: str | None = None,
-                   atiende: str | None = None, garantia: str | None = None, solucion: str | None = None, plazo: str | None = None, folio: str | None = None) -> dict:
+                   atiende: str | None = None, garantia: str | None = None, solucion: str | None = None, plazo: str | None = None, folio: str | None = None,
+                   incompleta: bool = False) -> dict:
     v = {"n": len(enc.vueltas or []) + 1, "de": de, "resumen": resumen.strip(), "precio": precio, "incluye": incluye or [],
          "horarios": horarios or [], "condiciones": condiciones, "transcripcion": transcripcion, "llevar": llevar or [], "anticipo": anticipo, "duracion": duracion,
          "atiende": atiende, "garantia": garantia, "solucion": solucion, "plazo": plazo, "folio": folio,
          "at": datetime.now(timezone.utc).isoformat(), "siguiente": None}
+    if incompleta:  # el negocio no dio nada concreto: la persona debe proponer dia y hora
+        v["incompleta"] = True
     enc.vueltas = [*(enc.vueltas or []), v]
     return v
 

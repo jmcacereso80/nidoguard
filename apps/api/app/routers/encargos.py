@@ -352,7 +352,13 @@ def siguiente_paso(encargo_id: uuid.UUID, bg: BackgroundTasks, body: SiguienteIn
         _datos_para_reservar(user)
     if e.estado != "respuesta" or not e.vueltas:
         raise HTTPException(409, "Este encargo no está esperando tu respuesta.")
-    v = dict(e.vueltas[-1]); v["siguiente"] = {"accion": body.accion, "nota": body.nota}
+    ultima = e.vueltas[-1]
+    if body.accion == "apartar" and not (body.nota or "").strip():
+        if ultima.get("incompleta"):
+            raise HTTPException(422, f"Escribe qué día y a qué hora le propongo a {e.destino_nombre or 'ese lugar'}.")
+        if ultima.get("horarios"):
+            raise HTTPException(422, "Escoge primero el horario que quieres apartar.")
+    v = dict(ultima); v["siguiente"] = {"accion": body.accion, "nota": body.nota}
     e.vueltas = [*e.vueltas[:-1], v]
     if body.accion == "guardar":
         e.estado = "listo"

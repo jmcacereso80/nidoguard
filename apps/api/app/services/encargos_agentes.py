@@ -125,15 +125,16 @@ def mensaje_inicial(tipo: str, *, cliente: str, que: str, para: str | None, cuan
 
 def mensaje_apartar(*, cliente: str, que: str, acuerdo: str, horario: str | None = None, precio: str | None = None, para: str | None = None,
                     nombre: str | None = None, plan: bool = False) -> str:
+    """Corto: solo lo que la persona decidio. Los detalles (consumo minimo, anticipo, cancelacion) se piden despues, cuando el lugar ya confirmo."""
     a_nombre = f" Que quede a nombre de {nombre}." if nombre else ""
-    # Ya que la persona decidio apartar, en un plan si se piden los detalles que antes no se preguntaron.
-    detalles = " Y, por favor, díganos si hay consumo mínimo, anticipo o costo, tolerancia de llegada y política de cancelación." if plan else ""
-    if horario:  # corto y concreto: solo lo que la persona escogio
+    if horario:
         cosas = horario.strip().rstrip(".") + (f" para {para}" if para else "") + (f" ({precio.strip()})" if precio else "")
-        return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar: {cosas}.{a_nombre} "
-                f"¿Nos lo confirma? Si hay folio, indíquelo por favor.{detalles} {texts.BAJA}")
-    return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar con lo que nos dijo: {acuerdo}.{a_nombre} "
-            f"¿Nos lo confirma? Si hay folio, indíquelo por favor.{detalles} {texts.BAJA}")
+    elif acuerdo:
+        cosas = acuerdo.strip().rstrip(".")
+    else:
+        cosas = "lo que nos dijo" + (f" para {para}" if para else "")
+    return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar: {cosas}.{a_nombre} "
+            f"¿Nos lo confirma? Si hay folio, indíquelo por favor. {texts.BAJA}")
 
 
 def mensaje_pregunta(*, cliente: str, pregunta: str) -> str:

@@ -133,7 +133,8 @@ def _con_quien(db: Session, e: Encargo) -> str:
 def acuerdo(e: Encargo) -> str:
     """Lo acordado en la ultima vuelta, para la segunda: lo que dijo el negocio mas el horario que escogio la persona."""
     v = (e.vueltas or [{}])[-1]
-    partes = [v.get("resumen") or ""]
+    # El resumen va dirigido a la persona (no al negocio): solo se usa lo concreto.
+    partes = []
     if v.get("precio"):
         partes.append(f"precio {v['precio']}")
     sig = v.get("siguiente") or {}
@@ -260,7 +261,7 @@ def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime, cerrar: 
             return "pregunta_de_seguimiento"
         if cerrar:
             quien = e.destino_nombre or "El negocio"
-            _dejar_respuesta(db, e, f"{quien} no terminó de darme lo que necesitaba. Esto fue lo último que hablamos.", transcripcion=transcripcion, de="negocio")
+            _dejar_respuesta(db, e, f"{quien} no me dio horarios ni confirmó nada. Dime qué día y a qué hora le propongo y se lo mando.", transcripcion=transcripcion, de="negocio", incompleta=True)
             return "charla_incompleta"
         return "sin_info"
     if d.resultado == "rechazo":
