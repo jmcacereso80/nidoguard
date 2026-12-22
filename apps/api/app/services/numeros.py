@@ -7,7 +7,7 @@ import unicodedata
 import httpx
 
 from ..config import get_settings
-from . import whatsapp
+from . import llm, whatsapp
 from .providers import to_e164_mx
 
 
@@ -44,7 +44,7 @@ def lugares(consulta: str, ciudad: str, *, fuente=None, excluir=(), n: int = 3, 
 
 
 log = logging.getLogger("porfa.numeros")
-GENERICAS = {"restaurante", "restaurant", "cafe", "cafeteria", "bar", "el", "la", "los", "las", "de", "del", "the", "y", "en", "casa", "grupo"}
+GENERICAS = {"restaurante", "restaurant", "el", "la", "los", "las", "de", "del", "the", "y", "en"}  # palabras que la persona puede omitir; "cafe", "bar", etc. si deben aparecer
 
 
 def _norm(t: str) -> str:
@@ -65,14 +65,12 @@ def lugar_pedido(que: str) -> dict | None:
     q = (que or "").strip()
     if not s.claude_key or len(q) < 4:
         return None
+    t = ""
     try:
-        import anthropic
-        r = anthropic.Anthropic(api_key=s.claude_key, timeout=6, max_retries=0).messages.create(
-            model=s.care_model, max_tokens=80, messages=[{"role": "user", "content": (
-                "Una persona le encarga algo a su asistente: «" + q[:500] + "». ¿Nombró un negocio o lugar EN CONCRETO (por ejemplo 'Tiffany Cafe', 'Dentista Sonrisas', 'Maximo Bistrot')? "
-                "Si pidió algo en general (un dentista, un restaurante italiano, un plomero) NO hay lugar. "
-                'Responde SOLO un JSON: {"lugar": "nombre del negocio o null", "ciudad": "ciudad o null"}.')}])
-        t = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+        t = llm.texto(
+            "Una persona le encarga algo a su asistente: «" + q[:500] + "». ¿Nombró un negocio o lugar EN CONCRETO (por ejemplo 'Tiffany Cafe', 'Dentista Sonrisas', 'Maximo Bistrot')? "
+            "Si pidió algo en general (un dentista, un restaurante italiano, un plomero) NO hay lugar. "
+            'Responde SOLO un JSON: {"lugar": "nombre del negocio o null", "ciudad": "ciudad o null"}.', max_tokens=200, timeout=6)
         d = json.loads(t[t.index("{"): t.rindex("}") + 1])
         lugar = d.get("lugar")
         if not isinstance(lugar, str) or len(lugar.strip()) < 3 or lugar.strip().lower() == "null":
@@ -80,5 +78,5 @@ def lugar_pedido(que: str) -> dict | None:
         ciudad = d.get("ciudad") if isinstance(d.get("ciudad"), str) and d.get("ciudad").lower() != "null" else None
         return {"lugar": lugar.strip()[:80], "ciudad": ciudad}
     except Exception:
-        log.warning("No se pudo saber si el pedido nombra un lugar; se buscan opciones cerca")
+        log.warning("No se pudo saber si el pedido nombra un lugar; se buscan opciones cerca (respuesta: %r)", t[:120], exc_info=True)
         return None

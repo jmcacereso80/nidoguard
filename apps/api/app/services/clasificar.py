@@ -5,6 +5,7 @@ import json
 import logging
 
 from ..config import get_settings
+from . import llm
 
 log = logging.getLogger("porfa.clasificar")
 
@@ -33,10 +34,7 @@ def clasificar(que: str) -> dict | None:
     if not s.claude_key or len(q) < 4:
         return None
     try:
-        import anthropic
-        r = anthropic.Anthropic(api_key=s.claude_key, timeout=4, max_retries=0).messages.create(
-            model=s.care_model, max_tokens=80, messages=[{"role": "user", "content": PROMPT + q[:400] + "»"}])
-        t = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+        t = llm.texto(PROMPT + q[:400] + "»", max_tokens=200, timeout=4)
         d = json.loads(t[t.index("{"): t.rindex("}") + 1])
         tipo = d.get("tipo")
         if tipo not in CATALOGO:
@@ -44,5 +42,5 @@ def clasificar(que: str) -> dict | None:
         sub = d.get("subtipo")
         return {"tipo": tipo, "subtipo": sub if sub in CATALOGO[tipo] else None}
     except Exception:
-        log.warning("No se pudo clasificar el pedido; la app usa sus palabras clave")
+        log.warning("No se pudo clasificar el pedido; la app usa sus palabras clave", exc_info=True)
         return None

@@ -362,7 +362,8 @@ def buscar_lugar(db: Session, e: Encargo, pedido: dict, fuente=None) -> list[dic
     """El telefono del lugar que la persona nombro (no otros parecidos). Si hay varias sucursales con ese nombre, salen solo esas."""
     prop = db.get(Property, e.property_id) if e.property_id else None
     ciudad = pedido.get("ciudad") or (prop.city if prop and prop.city else None) or "Ciudad de México"
-    return numeros.lugares(f"{pedido['lugar']} {ciudad}", ciudad, fuente=fuente, n=3, max_resultados=15, filtro=lambda nombre: numeros.coincide(nombre, pedido["lugar"]))
+    # consulta chica: solo el nombre (la ciudad ya va en la ubicacion) y a lo mas 3 lugares de Maps; es mas rapido y cuesta menos
+    return numeros.lugares(pedido["lugar"], ciudad, fuente=fuente, n=3, max_resultados=3, filtro=lambda nombre: numeros.coincide(nombre, pedido["lugar"]))
 
 
 def elegir(e: Encargo, indice: int) -> None:

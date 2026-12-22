@@ -499,7 +499,7 @@ def test_si_nombra_un_lugar_se_busca_ese_lugar_y_no_opciones_parecidas(listo, db
                 {"title": "Casa Prime", "phone": "55 1000 0003", "address": "Santa Fe", "totalScore": 4.8}]
     eid = _busca_lugar(c, db, monkeypatch, fuente)
     e = enc(db, eid)
-    assert "Tiffany Cafe" in consultas[0]  # se busca por el nombre, no por "Restaurantes"
+    assert consultas[0] == "Tiffany Cafe"  # se busca por el nombre solo (la ciudad va en la ubicacion), no por "Restaurantes"
     assert e.estado == "preguntando" and e.destino_nombre == "Tiffany Café Polanco" and e.modo == "numero" and e.destino_telefono.endswith("10000002")
     assert not (c.get(f"/encargos/{eid}").json()["vueltas"])  # sin opciones que escoger
 
@@ -524,3 +524,64 @@ def test_coincide_ignora_acentos_y_palabras_comunes():
     from app.services import numeros
     assert numeros.coincide("Tiffany Café Polanco", "Tiffany Cafe") and numeros.coincide("TIFFANY CAFÉ", "tiffany café")
     assert not numeros.coincide("Casa Prime Santa Fe", "Tiffany Cafe") and not numeros.coincide("Café Punta del Cielo", "Tiffany Cafe")
+    assert not numeros.coincide("Tiffany & Co.", "Tiffany Cafe") and numeros.coincide("Pujol", "Restaurante Pujol")  # una joyeria no es el cafe; "restaurante" se puede omitir
+
+
+def test_el_modelo_chico_va_sin_pensamiento_y_con_margen(monkeypatch):
+    """Con el pensamiento prendido Haiku gastaba los 80 tokens razonando y el JSON salia cortado."""
+    from app.services import numeros, clasificar as cl, llm
+    import types, json as j
+    visto = []
+
+    class Fake:
+        def __init__(self, **k): pass
+        class messages:
+            @staticmethod
+            def create(**k):
+                visto.append(k)
+                txt = j.dumps({"lugar": "Tiffany Café", "ciudad": "Ciudad de México"}) if "lugar" in k["messages"][0]["content"] else j.dumps({"tipo": "plan", "subtipo": "Restaurantes"})
+                return types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text=txt)], stop_reason="end_turn")
+    monkeypatch.setattr(get_settings(), "claude_key", "x")
+    monkeypatch.setitem(__import__("sys").modules, "anthropic", types.SimpleNamespace(Anthropic=Fake))
+    assert numeros.lugar_pedido("cenar en el Tiffany café de CDMX") == {"lugar": "Tiffany Café", "ciudad": "Ciudad de México"}
+    assert cl.clasificar("cenar en el Tiffany café")["subtipo"] == "Restaurantes"
+    assert len(visto) == 2 and all(k["thinking"] == {"type": "disabled"} and k["max_tokens"] >= 200 for k in visto)
+
+
+def test_respuesta_cortada_se_avisa_en_el_log(monkeypatch, caplog):
+    from app.services import llm
+    import types
+
+    class Fake:
+        def __init__(self, **k): pass
+        class messages:
+            @staticmethod
+            def create(**k):
+                return types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text='{"lugar": "Tiffany')], stop_reason="max_tokens")
+    monkeypatch.setattr(get_settings(), "claude_key", "x")
+    monkeypatch.setitem(__import__("sys").modules, "anthropic", types.SimpleNamespace(Anthropic=Fake))
+    with caplog.at_level("WARNING"):
+        assert llm.texto("hola", max_tokens=10).startswith('{"lugar"')
+    assert "cortada" in caplog.text
+
+
+def test_consulta_a_apify_de_un_lugar_es_chica(monkeypatch):
+    from app.services import numeros
+    enviados = []
+
+    class Resp:
+        def raise_for_status(self): pass
+        def json(self): return [{"title": "Tiffany Café Polanco", "phone": "55 1000 0002", "address": "Polanco"}]
+
+    class Cliente:
+        def __init__(self, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def post(self, url, headers=None, json=None):
+            enviados.append(json)
+            return Resp()
+    monkeypatch.setattr(get_settings(), "apify_token", "x")
+    monkeypatch.setattr(numeros.httpx, "Client", Cliente)
+    monkeypatch.setattr(numeros.whatsapp, "canal_de", lambda tel: "llamada")
+    ops = numeros.lugares("Tiffany Café", "Ciudad de México", n=3, max_resultados=3, filtro=lambda n: numeros.coincide(n, "Tiffany Café"))
+    assert enviados[0]["searchStringsArray"] == ["Tiffany Café"] and enviados[0]["maxCrawledPlacesPerSearch"] == 3 and len(ops) == 1

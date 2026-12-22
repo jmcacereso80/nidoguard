@@ -3,7 +3,11 @@
 Un agente por caso (citas, servicios, planes, empresas) y uno compartido para la segunda vuelta
 (apartar con lo acordado o preguntar algo mas), que sirve igual para los cinco casos. Lo comun (quien es Porfa,
 reglas de voz, limites y cierre) vive en COMUN y lo llevan todos; lo propio de cada caso, en su guion corto."""
+import logging
+
 from . import whatsapp_texts as texts
+
+log = logging.getLogger("porfa.agentes")
 
 # Agente de voz de cada tipo de encargo; "confirmar" es el compartido de la segunda vuelta.
 ROLES = ("citas", "servicios", "planes", "empresas", "confirmar")
@@ -71,23 +75,16 @@ def peticion(tipo: str, que: str, cuando: str | None, detalles: str | None = Non
     cu = (cuando or "").strip()
     cu = "" if not cu or cu.lower().rstrip(".") in ("lo antes posible", "verificar cuando hay disponibilidad") else cu
     try:
-        import anthropic
-        from ..config import get_settings
-        s = get_settings()
-        if not s.claude_key:
-            raise RuntimeError("sin llave")
-        r = anthropic.Anthropic(api_key=s.claude_key, timeout=8).messages.create(
-            model=s.care_model, max_tokens=120,
-            messages=[{"role": "user", "content": (
-                "Una persona le encargó a su asistente esto (lo escribió en primera persona): «" + q + "»" + (f". Para cuándo: «{cu}»" if cu else "") + (f". Datos que ya dio: «{detalles}»" if detalles else "") +
+        from . import llm
+        t = llm.texto(
+            "Una persona le encargó a su asistente esto (lo escribió en primera persona): «" + q + "»" + (f". Para cuándo: «{cu}»" if cu else "") + (f". Datos que ya dio: «{detalles}»" if detalles else "") +
                 ". Escribe lo que la asistente le dice por teléfono al negocio: UNA sola pregunta directa, en español de México, de usted, "
                 "con las mismas palabras y datos de la persona (nombre del lugar, fecha, número de personas), sin presentarte, sin saludar y sin preguntar si tiene un momento. "
-                "Incluye los datos que ya dio si el negocio los va a necesitar (por ejemplo, cuántas personas). Si pide la reservación o cita más cercana, pregunta por la fecha y hora disponible más cercana. Máximo 30 palabras. Responde solo con la pregunta.")}])
-        t = "".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip().strip('"«»')
+                "Incluye los datos que ya dio si el negocio los va a necesitar (por ejemplo, cuántas personas). Si pide la reservación o cita más cercana, pregunta por la fecha y hora disponible más cercana. Máximo 30 palabras. Responde solo con la pregunta.", max_tokens=250, timeout=8).strip().strip('"«»')
         if 15 <= len(t) <= 300 and "?" in t:
             return t
     except Exception:
-        pass
+        log.warning("No se pudo armar la petición con Claude; va el texto de siempre", exc_info=True)
     return f"Le llamo para preguntar lo siguiente: {q}." + (f" Para {cu}." if cu else "") + (f" {detalles.strip()[:200]}." if detalles else "") + " ¿Me ayuda con eso?"
 
 

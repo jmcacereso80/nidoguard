@@ -268,3 +268,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - La llamada abre directo con la pregunta de la persona, sin "¿tiene un momento?"; para reservaciones pide la fecha disponible más cercana.
 - Preguntas previas: antes de pedir, Porfa (Claude Haiku, con respaldo fijo por tipo) pregunta lo que el negocio va a necesitar (personas, horarios, etc.). Son opcionales y se guardan en `encargos.detalles` (migración 0033); van en los prompts de voz y en el primer WhatsApp.
 - Si una llamada falla (no contestan o cuelgan), se avisa al cliente con push y en la pantalla del encargo: qué pasó, cuándo se reintenta y botón para cancelar.
+
+## D-modelo-chico-sin-pensamiento (21 dic 2026)
+- Las llamadas cortas a Haiku (clasificar, detectar lugar nombrado, pregunta de la llamada, preguntas previas) pasan por `services/llm.py`: sin "pensamiento" y con margen de tokens. Con el pensamiento prendido el modelo gastaba los 80 tokens razonando y el JSON salia cortado; la app caia en silencio al respaldo. Si una respuesta sale cortada o no se puede leer, ahora queda en el log.
+- Lugar nombrado: la consulta a Apify es solo el nombre, con tope de 3 resultados de Maps (`maxCrawledPlacesPerSearch: 3`). El nombre del resultado debe incluir todas las palabras del lugar (menos articulos y "restaurante"): "Tiffany & Co." no es "Tiffany Cafe".
