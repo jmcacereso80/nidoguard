@@ -208,7 +208,7 @@ def _encargo(db: Session, e: Encargo) -> dict:
             "destino_nombre": e.destino_nombre, "destino_telefono": e.destino_telefono, "cuando_texto": e.cuando_texto,
             "vueltas": e.vueltas or [], "resultado": e.resultado, "inicio": e.inicio.isoformat() if e.inicio else None,
             "fin": e.fin.isoformat() if e.fin else None, "creditos": plans.a_creditos(e.creditos), "canal_destino": e.destino_canal,
-            "aviso_intento": encargos_motor.aviso_intento(e), "detalles": e.detalles, "necesita_ok": e.estado == "respuesta", "resumen_listo": svc.resumen_listo(e, fam.nombre if fam else None) if e.estado == "listo" else None, "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
+            "aviso_intento": encargos_motor.aviso_intento(e), "detalles": e.detalles, "guardable": bool(e.destino_telefono and e.destino_nombre and e.modo == "numero" and _contacto_del_lugar(db, e) is None), "necesita_ok": e.estado == "respuesta", "resumen_listo": svc.resumen_listo(e, fam.nombre if fam else None) if e.estado == "listo" else None, "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
             "creado": e.created_at.isoformat() if e.created_at else None}
 
 
@@ -376,10 +376,59 @@ def elegir_opcion(encargo_id: uuid.UUID, body: ElegirIn, bg: BackgroundTasks, or
     return _encargo(db, e)
 
 
+@router.post("/encargos/{encargo_id}/en-linea")
+def reservar_en_linea(encargo_id: uuid.UUID, body: ElegirIn, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """La persona prefiere reservar ella misma en la pagina del lugar: Porfa no le escribe ni le llama; el encargo queda guardado con el enlace."""
+    e = _propio(db, Encargo, org, encargo_id)
+    ops = (e.vueltas[-1].get("opciones") if e.estado == "respuesta" and e.vueltas else None) or []
+    if not 0 <= body.indice < len(ops) or not ops[body.indice].get("reservar_url"):
+        raise HTTPException(409, "Ese lugar no tiene reservación en línea.")
+    o = ops[body.indice]
+    e.destino_nombre, e.destino_telefono, e.destino_canal, e.modo = o["nombre"], o["telefono"], o.get("canal"), "numero"
+    v = dict(e.vueltas[-1]); v["siguiente"] = {"accion": "en_linea", "nota": None}
+    e.vueltas = [*e.vueltas[:-1], v]
+    e.estado = "listo"
+    e.resultado = {"titulo": svc.titulo(e.tipo, e.que), "lugar": o["nombre"], "folio": None, "guardado": True, "en_linea": o["reservar_url"]}
+    db.commit()
+    return {**_encargo(db, e), "url": o["reservar_url"]}
+
+
+CATEGORIA_DE_TIPO = {"cita": "citas", "servicio": "servicios", "plan": "planes", "empresa": "empresas"}
+
+
+def _contacto_del_lugar(db: Session, e: Encargo) -> Contacto | None:
+    """El contacto guardado con el telefono al que va (o iba) este encargo, si ya existe."""
+    if e.contacto_id:
+        return db.get(Contacto, e.contacto_id)
+    if not e.destino_telefono:
+        return None
+    return db.scalar(select(Contacto).where(Contacto.organization_id == e.organization_id, Contacto.telefono_e164 == e.destino_telefono).limit(1))
+
+
+@router.post("/encargos/{encargo_id}/guardar-contacto")
+def guardar_contacto(encargo_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """El lugar que Porfa encontro queda en los contactos (en su categoria, por ejemplo Restaurantes) para la proxima vez."""
+    e = _propio(db, Encargo, org, encargo_id)
+    if not e.destino_telefono or not e.destino_nombre:
+        raise HTTPException(409, "Este encargo todavía no tiene un lugar que guardar.")
+    c = _contacto_del_lugar(db, e)
+    if c is None:
+        if len(db.scalars(select(Contacto.id).where(Contacto.organization_id == org.id)).all()) >= 80:
+            raise HTTPException(409, "Ya tienes muchos contactos guardados.")
+        c = Contacto(organization_id=org.id, categoria=CATEGORIA_DE_TIPO.get(e.tipo, "planes"), tipo=(e.subtipo or "Otro")[:60], nombre=e.destino_nombre[:120],
+                     pais="CO" if e.destino_telefono.startswith("+57") else "MX", telefono_e164=e.destino_telefono, canal=e.destino_canal or wa_svc.canal_de(e.destino_telefono) or "llamada")
+        db.add(c); db.flush()
+    e.contacto_id = c.id
+    db.commit()
+    return _contacto(c)
+
+
 @router.post("/encargos/{encargo_id}/cancelar")
 def cancelar_encargo(encargo_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     e = _propio(db, Encargo, org, encargo_id)
     if e.estado != "listo":
+        if e.estado in ("preguntando", "respuesta", "confirmando"):
+            encargos_motor.avisar_cancelacion(db, e)  # si ya le escribimos al negocio, se le avisa que ya no hace falta
         e.estado = "cancelado"
         if not e.vueltas:  # nadie alcanzo a contestar: se devuelve lo que costo
             billing.devolver_encargo(db, e)

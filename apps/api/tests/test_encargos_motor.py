@@ -418,7 +418,7 @@ def test_la_peticion_va_directo_en_el_saludo_sin_pedir_un_momento(monkeypatch):
     p = ag.peticion("plan", "mesa para 6 en Maximo Bistrot", "el sábado")
     assert "mesa para 6 en Maximo Bistrot" in p and "sábado" in p
     s = ag.saludo("planes")
-    assert s.startswith("Hola, buen día. Soy Porfa, la asistente de {{cliente}}.") and "un momento" not in s and "virtual" not in s
+    assert s.startswith("Hola, {{saludo_hora}}. Soy Porfa, la asistente de {{cliente}}.") and "un momento" not in s and "virtual" not in s
 
 
 def test_si_cuelgan_se_le_avisa_a_la_persona_y_se_dice_cuando_se_reintenta(listo, db, monkeypatch):
@@ -621,3 +621,108 @@ def test_whatsapp_a_un_restaurante_sale_de_noche_y_el_de_oficina_espera(db, monk
     assert out["enviados"] == 1
     por = {m.phone_e164: m.status for m in db.scalars(select(WhatsappMessage).where(WhatsappMessage.phone_e164.in_(["+525511110001", "+525511110002"])))}
     assert por == {"+525511110001": "enviado", "+525511110002": "en_cola"}  # el del dentista espera a la mañana
+
+
+def test_el_saludo_va_segun_la_hora_y_el_primer_mensaje_de_un_plan_es_relajado():
+    from app.services import encargos_agentes as ag
+    assert ag.saludo_hora(_mx(2026, 12, 21, 9)) == "buenos días" and ag.saludo_hora(_mx(2026, 12, 21, 15)) == "buenas tardes"
+    assert ag.saludo_hora(_mx(2026, 12, 21, 20, 5)) == "buenas noches"
+    m = ag.mensaje_inicial("plan", cliente="Juan", que="cenar en Cuerno Masaryk", para=None, cuando=None, con_quien=None, seed="x", detalles="¿Cuántas personas? 2")
+    assert "la asistente de Juan" in m and "fecha y hora disponible más cercana" in m
+    assert "consumo" not in m and "anticipo" not in m and "cancelación" not in m  # eso se pregunta despues, al apartar
+    assert "consumo mínimo" in motor.META["plan"] and "NO preguntes" in motor.META["plan"]
+
+
+def _busca_cuerno(c, db, items):
+    from app.services import numeros
+    eid = c.post("/encargos", json={"tipo": "plan", "subtipo": "Restaurantes", "que": "cenar en Cuerno Masaryk", "modo": "busca", "autorizo": True}).json()["id"]
+    e = enc(db, eid)
+    e.estado, e.vueltas = "preguntando", []
+    assert motor.avanzar(db, e, None, fuente=lambda q, ciudad: items) == "busqueda"
+    db.commit()
+    return eid
+
+
+CUERNO = {"title": "Cuerno Masaryk", "phone": "55 3386 8713", "address": "Masaryk", "categoryName": "Restaurante mexicano", "website": "http://cuerno.mx/",
+          "reserveTableUrl": "https://www.google.com/maps/reserve/v/dine/c/abc?source=pa"}
+
+
+def test_si_el_lugar_se_reserva_en_linea_la_persona_escoge_como(listo, db, monkeypatch):
+    c, llamadas = listo
+    monkeypatch.setattr(motor.numeros, "lugar_pedido", lambda que: {"lugar": "Cuerno Masaryk", "ciudad": "Ciudad de México"})
+    eid = _busca_cuerno(c, db, [CUERNO])
+    r = c.get(f"/encargos/{eid}").json()
+    assert r["estado"] == "respuesta" and r["destino_nombre"] is None  # no se le escribio a nadie: la persona decide
+    assert "reservar en línea" in r["vueltas"][-1]["resumen"]
+    op = r["vueltas"][-1]["opciones"][0]
+    assert op["reservar_url"].startswith("https://www.google.com/maps/reserve") and op["web"] == "http://cuerno.mx/" and op["categoria"] == "Restaurante mexicano"
+    ok = c.post(f"/encargos/{eid}/en-linea", json={"indice": 0})
+    assert ok.status_code == 200 and ok.json()["url"] == op["reservar_url"]
+    r = c.get(f"/encargos/{eid}").json()
+    assert r["estado"] == "listo" and r["resultado"]["en_linea"] == op["reservar_url"] and r["destino_nombre"] == "Cuerno Masaryk"
+    assert c.post(f"/encargos/{eid}/en-linea", json={"indice": 0}).status_code == 409  # ya no esta esperando
+
+
+def test_en_linea_solo_si_el_lugar_tiene_reservacion_y_que_porfa_pregunte_sigue_igual(listo, db, monkeypatch):
+    c, llamadas = listo
+    monkeypatch.setattr(motor.numeros, "lugar_pedido", lambda que: {"lugar": "Cuerno Masaryk", "ciudad": "Ciudad de México"})
+    sin_link = {k: v for k, v in CUERNO.items() if k != "reserveTableUrl"}
+    eid = _busca_cuerno(c, db, [sin_link])  # sin reservacion en linea: se le pregunta directo, como antes
+    assert enc(db, eid).estado == "preguntando" and enc(db, eid).destino_nombre == "Cuerno Masaryk"
+    c.post(f"/encargos/{eid}/cancelar")
+    eid = _busca_cuerno(c, db, [CUERNO])
+    assert c.post(f"/encargos/{eid}/en-linea", json={"indice": 3}).status_code == 409
+    assert c.post(f"/encargos/{eid}/elegir", json={"indice": 0}).status_code == 200  # "que Porfa pregunte"
+    assert enc(db, eid).estado == "preguntando" and enc(db, eid).destino_nombre == "Cuerno Masaryk"
+    c.post(f"/encargos/{eid}/cancelar")
+
+
+def test_el_lugar_encontrado_se_puede_guardar_en_contactos_una_sola_vez(listo, db, monkeypatch):
+    c, llamadas = listo
+    monkeypatch.setattr(motor.numeros, "lugar_pedido", lambda que: {"lugar": "Cuerno Masaryk", "ciudad": "Ciudad de México"})
+    eid = _busca_cuerno(c, db, [{k: v for k, v in CUERNO.items() if k != "reserveTableUrl"}])
+    assert c.get(f"/encargos/{eid}").json()["guardable"] is True
+    g = c.post(f"/encargos/{eid}/guardar-contacto")
+    assert g.status_code == 200 and g.json()["categoria"] == "planes" and g.json()["tipo"] == "Restaurantes" and g.json()["nombre"] == "Cuerno Masaryk"
+    assert c.get(f"/encargos/{eid}").json()["guardable"] is False
+    assert c.post(f"/encargos/{eid}/guardar-contacto").json()["id"] == g.json()["id"]  # no se duplica
+    assert len([x for x in c.get("/contactos").json()["contactos"] if x["nombre"] == "Cuerno Masaryk"]) == 1
+    c.post(f"/encargos/{eid}/cancelar")
+
+
+def test_cancelar_retira_el_primer_mensaje_si_no_salio_y_avisa_si_ya_salio(listo, db):
+    c, llamadas = listo
+    eid = pedir(c)
+    antes = _salientes(db)
+    assert len(antes) == 1 and c.post(f"/encargos/{eid}/cancelar").status_code == 200
+    db.expire_all()
+    assert db.scalar(select(WhatsappMessage).where(WhatsappMessage.phone_e164 == NEG, WhatsappMessage.direction == "sal")).status == "omitido"  # no salio y ya no saldra
+    assert len(_salientes(db)) == 1  # y no se le manda un "ya no" a quien nunca recibio nada
+    eid = pedir(c)
+    for m in db.scalars(select(WhatsappMessage).where(WhatsappMessage.phone_e164 == NEG, WhatsappMessage.status == "en_cola")):
+        m.status = "enviado"  # ya salio
+    db.commit()
+    assert c.post(f"/encargos/{eid}/cancelar").status_code == 200
+    ultimo = _salientes(db)[-1]
+    assert "ya no será necesario" in ultimo and "muchas gracias" in ultimo
+
+
+def test_si_el_negocio_contesta_tarde_se_reabre_y_si_ya_cancelaron_no_pasa_nada(listo, db):
+    c, llamadas = listo
+    db.query(Encargo).filter(Encargo.destino_telefono == NEG, Encargo.estado.in_(motor.EN_CURSO)).update({"estado": "cancelado"}, synchronize_session=False)  # sin encargos de otras pruebas con este numero
+    db.commit()
+    eid = pedir(c)
+    e = enc(db, eid); t0 = e.contactado_at
+    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=125)) == "sin_respuesta"
+    db.commit()
+    assert enc(db, eid).vueltas[-1].get("sin_respuesta") is True
+    assert motor.handle_whatsapp(db, Incoming(number=NEG, text="Hola, sí hay lugar el jueves a las 9", id="tarde-1"), Lector()) == "tardio"
+    e = enc(db, eid)
+    assert e.estado == "preguntando" and not e.vueltas and "hay lugar el jueves" in e.charla and e.sin_leer
+    # se lee como cualquier respuesta: Porfa deja lo que dijo el negocio para que la persona decida
+    assert motor.avanzar(db, e, Lector(), datetime.now(timezone.utc) + timedelta(minutes=5)) in ("respuesta", "leido", "conversando", "pregunta_al_cliente")
+    # cancelado: se guarda el mensaje y no se reabre
+    eid2 = pedir(c)
+    c.post(f"/encargos/{eid2}/cancelar")
+    r = motor.handle_whatsapp(db, Incoming(number=NEG, text="Perdón, ahora sí le contesto", id="tarde-2"), Lector())
+    assert r == "ignorado" and enc(db, eid2).estado == "cancelado"

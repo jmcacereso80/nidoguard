@@ -50,7 +50,7 @@ Datos: trabajo {{que}} ({{subtipo}}); para {{para}} (datos de {{para}}: {{datos_
 Describe el trabajo en una o dos frases y obtén: 1) si pueden ir y cuándo (dos o tres opciones de día y hora); 2) cuánto cobran la visita o el diagnóstico; 3) un rango de precio del trabajo, aclarando que es aproximado; 4) si dan garantía; 5) el nombre de quien atiende. Solo dices la zona, nunca la dirección exacta. NO agendes todavía.""",
     "planes": """## ESTA LLAMADA: PREGUNTAR POR UN PLAN O RESERVACIÓN
 Datos: lo que quiere hacer el cliente: {{que}} ({{subtipo}}); para {{para}} (datos de {{para}}: {{datos_para}}); cuándo: {{cuando}}; notas: {{notas}}.
-Obtén: 1) si hay lugar o fecha disponible para el día y las personas que pide el cliente, y si no, la fecha y hora disponible MÁS CERCANA (y una o dos opciones más); 2) consumo mínimo, anticipo o costo por persona; 3) políticas de cancelación; 4) horarios y, si aplica, menú o paquetes. NO reserves todavía.""",
+Obtén SOLO esto: si hay lugar para el día y las personas que pide el cliente, y si no, la fecha y hora disponible MÁS CERCANA (y una o dos opciones más). Sé breve y relajado: NO preguntes consumo mínimo, anticipo, costo ni políticas de cancelación; eso se ve después, al apartar. Solo apúntalos si el negocio los menciona por su cuenta. NO reserves todavía.""",
     "empresas": """## ESTA LLAMADA: ACLARAR UN ASUNTO CON UNA EMPRESA
 Datos: el asunto del cliente: {{que}} ({{subtipo}}); notas: {{notas}}.
 Explica el asunto con calma y obtén: 1) el folio o número de caso; 2) qué solución proponen; 3) en cuánto tiempo; 4) nombre y área de quien atiende; 5) si lo mandan por escrito y a qué medio. No aceptes cargos, pagos ni cambios en nombre del cliente. Si piden datos que no tienes, di que el cliente los da directamente.""",
@@ -88,10 +88,18 @@ def peticion(tipo: str, que: str, cuando: str | None, detalles: str | None = Non
     return f"Le llamo para preguntar lo siguiente: {q}." + (f" Para {cu}." if cu else "") + (f" {detalles.strip()[:200]}." if detalles else "") + " ¿Me ayuda con eso?"
 
 
+def saludo_hora(ahora=None) -> str:
+    """'buenos días' antes de las 12, 'buenas tardes' hasta las 19 y 'buenas noches' después (hora de México)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    h = (ahora or datetime.now(ZoneInfo("America/Mexico_City"))).astimezone(ZoneInfo("America/Mexico_City")).hour
+    return "buenos días" if h < 12 else "buenas tardes" if h < 19 else "buenas noches"
+
+
 def saludo(rol: str) -> str:
     if rol == "confirmar":
-        return "Hola, buen día. Soy Porfa, la asistente de {{cliente}}. Hablamos hace un momento por {{que}}. Le llamo para dejarlo confirmado."
-    return "Hola, buen día. Soy Porfa, la asistente de {{cliente}}. {{peticion}}"
+        return "Hola, {{saludo_hora}}. Soy Porfa, la asistente de {{cliente}}. Hablamos hace un momento por {{que}}. Le llamo para dejarlo confirmado."
+    return "Hola, {{saludo_hora}}. Soy Porfa, la asistente de {{cliente}}. {{peticion}}"
 
 
 # ---------------------------------------------------------------- WhatsApp
@@ -100,11 +108,11 @@ def mensaje_inicial(tipo: str, *, cliente: str, que: str, para: str | None, cuan
     quien = f"{cliente}" + (f" (para {para})" if para else "")
     q = (que or "").strip().rstrip(" .,;:")
     cu = f" Para cuándo: {cuando.strip().rstrip(' .')}." if cuando and cuando.strip().lower().rstrip(".") != "lo antes posible" else ""
-    ap = f"Hola, buen día. Soy Porfa, la asistente de {quien}. "
+    ap = f"Hola, {saludo_hora()}. Soy Porfa, la asistente de {quien}. "
     cuerpo = {
         "cita": f"Me encargó consultar lo siguiente: «{q}».{cu} ¿Qué días y horas tienen disponibles, y cuánto cuesta?",
         "servicio": f"Necesita este servicio: «{q}».{cu} ¿Pueden ir, cuándo, y cuánto cobran la visita o el trabajo aproximadamente?",
-        "plan": f"Quiere hacer este plan: «{q}».{cu} ¿Hay lugar o fecha disponible, y qué consumo mínimo o anticipo piden?",
+        "plan": f"Quiere hacer este plan: «{q}».{cu} ¿Hay lugar, y cuál es la fecha y hora disponible más cercana?",
         "empresa": f"Quiere aclarar este asunto: «{q}». ¿Me indica el folio o número de caso y qué solución pueden darle?",
     }[tipo]
     if detalles and detalles.strip():

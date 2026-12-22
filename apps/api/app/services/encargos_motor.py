@@ -32,7 +32,7 @@ ESPERA_DATO_H = 6  # se espera tanto a que la persona conteste un dato que pidio
 META = {
     "cita": "Conseguir los días y horarios disponibles (los más cercanos a lo que pide el cliente), el costo, y si piden anticipo o algo previo.",
     "servicio": "Conseguir si pueden ir y cuándo (dos o tres opciones de día y hora), cuánto cobran la visita o el diagnóstico y un rango aproximado del trabajo.",
-    "plan": "Conseguir si hay lugar o fecha para lo que quiere el cliente (o las opciones más cercanas), el consumo mínimo, anticipo o costo, y las políticas de cancelación.",
+    "plan": "Conseguir SOLO si hay lugar y la fecha y hora disponible más cercana para lo que quiere el cliente (o las opciones más cercanas). Sé breve y relajado: NO preguntes consumo mínimo, anticipo, costo ni políticas de cancelación; eso se ve después, cuando el cliente decida apartar. Si el negocio los menciona por su cuenta, solo apúntalos.",
     "empresa": "Conseguir el folio o número de caso, qué solución proponen, en cuánto tiempo y quién atiende.",
 }
 EN_CURSO = ("preguntando", "confirmando")
@@ -122,6 +122,27 @@ def _dejar_respuesta(db: Session, e: Encargo, resumen: str, plantilla: str = "en
     _avisar(db, e, plantilla)
 
 
+def avisar_cancelacion(db: Session, e: Encargo) -> str | None:
+    """La persona ya no quiere el encargo. Si el primer mensaje todavia no salia, se retira; si ya le escribimos al negocio, se le avisa en corto."""
+    ultima = (e.vueltas or [{}])[-1]
+    contactado = (e.estado in EN_CURSO and e.contactado_at) or (e.estado == "respuesta" and ultima.get("de") == "negocio")  # en "respuesta" el contacto se reinicia: la vuelta dice si hablaron
+    if not e.destino_telefono or not contactado or (e.canal or e.destino_canal) != "whatsapp":
+        return None
+    en_cola = list(db.scalars(select(WhatsappMessage).where(WhatsappMessage.phone_e164 == e.destino_telefono, WhatsappMessage.direction == "sal",
+                                                           WhatsappMessage.kind == "encargo", WhatsappMessage.status == "en_cola")))
+    if en_cola:
+        for m in en_cola:
+            m.status, m.reason = "omitido", "la persona canceló antes de que saliera"
+        return "retirado"
+    ok, _ = whatsapp.allowed(e.destino_telefono)
+    if not (whatsapp.enabled() and ok) or texts.is_opt_out(e.charla or ""):
+        return None
+    cuerpo = f"Hola, de parte de {_cliente(db, e)}: ya no será necesario, muchas gracias por su tiempo y disculpe la molestia."
+    whatsapp.queue(db, None, e.destino_telefono, "encargo", cuerpo, ventana=_ventana(e))
+    e.charla = (e.charla or "") + f"\nPorfa: {cuerpo}"
+    return "avisado"
+
+
 def _marcar_no_confirmada(e: Encargo) -> None:
     """La segunda vuelta no termino en cita: la app lo dice claro en vez de parecer una respuesta mas."""
     v = dict(e.vueltas[-1]); v["no_confirmada"] = True
@@ -132,6 +153,8 @@ def _sin_respuesta(db: Session, e: Encargo, motivo: str = "") -> None:
     quien = e.destino_nombre or "ese lugar"
     billing.devolver_encargo(db, e)  # no se logro hablar con el negocio: se devuelve lo que costo
     _dejar_respuesta(db, e, f"No pude hablar con {quien}{motivo}. ¿Intento con otro lugar cerca?", plantilla="encargo_sin_respuesta")
+    v = dict(e.vueltas[-1]); v["sin_respuesta"] = True  # si el negocio contesta despues, esta vuelta se quita y se lee su respuesta
+    e.vueltas = [*e.vueltas[:-1], v]
 
 
 def _cuando_txt(t: datetime, now: datetime) -> str:
@@ -237,6 +260,7 @@ def _contexto(db: Session, e: Encargo) -> str:
         lineas.append(f"Zona del cliente: {prop.city}")
     if e.detalles:
         lineas.append(f"Lo que el cliente ya respondió de antemano (úsalo para contestar sin preguntarle): {e.detalles}")
+    lineas.append(f"Saludo que corresponde ahora (hora de México): {ag.saludo_hora()}. Preséntate con estas palabras: «Soy Porfa, la asistente de {_cliente(db, e)}».")
     lineas.append(f"META: {META[e.tipo]}")
     if e.estado == "confirmando":
         lineas.append(f"FASE: segunda vuelta. La persona YA autorizó apartar exactamente esto y nada más: {acuerdo(e)}. Confírmalo con el negocio, pide folio y nombre de quien atiende.")
@@ -315,12 +339,12 @@ def _variables(db: Session, e: Encargo) -> dict[str, str]:
     accion = sig.get("accion") or "apartar"
     v = {"cliente": _cliente(db, e), "tipo": e.tipo, "que": e.que, "subtipo": e.subtipo or "", "para": _para(db, e) or "el cliente",
          "cuando": e.cuando_texto or "lo antes posible", "detalles": e.detalles or "nada más", "con_quien": _con_quien(db, e), "notas": "", "zona": zona, "datos_para": _datos_para(db, e),
-         "accion": accion, "acuerdo": acuerdo(e) if e.estado == "confirmando" else "", "pregunta": sig.get("nota") or ""}
+         "accion": accion, "acuerdo": acuerdo(e) if e.estado == "confirmando" else "", "pregunta": sig.get("nota") or "", "saludo_hora": ag.saludo_hora()}
     rol = "confirmar" if e.estado == "confirmando" else ag.ROL_DE_TIPO[e.tipo]
     saludo = ag.saludo(rol)
     if "{{peticion}}" in saludo:
         saludo = saludo.replace("{{peticion}}", ag.peticion(e.tipo, e.que, e.cuando_texto, e.detalles))
-    v["saludo"] = saludo.replace("{{cliente}}", v["cliente"]).replace("{{que}}", e.que)
+    v["saludo"] = saludo.replace("{{saludo_hora}}", v["saludo_hora"]).replace("{{cliente}}", v["cliente"]).replace("{{que}}", e.que)
     c = db.get(Contacto, e.contacto_id) if e.contacto_id else None
     if c and c.notas:
         v["notas"] = c.notas
@@ -400,7 +424,7 @@ def _buscar(db: Session, e: Encargo, fuente=None) -> None:
         billing.cobrar_encargo(db, org, e, plans.COSTO_BUSQUEDA, billing.NOTA_BUSQUEDA)  # solo se cobra si encontro algo
     except HTTPException:
         log.warning("Sin saldo para cobrar la busqueda del encargo %s; se deja sin cobrar", e.id)
-    if pedido and len(ops) == 1:  # es el lugar que nombro: no hay nada que escoger, se le pregunta a ese
+    if pedido and len(ops) == 1 and not ops[0].get("reservar_url"):  # es el lugar que nombro y solo se puede por telefono: no hay nada que escoger, se le pregunta a ese
         o = ops[0]
         canal = o.get("canal") or whatsapp.canal_de(o["telefono"])
         antes = (e.destino_nombre, e.destino_telefono, e.modo, e.destino_canal)
@@ -412,7 +436,7 @@ def _buscar(db: Session, e: Encargo, fuente=None) -> None:
         except HTTPException:  # sin saldo para el canal: se le deja escoger y el cobro avisa
             e.destino_nombre, e.destino_telefono, e.modo, e.destino_canal = antes
     if pedido:
-        _dejar_respuesta(db, e, (f"Encontré {len(ops)} sucursales de {pedido['lugar']}. ¿A cuál le pregunto?" if len(ops) > 1 else f"Encontré {ops[0]['nombre']}. ¿Le pregunto a este?"), de="porfa")
+        _dejar_respuesta(db, e, (f"Encontré {len(ops)} sucursales de {pedido['lugar']}. ¿A cuál le pregunto?" if len(ops) > 1 else (f"Encontré {ops[0]['nombre']}. Se puede reservar en línea, o le pregunto yo por {'WhatsApp' if ops[0].get('canal') == 'whatsapp' else 'teléfono'}. ¿Cómo prefieres?" if ops[0].get("reservar_url") else f"Encontré {ops[0]['nombre']}. ¿Le pregunto a este?")), de="porfa")
     else:
         _dejar_respuesta(db, e, f"Encontré {len(ops)} opciones cerca. Escoge a quién le pregunto.", de="porfa")
     v = dict(e.vueltas[-1]); v["opciones"] = ops
@@ -501,7 +525,7 @@ def handle_whatsapp(db: Session, inc, extractor: Extractor, now: datetime | None
     """Un mensaje entrante de un negocio al que Porfa le pregunto algo. None si ese numero no tiene un encargo en curso."""
     e = db.scalar(select(Encargo).where(Encargo.destino_telefono == inc.number, Encargo.estado.in_(EN_CURSO)).order_by(Encargo.updated_at.desc()).limit(1))
     if e is None:
-        return None
+        return _respuesta_tardia(db, inc, now)
     db.add(WhatsappMessage(direction="ent", phone_e164=inc.number, kind="entrante", body=inc.text[:2000], status="recibido", external_id=inc.id))
     if texts.is_opt_out(inc.text):
         _dejar_respuesta(db, e, f"{e.destino_nombre or 'Ese lugar'} pidió que no le escribamos más. ¿Intento con otro lugar?")
@@ -512,6 +536,37 @@ def handle_whatsapp(db: Session, inc, extractor: Extractor, now: datetime | None
     e.canal = e.canal or "whatsapp"
     db.commit()
     return "recibido"
+
+
+TARDIA_H = 48  # una respuesta del negocio dentro de este tiempo despues de nuestro mensaje todavia cuenta
+
+
+def _respuesta_tardia(db: Session, inc, now: datetime | None) -> str | None:
+    """El negocio contesta cuando el encargo ya no esta en curso. Si Porfa lo dio por no contestado, se reabre y se lee su respuesta;
+    si la persona ya cancelo, se guarda el mensaje y no se hace nada mas. None si no hay un encargo reciente con ese numero."""
+    now = now or _now()
+    e = db.scalar(select(Encargo).where(Encargo.destino_telefono == inc.number, Encargo.estado.in_(("respuesta", "cancelado", "listo")),
+                                        Encargo.updated_at >= now - timedelta(hours=TARDIA_H)).order_by(Encargo.updated_at.desc()).limit(1))
+    if e is None:
+        return None
+    db.add(WhatsappMessage(direction="ent", phone_e164=inc.number, kind="entrante", body=inc.text[:2000], status="recibido", external_id=inc.id))
+    if texts.is_opt_out(inc.text):
+        db.commit()
+        return "baja"
+    ultima = (e.vueltas or [{}])[-1]
+    if e.estado == "respuesta" and ultima.get("sin_respuesta"):
+        e.vueltas = (e.vueltas or [])[:-1]  # se quita el "no pude hablar con ellos": si contestaron
+        e.estado, e.sin_leer, e.canal, e.contactado_at = "preguntando", True, "whatsapp", now
+        e.charla = ((e.charla or "") + f"\nNegocio: {inc.text[:2000]}").strip()[-30000:]
+        org = db.get(Organization, e.organization_id)
+        try:
+            billing.asegurar_cobro_encargo(db, org, e)  # se devolvio al darlo por perdido: ya contestaron, se vuelve a cobrar si hay saldo
+        except HTTPException:
+            log.warning("Sin saldo para volver a cobrar el encargo %s que contestaron tarde", e.id)
+        db.commit()
+        return "tardio"
+    db.commit()
+    return "ignorado"
 
 
 def handle_call(db: Session, payload: dict, extractor: Extractor, now: datetime | None = None) -> str | None:

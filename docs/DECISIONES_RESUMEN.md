@@ -276,3 +276,12 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 ## D-horario-por-negocio (21 dic 2026)
 - El horario de contacto (WhatsApp y llamadas de los encargos) depende del negocio: restaurantes, bares y cafeterías, todos los días de 10:00 a 22:00 (hora de México); lo demás sigue lunes a viernes 9–19, sábado 9–17, domingo 9–14. Cada mensaje de WhatsApp guarda su ventana (`whatsapp_messages.ventana`, migración 0034).
 - Siguiente paso posible: usar el horario real de Google Maps (Apify lo trae) cuando se conozca.
+
+## D-reservar-en-linea (21 dic 2026)
+Si el lugar encontrado tiene reservación en línea (Google Maps `reserveTableUrl`), la persona escoge: reservar ella en la página, o que Porfa pregunte por WhatsApp/teléfono. Si elige la página, el encargo queda "listo" con el enlace y no se cobra de más. Con un solo lugar sin enlace, se sigue eligiendo solo. Después de encontrar un número, Porfa ofrece guardarlo en Contactos (una sola vez, con "No, gracias" recordado en el celular).
+
+## D-cancelar-avisa-y-respuestas-tardias (21 dic 2026)
+Cancelar ya avisa al negocio: si el mensaje aún no salía, se retira; si ya salió por WhatsApp, se le manda un "ya no será necesario". Si el negocio contesta tarde (hasta 48 h) después de que Porfa se rindió, el encargo se reabre y se le avisa a la persona; si ya estaba cancelado, no pasa nada. En la app se muestra "Respondieron hace X" y un aviso cuando la respuesta tiene más de 3 horas.
+
+## D-primer-mensaje-relajado (21 dic 2026)
+El primer mensaje a un restaurante o bar solo pide lugar y la fecha/hora disponible más cercana; consumo mínimo, anticipo y políticas de cancelación se ven después, cuando la persona decide apartar. El saludo va según la hora de México (buenos días / buenas tardes / buenas noches) y Porfa se presenta como "la asistente de <cliente>". Cambió el guion de voz de planes: hay que volver a aplicar los agentes de Retell al desplegar.

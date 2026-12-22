@@ -36,8 +36,16 @@ def lugares(consulta: str, ciudad: str, *, fuente=None, excluir=(), n: int = 3, 
         if not tel or tel in vistos:
             continue
         vistos.add(tel)
-        out.append({"nombre": str(it["title"])[:120], "telefono": tel, "direccion": (it.get("address") or "")[:200], "calificacion": it.get("totalScore"),
-                    "canal": whatsapp.canal_de(tel)})  # se verifica una vez, aqui; despues el canal queda guardado y ya no se prueba
+        op = {"nombre": str(it["title"])[:120], "telefono": tel, "direccion": (it.get("address") or "")[:200], "calificacion": it.get("totalScore"),
+              "canal": whatsapp.canal_de(tel)}  # se verifica una vez, aqui; despues el canal queda guardado y ya no se prueba
+        reservar = it.get("reserveTableUrl") or it.get("reservationsUrl")  # reservacion en linea (Google, OpenTable...) si Maps la trae
+        if isinstance(reservar, str) and reservar.startswith("https://"):
+            op["reservar_url"] = reservar[:500]
+        if isinstance(it.get("website"), str) and it["website"].startswith("http"):
+            op["web"] = it["website"][:300]
+        if it.get("categoryName"):
+            op["categoria"] = str(it["categoryName"])[:60]
+        out.append(op)
         if len(out) == n:
             break
     return out

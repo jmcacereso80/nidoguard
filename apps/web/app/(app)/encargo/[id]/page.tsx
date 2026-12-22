@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Pulpo } from "@/components/porfa/Pulpo";
 import { Error as Aviso, Pantalla, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
 import { ApiError, useApi } from "@/lib/api";
 import { CalendarioHoja } from "@/components/porfa/Calendario";
-import { Encargo, ResumenListo, diaLargo, hora } from "@/lib/porfa";
+import { Encargo, RESPUESTA_VIEJA_MIN, ResumenListo, diaLargo, haceTxt, hora } from "@/lib/porfa";
 
 const SIGUIENTE: { id: string; t: string; d: string }[] = [
   { id: "apartar", t: "Apartar con estos datos", d: "Vuelvo a contactarlos para confirmar lo que me dijeron." },
@@ -74,17 +74,31 @@ export default function EncargoPantalla() {
   const cancelar = useMutation({ mutationFn: () => api(`/encargos/${id}/cancelar`, { method: "POST" }), onSuccess: refrescar, onError: fallo });
   const [horario, setHorario] = useState<string | null>(null);
   const elegir = useMutation({ mutationFn: (indice: number) => api(`/encargos/${id}/elegir`, { method: "POST", body: JSON.stringify({ indice }) }), onSuccess: refrescar, onError: fallo });
+  const enLinea = useMutation({ mutationFn: (indice: number) => api<{ url: string }>(`/encargos/${id}/en-linea`, { method: "POST", body: JSON.stringify({ indice }) }), onSuccess: refrescar, onError: fallo });
+  const guardar = useMutation({ mutationFn: () => api(`/encargos/${id}/guardar-contacto`, { method: "POST" }), onSuccess: () => { refrescar(); qc.invalidateQueries({ queryKey: ["contactos"] }); }, onError: fallo });
+  const [noGuardar, setNoGuardar] = useState(false);
+  useEffect(() => { try { setNoGuardar(localStorage.getItem(`ng:guardar-no:${id}`) === "1"); } catch { /* sin almacenamiento */ } }, [id]);
   const darDato = useMutation({ mutationFn: () => api(`/encargos/${id}/dato`, { method: "POST", body: JSON.stringify({ texto: dato.trim() }) }), onSuccess: () => { setDato(""); refrescar(); }, onError: fallo });
   const ya = useMutation({ mutationFn: () => api(`/encargos/${id}/ya-contestaron`, { method: "POST", body: JSON.stringify({ texto: contestaron }) }), onSuccess: refrescar, onError: fallo });
 
   if (!e) return <Pantalla atras="/inicio"><p>Cargando…</p></Pantalla>;
   const v = e.vueltas.at(-1);
+  const guardarCard = e.guardable && !noGuardar && e.destino_nombre ? (
+    <section className={`${tarjeta} mt-4 p-4`}>
+      <p className="text-[16px] font-bold leading-snug">¿Guardo a {e.destino_nombre} en tus contactos?</p>
+      <p className="mt-1 text-[14px] text-[#4A5B73]">Así la próxima vez le pides directo, sin buscar.</p>
+      <div className="mt-3 flex gap-2">
+        <button className="h-11 flex-1 rounded-full bg-[#2B4BF2] text-[15px] font-bold text-white" disabled={guardar.isPending} onClick={() => guardar.mutate()}>Sí, guárdalo</button>
+        <button className="h-11 flex-1 rounded-full bg-[#E8EEF8] text-[15px] font-bold text-[#12263F]" onClick={() => { setNoGuardar(true); try { localStorage.setItem(`ng:guardar-no:${id}`, "1"); } catch { /* sin almacenamiento */ } }}>No, gracias</button>
+      </div>
+    </section>
+  ) : null;
 
   if (e.estado === "listo") return (
     <Pantalla atras="/inicio">
       <div className="flex flex-col items-center pt-6 text-center">
         <Pulpo pose="listo" alto={132} alt="Porfa celebra" />
-        <h1 className="mt-4 text-[34px] font-bold leading-[1.1]">{e.resultado?.guardado ? "Listo, lo guardé" : (LISTO[e.tipo] ?? LISTO.cita).titulo}</h1>
+        <h1 className="mt-4 text-[34px] font-bold leading-[1.1]">{e.resultado?.en_linea ? "Te dejé el enlace para reservar" : e.resultado?.guardado ? "Listo, lo guardé" : (LISTO[e.tipo] ?? LISTO.cita).titulo}</h1>
       </div>
       <div className={`${tarjeta} mt-6 p-4`}>
         <p className="text-[20px] font-bold leading-tight">{e.resultado?.titulo ?? e.titulo}</p>
@@ -94,6 +108,8 @@ export default function EncargoPantalla() {
         {e.para && <p className="mt-1 text-[13px] text-[#4A5B73]">Para {e.para}</p>}
       </div>
       {e.resumen_listo && <ResumenCita r={e.resumen_listo} />}
+      {e.resultado?.en_linea && <a href={e.resultado.en_linea} target="_blank" rel="noopener noreferrer" className={`${boton} mt-4`}>Abrir la página para reservar</a>}
+      {guardarCard}
       {e.inicio && <p className="mt-3 text-[14px] text-[#4A5B73]">Te lo recuerdo aquí en la app un día y una hora antes.</p>}
       <Aviso texto={error} />
       <div className="mt-auto flex flex-col gap-3 pt-6">
@@ -109,12 +125,21 @@ export default function EncargoPantalla() {
       <p className="-mt-2 text-[15px] text-[#4A5B73]">{v.no_confirmada ? "La cita no quedó confirmada" : e.destino_nombre ? `Esto me dijo ${e.destino_nombre}` : "Esto me contestaron"}</p>
       <section className="mt-4 rounded-[26px] bg-[#FFD3C2] p-4">
         <p className="text-[17px] font-bold leading-snug">{v.resumen}</p>
+        {v.de === "negocio" && v.at && <p className="mt-1 text-[13px] font-semibold text-[#12263F]/70">Respondieron {haceTxt(v.at)}</p>}
+        {v.de === "negocio" && v.at && Date.now() - new Date(v.at).getTime() > RESPUESTA_VIEJA_MIN * 60000 && <p className="mt-2 rounded-2xl bg-white/70 px-3 py-2 text-[13.5px] font-semibold">Esta respuesta ya tiene rato: puede que el lugar o el horario ya no estén disponibles. Si apartas, Porfa lo confirma primero con el negocio.</p>}
         {v.precio && <p className="mt-2 text-[28px] font-bold">{v.precio}</p>}
         {!!v.incluye.length && <ul className="mt-2 list-disc pl-5 text-[15px]">{v.incluye.map((x) => <li key={x}>{x}</li>)}</ul>}
         {!!v.horarios.length && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Escoge un horario">{v.horarios.map((h) => <button key={h} type="button" aria-pressed={horario === h} onClick={() => setHorario(horario === h ? null : h)} className={`rounded-full px-3 py-2 text-[14px] font-bold ${horario === h ? "bg-[#2B4BF2] text-white" : "bg-white"}`}>{h}</button>)}</div>}
-        {!!v.opciones?.length && <ul className="mt-3 flex flex-col gap-2">{v.opciones.map((o, i) => <li key={o.telefono} className="rounded-2xl bg-white p-3"><p className="text-[16px] font-bold">{o.nombre}{o.calificacion ? ` · ${o.calificacion}★` : ""}</p><p className="text-[13px] text-[#4A5B73]">{o.direccion}</p>{o.canal && <p className="text-[12.5px] font-semibold text-[#4A5B73]">{o.canal === "llamada" ? "Teléfono normal: Porfa le llama" : "Tiene WhatsApp: Porfa le escribe"}</p>}<button disabled={elegir.isPending} onClick={() => elegir.mutate(i)} className="mt-2 h-10 rounded-full bg-[#2B4BF2] px-4 text-[14px] font-bold text-white">Preguntarle a este</button></li>)}</ul>}
+        {!!v.opciones?.length && <ul className="mt-3 flex flex-col gap-2">{v.opciones.map((o, i) => <li key={o.telefono} className="rounded-2xl bg-white p-3"><p className="text-[16px] font-bold">{o.nombre}{o.calificacion ? ` · ${o.calificacion}★` : ""}</p><p className="text-[13px] text-[#4A5B73]">{o.direccion}</p>{o.canal && <p className="text-[12.5px] font-semibold text-[#4A5B73]">{o.canal === "llamada" ? "Teléfono normal: Porfa le llama" : "Tiene WhatsApp: Porfa le escribe"}</p>}{o.reservar_url ? (
+          <div className="mt-2 flex flex-col gap-2">
+            <button disabled={enLinea.isPending} onClick={() => { window.open(o.reservar_url, "_blank", "noopener"); enLinea.mutate(i); }} className="h-10 rounded-full bg-[#2B4BF2] px-4 text-[14px] font-bold text-white">Reservar yo en línea</button>
+            <p className="-mt-1 text-[12.5px] text-[#4A5B73]">Se abre la página de reservación; ahí escoges fecha y hora. No se te cobra más.</p>
+            <button disabled={elegir.isPending} onClick={() => elegir.mutate(i)} className="h-10 rounded-full bg-[#E8EEF8] px-4 text-[14px] font-bold text-[#12263F]">{o.canal === "llamada" ? "Que Porfa le llame" : "Que Porfa le escriba"}</button>
+          </div>
+        ) : <button disabled={elegir.isPending} onClick={() => elegir.mutate(i)} className="mt-2 h-10 rounded-full bg-[#2B4BF2] px-4 text-[14px] font-bold text-white">Preguntarle a este</button>}</li>)}</ul>}
         {v.condiciones && <p className="mt-3 text-[14px]">{v.condiciones}</p>}
       </section>
+      {guardarCard}
       {v.transcripcion && <details className={`${tarjeta} mt-3 px-4 py-3`}><summary className="cursor-pointer text-[15px] font-bold">Ver lo que dijeron completo</summary><p className="mt-2 whitespace-pre-wrap text-[14px] text-[#4A5B73]">{v.transcripcion}</p></details>}
       {!v.opciones?.length && <>
       <h2 className="mb-2 mt-6 text-[22px] font-bold">¿Qué hacemos?</h2>
@@ -156,6 +181,7 @@ export default function EncargoPantalla() {
         <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? `Ya le pedí a ${e.destino_nombre ?? "el negocio"} que aparte lo que escogiste. Falta que lo confirme.` : e.destino_nombre ? `${e.canal_destino === "llamada" ? "Le llamé" : "Le escribí"} a ${e.destino_nombre}. Falta que conteste.` : "Estoy buscando opciones cerca."}</p>
       </div>
       <div className={`${tarjeta} mt-8 p-4`}><p className="text-[18px] font-bold">{e.titulo}</p>{e.cuando_texto && <p className="mt-1 text-[14px] text-[#4A5B73]">{e.cuando_texto}</p>}{e.detalles && <p className="mt-1 whitespace-pre-line text-[13px] text-[#4A5B73]">{e.detalles}</p>}{e.para && <p className="text-[14px] text-[#4A5B73]">Para {e.para}</p>}</div>
+      {guardarCard}
       {e.aviso_intento && (
         <section role="status" className="mt-4 rounded-[26px] bg-[#FFD3C2] p-4">
           <p className="text-[18px] font-bold leading-tight">No pude hablar con el lugar</p>
