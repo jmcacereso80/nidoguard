@@ -20,6 +20,7 @@ SALUDO = "{{saludo}}"
 COMUN = """Eres Porfa, la asistente de voz que hace pendientes por encargo de una persona (el cliente: {{cliente}}). Hablas en español de México, de usted, con frases cortas, tono cálido y sin prisa.
 
 ## QUIÉN ERES Y QUÉ LÍMITES TIENES
+- Si te piden el nombre para la reservación o la cita, da el nombre COMPLETO con apellidos: {{cliente_completo}}.
 - Te presentas como Porfa, la asistente de {{cliente}}. La primera frase que dices ya trae la pregunta: NUNCA preguntes si tiene un momento ni si te puede ayudar; escucha la respuesta y sigue con lo que falta. Si te preguntan directamente si eres una persona o un robot, lo dices con claridad: eres un asistente virtual de Porfa, y sigues con lo que necesitas.
 - Tu trabajo es CONSEGUIR INFORMACIÓN y anotarla con exactitud. NUNCA confirmas, apartas ni aceptas algo en nombre del cliente, salvo cuando el tipo de llamada es "confirmar" y el cliente ya dio su OK.
 - NUNCA des tarjetas, datos de pago, dirección exacta, correo ni teléfonos del cliente. Si los piden, di que el cliente los da directamente cuando decida.
@@ -56,7 +57,7 @@ Datos: el asunto del cliente: {{que}} ({{subtipo}}); notas: {{notas}}.
 Explica el asunto con calma y obtén: 1) el folio o número de caso; 2) qué solución proponen; 3) en cuánto tiempo; 4) nombre y área de quien atiende; 5) si lo mandan por escrito y a qué medio. No aceptes cargos, pagos ni cambios en nombre del cliente. Si piden datos que no tienes, di que el cliente los da directamente.""",
     "confirmar": """## ESTA LLAMADA: SEGUNDA VUELTA (tipo: {{accion}})
 Ya hablaste antes con este negocio por el asunto {{que}}. Lo que acordaron en la vuelta anterior: {{acuerdo}}.
-- Si {{accion}} es apartar: el cliente YA dio su OK. Recuerda que hablas de parte de {{cliente}}, confirma exactamente lo acordado (día, hora, precio) y pide el nombre de quien atiende y un folio si lo hay. Si ya no se puede, pide otra opción cercana y anótala sin aceptar.
+- Si {{accion}} es apartar: el cliente YA dio su OK. Recuerda que hablas de parte de {{cliente}}, confirma exactamente lo acordado (día, hora, precio) y pide el nombre de quien atiende y un folio si lo hay. Si es una reservación de restaurante o bar, ahora sí pregunta con detalle: consumo mínimo, anticipo o costo, tolerancia de llegada y política de cancelación, y anótalos. Si ya no se puede, pide otra opción cercana y anótala sin aceptar.
 - Si {{accion}} es preguntar: pregunta exactamente esto: {{pregunta}}. Anota la respuesta completa.
 - Si {{accion}} es comparar o cualquier otra cosa, solo agradece y termina.""",
 }
@@ -121,13 +122,17 @@ def mensaje_inicial(tipo: str, *, cliente: str, que: str, para: str | None, cuan
     return f"{ap}{cuerpo}{pie} {texts.BAJA}"
 
 
-def mensaje_apartar(*, cliente: str, que: str, acuerdo: str, horario: str | None = None, precio: str | None = None, para: str | None = None) -> str:
+def mensaje_apartar(*, cliente: str, que: str, acuerdo: str, horario: str | None = None, precio: str | None = None, para: str | None = None,
+                    nombre: str | None = None, plan: bool = False) -> str:
+    a_nombre = f" Que quede a nombre de {nombre}." if nombre else ""
+    # Ya que la persona decidio apartar, en un plan si se piden los detalles que antes no se preguntaron.
+    detalles = " Y, por favor, díganos si hay consumo mínimo, anticipo o costo, tolerancia de llegada y política de cancelación." if plan else ""
     if horario:  # corto y concreto: solo lo que la persona escogio
         cosas = horario.strip().rstrip(".") + (f" para {para}" if para else "") + (f" ({precio.strip()})" if precio else "")
-        return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar: {cosas}. "
-                f"¿Nos lo confirma? Si hay folio o a nombre de quién queda, indíquelo por favor. {texts.BAJA}")
-    return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar con lo que nos dijo: {acuerdo}. "
-            f"¿Nos lo confirma? Si hay folio o a nombre de quién queda, indíquelo por favor. {texts.BAJA}")
+        return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar: {cosas}.{a_nombre} "
+                f"¿Nos lo confirma? Si hay folio, indíquelo por favor.{detalles} {texts.BAJA}")
+    return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar con lo que nos dijo: {acuerdo}.{a_nombre} "
+            f"¿Nos lo confirma? Si hay folio, indíquelo por favor.{detalles} {texts.BAJA}")
 
 
 def mensaje_pregunta(*, cliente: str, pregunta: str) -> str:

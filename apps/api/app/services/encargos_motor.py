@@ -46,6 +46,15 @@ def _utc(d: datetime) -> datetime:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
+def _cliente_completo(db: Session, e: Encargo) -> str:
+    """Nombre y apellidos, para cuando el negocio pide el nombre de la reservacion."""
+    u = db.get(User, e.created_by) if e.created_by else None
+    if not u:
+        return "su cliente"
+    nombre = " ".join(x for x in ((u.first_name or "").strip(), (u.last_name or "").strip()) if x)
+    return nombre or (u.name or "").strip() or "su cliente"
+
+
 def _cliente(db: Session, e: Encargo) -> str:
     u = db.get(User, e.created_by) if e.created_by else None
     return ((u.first_name or u.name or "").strip().split(" ")[0] if u else "") or "su cliente"
@@ -261,9 +270,12 @@ def _contexto(db: Session, e: Encargo) -> str:
     if e.detalles:
         lineas.append(f"Lo que el cliente ya respondió de antemano (úsalo para contestar sin preguntarle): {e.detalles}")
     lineas.append(f"Saludo que corresponde ahora (hora de México): {ag.saludo_hora()}. Preséntate con estas palabras: «Soy Porfa, la asistente de {_cliente(db, e)}».")
+    lineas.append(f"Nombre completo del cliente: {_cliente_completo(db, e)}. Si el negocio pide el nombre para la reservación o la cita, da este nombre COMPLETO, con apellidos (no solo el nombre de pila).")
     lineas.append(f"META: {META[e.tipo]}")
     if e.estado == "confirmando":
         lineas.append(f"FASE: segunda vuelta. La persona YA autorizó apartar exactamente esto y nada más: {acuerdo(e)}. Confírmalo con el negocio, pide folio y nombre de quien atiende.")
+        if e.tipo == "plan":
+            lineas.append("Como ya van a apartar, AHORA SÍ pregunta con detalle: consumo mínimo, anticipo o costo, tolerancia de llegada y política de cancelación. Anótalo todo.")
     else:
         lineas.append("FASE: primera vuelta. Solo consigues información; no apartas ni confirmas nada.")
     if e.dato_pendiente:
@@ -318,7 +330,7 @@ def _enviar_whatsapp(db: Session, e: Encargo, now: datetime, extractor=None) -> 
     cliente = _cliente(db, e)
     if e.estado == "confirmando":
         sig = ((e.vueltas or [{}])[-1].get("siguiente") or {})
-        cuerpo = ag.mensaje_pregunta(cliente=cliente, pregunta=sig.get("nota") or "") if sig.get("accion") == "preguntar" else ag.mensaje_apartar(cliente=cliente, que=e.que, acuerdo=acuerdo(e), horario=sig.get("nota") if sig.get("accion") == "apartar" else None, precio=(e.vueltas or [{}])[-1].get("precio"), para=_para(db, e))
+        cuerpo = ag.mensaje_pregunta(cliente=cliente, pregunta=sig.get("nota") or "") if sig.get("accion") == "preguntar" else ag.mensaje_apartar(cliente=cliente, que=e.que, acuerdo=acuerdo(e), horario=sig.get("nota") if sig.get("accion") == "apartar" else None, precio=(e.vueltas or [{}])[-1].get("precio"), para=_para(db, e), nombre=_cliente_completo(db, e), plan=e.tipo == "plan")
     else:
         cuerpo = _primer_mensaje(db, e, extractor, now)
     whatsapp.queue(db, None, e.destino_telefono, "encargo", cuerpo, cold=True, now=now, ventana=_ventana(e))
@@ -339,7 +351,7 @@ def _variables(db: Session, e: Encargo) -> dict[str, str]:
     accion = sig.get("accion") or "apartar"
     v = {"cliente": _cliente(db, e), "tipo": e.tipo, "que": e.que, "subtipo": e.subtipo or "", "para": _para(db, e) or "el cliente",
          "cuando": e.cuando_texto or "lo antes posible", "detalles": e.detalles or "nada más", "con_quien": _con_quien(db, e), "notas": "", "zona": zona, "datos_para": _datos_para(db, e),
-         "accion": accion, "acuerdo": acuerdo(e) if e.estado == "confirmando" else "", "pregunta": sig.get("nota") or "", "saludo_hora": ag.saludo_hora()}
+         "accion": accion, "acuerdo": acuerdo(e) if e.estado == "confirmando" else "", "pregunta": sig.get("nota") or "", "saludo_hora": ag.saludo_hora(), "cliente_completo": _cliente_completo(db, e)}
     rol = "confirmar" if e.estado == "confirmando" else ag.ROL_DE_TIPO[e.tipo]
     saludo = ag.saludo(rol)
     if "{{peticion}}" in saludo:

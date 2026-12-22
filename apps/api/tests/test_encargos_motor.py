@@ -726,3 +726,14 @@ def test_si_el_negocio_contesta_tarde_se_reabre_y_si_ya_cancelaron_no_pasa_nada(
     c.post(f"/encargos/{eid2}/cancelar")
     r = motor.handle_whatsapp(db, Incoming(number=NEG, text="Perdón, ahora sí le contesto", id="tarde-2"), Lector())
     assert r == "ignorado" and enc(db, eid2).estado == "cancelado"
+
+
+def test_al_apartar_un_plan_va_el_nombre_completo_y_ahi_si_se_piden_las_politicas():
+    m = ag.mensaje_apartar(cliente="Juan", que="x", acuerdo="x", horario="Hoy 8:30 pm", para="2 personas", nombre="Juan Manuel Cáceres", plan=True)
+    assert "a nombre de Juan Manuel Cáceres" in m and "consumo mínimo" in m and "política de cancelación" in m
+    m2 = ag.mensaje_apartar(cliente="Juan", que="x", acuerdo="x", horario="Hoy 4:00 pm", para="Capuchina", nombre="Juan Manuel Cáceres")
+    assert "consumo mínimo" not in m2
+    # el primer paso del plan y la charla nunca piden las politicas
+    assert "NO preguntes consumo mínimo" in motor.META["plan"]
+    from app.services.quote_extractor import PROMPT_CONVERSA
+    assert "NO preguntes consumo" in motor.META["plan"] and "5c)" in PROMPT_CONVERSA and "COMPLETO" in PROMPT_CONVERSA

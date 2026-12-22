@@ -285,3 +285,6 @@ Cancelar ya avisa al negocio: si el mensaje aún no salía, se retira; si ya sal
 
 ## D-primer-mensaje-relajado (21 dic 2026)
 El primer mensaje a un restaurante o bar solo pide lugar y la fecha/hora disponible más cercana; consumo mínimo, anticipo y políticas de cancelación se ven después, cuando la persona decide apartar. El saludo va según la hora de México (buenos días / buenas tardes / buenas noches) y Porfa se presenta como "la asistente de <cliente>". Cambió el guion de voz de planes: hay que volver a aplicar los agentes de Retell al desplegar.
+
+## D-nombre-completo-y-preguntas-al-apartar (21 dic 2026)
+Cuando el negocio pide el nombre para la reservación o la cita, Porfa da el nombre completo con apellidos (antes solo el nombre de pila). En un plan, la charla de exploración solo pide lugar y fecha/hora; el consumo mínimo, anticipo, tolerancia y política de cancelación se preguntan en la segunda vuelta, cuando la persona ya decidió apartar (mensaje y llamada). Cambió el guion de voz: reaplicar agentes de Retell al desplegar.
