@@ -4,6 +4,10 @@ from dataclasses import dataclass
 
 CREDIT_MIN = 3  # recarga minima
 CREDIT_MAX = 50  # maxima por compra
+PIEZAS = 2  # un credito se guarda como 2 piezas: la unidad minima que se cobra es medio credito
+COSTO_WHATSAPP = 1  # piezas: 0.5 credito por un encargo que se hace por WhatsApp
+COSTO_BUSQUEDA = 1  # piezas: 0.5 credito por buscar el numero de un negocio (solo si lo encuentra)
+COSTO_LLAMADA = 2  # piezas: 1 credito por un encargo que se hace por llamada
 CREDIT_VALID_MONTHS = 12  # los creditos (comprados o incluidos) duran 12 meses; confirmar con abogado
 
 
@@ -87,3 +91,18 @@ def catalog() -> dict:
                        "credits_per_year": p.credits_per_year,
                        "credit_price": p.credit_price, "bundles": bundles_of(p),
                        "annual": p.annual, "monthly": p.monthly} for p in PLANS.values()]}
+
+
+def a_piezas(creditos: float) -> int:
+    return int(round(creditos * PIEZAS))
+
+
+def a_creditos(piezas: int | float) -> float | int:
+    """Piezas -> creditos para mostrar (6 -> 3, 5 -> 2.5)."""
+    v = piezas / PIEZAS
+    return int(v) if v == int(v) else v
+
+
+def costo_encargo(canal: str | None) -> int:
+    """Piezas que cuesta un encargo segun por donde se le habla al negocio."""
+    return COSTO_LLAMADA if canal == "llamada" else COSTO_WHATSAPP

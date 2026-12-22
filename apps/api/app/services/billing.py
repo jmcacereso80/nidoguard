@@ -85,12 +85,20 @@ def balance(db: Session, org) -> dict:
     for l in lots:
         por[l.source] = por.get(l.source, 0) + l.remaining
     nxt = min((l.expires_at for l in lots), default=None)
-    return {"total": sum(por.values()), "compra": por["compra"], "plan": por["plan"], "regalo": por["regalo"], "ajuste": por["ajuste"],
+    return {"total": plans.a_creditos(sum(por.values())), "compra": plans.a_creditos(por["compra"]), "plan": plans.a_creditos(por["plan"]),
+            "regalo": plans.a_creditos(por["regalo"]), "ajuste": plans.a_creditos(por["ajuste"]),
             "vence_primero": nxt.isoformat() if nxt else None}
 
 
+def piezas_disponibles(db: Session, org) -> int:
+    expire_due(db, org.id)
+    return sum(l.remaining for l in _live_lots(db, org.id))
+
+
 def grant(db: Session, org_id, source: str, amount: int, *, purchase=None, subscription=None, note: str | None = None,
-          months: int = plans.CREDIT_VALID_MONTHS) -> CreditLot | None:
+          months: int = plans.CREDIT_VALID_MONTHS, piezas: bool = False) -> CreditLot | None:
+    """`amount` va en creditos (0.5, 1, 3...); con piezas=True ya viene en piezas (devoluciones de lo que se cobro en piezas)."""
+    amount = amount if piezas else plans.a_piezas(amount)
     if amount <= 0:
         return None
     lot = CreditLot(organization_id=org_id, source=source, amount=amount, remaining=amount, expires_at=_add_months(_now(), months),
@@ -149,7 +157,7 @@ def refund_unverified(db: Session, req: ServiceRequest) -> int:
             lot.remaining += give
         db.add(CreditMovement(organization_id=req.organization_id, lot_id=lot.id, request_id=req.id, kind="devolucion", delta=give, note=UNVERIFIED_NOTE))
         back -= give
-    return net - back
+    return plans.a_creditos(net - back)  # en creditos
 
 
 def unverified_refund_pending(db: Session, req: ServiceRequest) -> bool:
@@ -175,15 +183,14 @@ def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
     if not enforced() or req.route != "tecnico":
         return
     # Sin tope por plan ni de solicitudes activas: mientras haya creditos con que pagarlo, se puede pedir cualquier servicio.
-    need = plans.service_cost(req.target_quotes) - _net_used(db, req.id)
+    need = plans.service_cost(req.target_quotes) * plans.PIEZAS - _net_used(db, req.id)
     if need <= 0:
         return
     expire_due(db, org.id)
     lots = _live_lots(db, org.id)
     saldo = sum(l.remaining for l in lots)
     if saldo < need:
-        raise HTTPException(402, {"codigo": "creditos_insuficientes", "saldo": saldo, "faltan": need - saldo, "minimo_recarga": plans.CREDIT_MIN,
-                                  "mensaje": f"Te {'falta' if need - saldo == 1 else 'faltan'} {need - saldo} {'crédito' if need - saldo == 1 else 'créditos'} para esta solicitud."})
+        _sin_saldo(saldo, need)
     for lot in lots:
         if need <= 0:
             break
@@ -191,6 +198,13 @@ def hold_to_target(db: Session, org, req: ServiceRequest) -> None:
         lot.remaining -= take
         need -= take
         db.add(CreditMovement(organization_id=org.id, lot_id=lot.id, request_id=req.id, kind="uso", delta=-take, note="Servicio de cotizaciones"))
+
+
+def _sin_saldo(saldo: int, need: int):
+    """402 con lo que falta, en creditos (se muestran con medios: 0.5, 1.5...)."""
+    faltan = plans.a_creditos(need - saldo)
+    raise HTTPException(402, {"codigo": "creditos_insuficientes", "saldo": plans.a_creditos(saldo), "faltan": faltan, "minimo_recarga": plans.CREDIT_MIN,
+                              "mensaje": f"Te {'falta' if faltan == 1 else 'faltan'} {faltan} {'crédito' if faltan == 1 else 'créditos'} para esto."})
 
 
 def _charge_late(db: Session, req: ServiceRequest, n: int) -> None:
@@ -211,7 +225,7 @@ def settle(db: Session, req: ServiceRequest) -> int:
         return 0
     net = _net_used(db, req.id)
     # El servicio se cobra completo si llego al menos una cotizacion; si no llego ninguna, se devuelve todo.
-    cobra = plans.service_cost(req.target_quotes) if _received(db, req.id) > 0 else 0
+    cobra = plans.service_cost(req.target_quotes) * plans.PIEZAS if _received(db, req.id) > 0 else 0
     refund = net - cobra
     if refund < 0:  # llego una cotizacion tarde, cuando ya se habia devuelto el servicio: se cobra ahora si hay saldo
         _charge_late(db, req, -refund)
@@ -226,14 +240,14 @@ def settle(db: Session, req: ServiceRequest) -> int:
         give = min(-m.delta, back)
         lot = db.get(CreditLot, m.lot_id)
         if lot.expires_at <= _now():  # el bloque ya vencio: la devolucion se guarda 30 dias para que se alcance a usar
-            lot = grant(db, req.organization_id, "ajuste", give, note="Devolución", months=1)
+            lot = grant(db, req.organization_id, "ajuste", give, note="Devolución", months=1, piezas=True)
         else:
             lot.remaining += give
             db.add(CreditMovement(organization_id=req.organization_id, lot_id=lot.id, request_id=req.id, kind="devolucion", delta=give, note="Servicio sin cotizaciones"))
         back -= give
     emails.queue(db, "creditos_devueltos", f"devolucion:{req.id}:{net}", user_id=req.created_by,
-                 context={"rid": str(req.id), "equipo": req.equipment_label or "tu equipo", "n": refund})
-    return refund
+                 context={"rid": str(req.id), "equipo": req.equipment_label or "tu equipo", "n": plans.a_creditos(refund)})
+    return plans.a_creditos(refund)  # en creditos
 
 
 # ------------------------------------------------------------------ regalo
@@ -245,7 +259,7 @@ def claim_gift(db: Session, org, user: User) -> int:
     if db.scalar(select(CreditLot.id).where(CreditLot.note == marca)):
         raise HTTPException(409, {"codigo": "regalo_usado", "mensaje": "Ese teléfono ya recibió su regalo."})
     grant(db, org.id, "regalo", 1, note=marca)
-    return 3
+    return 2  # citas por WhatsApp que alcanzan con 1 credito de regalo (0.5 cada una)
 
 
 # ------------------------------------------------------------------ compras
@@ -431,7 +445,84 @@ def summary(db: Session, org) -> dict:
                      "cancel_at_period_end": bool(sub and sub.cancel_at_period_end)},
             "limits": {"equipos": p.equipment, "direcciones": p.properties, "creditos_por_ano": p.credits_per_year},
             "usage": u, "credit_price": p.credit_price, "credit_bundles": plans.bundles_of(p), "balance": b,
-            "movements": [{"kind": m.kind, "delta": m.delta, "note": m.note, "at": m.created_at.isoformat(),
+            "movements": [{"kind": m.kind, "delta": plans.a_creditos(m.delta), "note": m.note, "at": m.created_at.isoformat(),
                            "request_id": str(m.request_id) if m.request_id else None} for m in movs],
             "pending_oxxo": [{"quantity": x.quantity, "voucher_url": x.voucher_url, "expires_at": x.expires_at.isoformat() if x.expires_at else None} for x in pend],
             "enforced": enforced()}
+
+
+# ------------------------------------------------------------------ encargos de Porfa (medios creditos)
+def _neto_encargo(db: Session, encargo_id) -> int:
+    """Piezas que hoy cuesta un encargo: usos menos devoluciones."""
+    return -(db.scalar(select(func.coalesce(func.sum(CreditMovement.delta), 0)).where(CreditMovement.encargo_id == encargo_id)) or 0)
+
+
+def cobrar_encargo(db: Session, org, e, piezas: int, nota: str, *, unico: str | None = None) -> bool:
+    """Cobra `piezas` del saldo por un encargo. 402 si no alcanza. `unico`: si ya hay un cobro con esa nota para este encargo, no cobra otra vez."""
+    if not enforced() or piezas <= 0:
+        return False
+    if unico and db.scalar(select(CreditMovement.id).where(CreditMovement.encargo_id == e.id, CreditMovement.kind == "uso", CreditMovement.note == unico).limit(1)):
+        return False
+    _gastar(db, org, piezas, nota, e.id)
+    e.creditos = _neto_encargo(db, e.id)
+    return True
+
+
+def _gastar(db: Session, org, piezas: int, nota: str, encargo_id=None) -> None:
+    expire_due(db, org.id)
+    lots = _live_lots(db, org.id)
+    saldo = sum(l.remaining for l in lots)
+    if saldo < piezas:
+        _sin_saldo(saldo, piezas)
+    need = piezas
+    for lot in lots:
+        if need <= 0:
+            break
+        take = min(lot.remaining, need)
+        lot.remaining -= take
+        need -= take
+        db.add(CreditMovement(organization_id=org.id, lot_id=lot.id, encargo_id=encargo_id, kind="uso", delta=-take, note=nota))
+
+
+def cobrar_busqueda_numero(db: Session, org, nombre: str) -> None:
+    """Buscar el numero de un negocio para un contacto: 0.5 credito. Se llama solo cuando la busqueda encontro algo."""
+    if enforced():
+        _gastar(db, org, plans.COSTO_BUSQUEDA, f"{NOTA_BUSQUEDA}: {nombre.strip()[:80]}")
+
+
+def asegurar_cobro_encargo(db: Session, org, e) -> None:
+    """El encargo se paga por el canal por donde se le habla al negocio: 0.5 credito por WhatsApp, 1 por llamada. Una sola vez por intento (si se devolvio, vuelve a cobrar)."""
+    if not enforced() or not e.destino_canal:
+        return
+    falta = plans.costo_encargo(e.destino_canal) - sum(-m.delta for m in db.scalars(select(CreditMovement).where(
+        CreditMovement.encargo_id == e.id, CreditMovement.note.in_((NOTA_ENCARGO, NOTA_ENCARGO_DEV)))))
+    if falta > 0:
+        cobrar_encargo(db, org, e, falta, NOTA_ENCARGO)
+
+
+NOTA_ENCARGO = "Encargo de Porfa"
+NOTA_ENCARGO_DEV = "Encargo de Porfa: devuelto"
+NOTA_BUSQUEDA = "Búsqueda de número"
+
+
+def devolver_encargo(db: Session, e, nota: str = NOTA_ENCARGO_DEV) -> int:
+    """Devuelve lo que se cobro por el encargo (no la busqueda del numero, que ya se hizo). Piezas devueltas."""
+    if not enforced():
+        return 0
+    usos = list(db.scalars(select(CreditMovement).where(CreditMovement.encargo_id == e.id, CreditMovement.kind == "uso", CreditMovement.note == NOTA_ENCARGO)))
+    ya = sum(m.delta for m in db.scalars(select(CreditMovement).where(CreditMovement.encargo_id == e.id, CreditMovement.kind == "devolucion", CreditMovement.note == nota)))
+    back = sum(-m.delta for m in usos) - ya
+    total = max(0, back)
+    for m in usos:
+        if back <= 0:
+            break
+        give = min(-m.delta, back)
+        lot = db.get(CreditLot, m.lot_id)
+        if lot.expires_at <= _now():
+            grant(db, e.organization_id, "ajuste", give, note="Devolución", months=1, piezas=True)
+        else:
+            lot.remaining += give
+            db.add(CreditMovement(organization_id=e.organization_id, lot_id=lot.id, encargo_id=e.id, kind="devolucion", delta=give, note=nota))
+        back -= give
+    e.creditos = _neto_encargo(db, e.id)
+    return total

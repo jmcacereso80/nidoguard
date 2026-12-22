@@ -13,7 +13,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..models import Contacto, Encargo, Familiar, Organization, Preferencia, Property, User
 from ..security import current_org, current_user
-from ..services import encargos as svc, encargos_motor
+from ..services import billing, encargos as svc, encargos_motor, numeros, plans, whatsapp as wa_svc
 from .calendar import build_ics
 
 router = APIRouter(tags=["Porfa"])
@@ -26,7 +26,7 @@ class ContactoIn(BaseModel):
     nombre: str = Field(min_length=2, max_length=120)
     pais: str = Field(default="MX", pattern="^(MX|CO)$")
     telefono: str = Field(max_length=30)
-    canal: str = Field(default="whatsapp", pattern="^(whatsapp|llamada)$")
+    canal: str = Field(pattern="^(whatsapp|llamada)$")  # obligatorio: la persona dice (o confirma lo que Porfa verifico) si es WhatsApp o telefono normal
     con_quien: str | None = Field(default=None, max_length=120)
     notas: str | None = Field(default=None, max_length=500)
 
@@ -88,7 +88,10 @@ def editar_contacto(contacto_id: uuid.UUID, body: ContactoEdit, org: Organizatio
         tel = svc.telefono(pais, crudo)
         if not tel:
             raise HTTPException(422, "Revisa el número: debe tener 10 dígitos.")
+        cambio = tel != c.telefono_e164
         c.pais, c.telefono_e164 = pais, tel
+        if cambio and body.canal is None:
+            c.canal = wa_svc.canal_de(tel) or c.canal  # numero nuevo: se verifica; si no se pudo, se queda el que tenia
     if body.categoria is not None:
         c.categoria = body.categoria
     for k in ("tipo", "nombre", "canal", "con_quien", "notas"):
@@ -191,6 +194,7 @@ class EncargoIn(BaseModel):
     contacto_id: uuid.UUID | None = None
     destino_nombre: str | None = Field(default=None, max_length=120)
     destino_telefono: str | None = Field(default=None, max_length=30)
+    destino_canal: str | None = Field(default=None, pattern="^(whatsapp|llamada)$")  # con "numero": obligatorio
     cuando_texto: str | None = Field(default=None, max_length=120)
     property_id: uuid.UUID | None = None
     autorizo: bool = False  # el OK de la persona: sin esto el encargo queda en borrador
@@ -202,7 +206,7 @@ def _encargo(db: Session, e: Encargo) -> dict:
             "modo": e.modo, "para": fam.nombre if fam else None, "contacto_id": str(e.contacto_id) if e.contacto_id else None,
             "destino_nombre": e.destino_nombre, "destino_telefono": e.destino_telefono, "cuando_texto": e.cuando_texto,
             "vueltas": e.vueltas or [], "resultado": e.resultado, "inicio": e.inicio.isoformat() if e.inicio else None,
-            "fin": e.fin.isoformat() if e.fin else None, "creditos": e.creditos,
+            "fin": e.fin.isoformat() if e.fin else None, "creditos": plans.a_creditos(e.creditos), "canal_destino": e.destino_canal,
             "necesita_ok": e.estado == "respuesta", "resumen_listo": svc.resumen_listo(e, fam.nombre if fam else None) if e.estado == "listo" else None, "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
             "creado": e.created_at.isoformat() if e.created_at else None}
 
@@ -232,21 +236,30 @@ def crear_encargo(body: EncargoIn, bg: BackgroundTasks, user: User = Depends(cur
         _propio(db, Familiar, org, body.familiar_id)
     if body.property_id and not db.scalar(select(Property.id).where(Property.id == body.property_id, Property.organization_id == org.id)):
         raise HTTPException(404, "No encontramos esa dirección")
-    nombre, tel = body.destino_nombre, None
+    nombre, tel, canal = body.destino_nombre, None, None
     if contacto:
-        nombre, tel = contacto.nombre, contacto.telefono_e164
+        nombre, tel, canal = contacto.nombre, contacto.telefono_e164, contacto.canal
     elif body.modo == "numero":
         tel = svc.telefono("MX", body.destino_telefono or "")
         if not tel:
             raise HTTPException(422, "Revisa el número: debe tener 10 dígitos.")
+        canal = body.destino_canal
+        if not canal:
+            raise HTTPException(422, "Dime si ese número es de WhatsApp o un teléfono normal.")
     elif body.modo == "contacto":
         raise HTTPException(422, "Escoge a quién le escribo.")
     e = Encargo(organization_id=org.id, created_by=user.id, tipo=body.tipo, subtipo=body.subtipo, que=body.que.strip(), familiar_id=body.familiar_id,
                 modo=body.modo, contacto_id=body.contacto_id, destino_nombre=nombre, destino_telefono=tel, cuando_texto=body.cuando_texto,
-                property_id=body.property_id, estado="borrador", creditos=1 if body.modo == "busca" else 0)
+                property_id=body.property_id, estado="borrador", destino_canal=canal)
+    db.add(e); db.flush()
     if body.autorizo and body.modo != "yo":
         e.estado, e.mandato_at = "preguntando", datetime.now(timezone.utc)
-    db.add(e); db.commit()
+        if e.modo == "busca":  # la busqueda de lugares cuesta 0.5 y se cobra al encontrar; aqui solo se revisa que alcance
+            if billing.enforced() and billing.piezas_disponibles(db, org) < plans.COSTO_BUSQUEDA:
+                billing._sin_saldo(billing.piezas_disponibles(db, org), plans.COSTO_BUSQUEDA)
+        else:
+            billing.asegurar_cobro_encargo(db, org, e)  # 0.5 por WhatsApp, 1 por llamada; 402 si no alcanza
+    db.commit()
     if e.estado == "preguntando":
         bg.add_task(_arrancar, db.get_bind(), e.id)
     return _encargo(db, e)
@@ -306,6 +319,8 @@ def siguiente_paso(encargo_id: uuid.UUID, body: SiguienteIn, bg: BackgroundTasks
         e.estado = "listo"
         e.resultado = {"titulo": svc.titulo(e.tipo, e.que), "lugar": e.destino_nombre, "folio": None, "guardado": True}
     elif body.accion == "comparar":  # otro lugar cerca: Porfa busca de nuevo sin repetir los que ya ensenó
+        if billing.enforced() and billing.piezas_disponibles(db, org) < plans.COSTO_BUSQUEDA:
+            billing._sin_saldo(billing.piezas_disponibles(db, org), plans.COSTO_BUSQUEDA)
         e.estado, e.modo = "preguntando", "busca"
         encargos_motor.reiniciar(e)
     else:
@@ -331,6 +346,7 @@ def elegir_opcion(encargo_id: uuid.UUID, body: ElegirIn, bg: BackgroundTasks, or
         encargos_motor.elegir(e, body.indice)
     except ValueError as x:
         raise HTTPException(422, str(x))
+    billing.asegurar_cobro_encargo(db, org, e)  # 402 si no alcanza: no se guarda nada
     db.commit()
     bg.add_task(_arrancar, db.get_bind(), e.id)
     return _encargo(db, e)
@@ -341,6 +357,8 @@ def cancelar_encargo(encargo_id: uuid.UUID, org: Organization = Depends(current_
     e = _propio(db, Encargo, org, encargo_id)
     if e.estado != "listo":
         e.estado = "cancelado"
+        if not e.vueltas:  # nadie alcanzo a contestar: se devuelve lo que costo
+            billing.devolver_encargo(db, e)
     db.commit()
     return _encargo(db, e)
 
@@ -349,8 +367,47 @@ def cancelar_encargo(encargo_id: uuid.UUID, org: Organization = Depends(current_
 def quitar_encargo(encargo_id: uuid.UUID, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     """Quita un encargo del historial. Si seguia en curso, Porfa deja de atenderlo (no vuelve a escribirle ni llamarle al negocio)."""
     e = _propio(db, Encargo, org, encargo_id)
+    if e.estado in encargos_motor.EN_CURSO and not e.vueltas:
+        billing.devolver_encargo(db, e)
     db.delete(e)
     db.commit()
+
+
+class VerificarIn(BaseModel):
+    pais: str = Field(default="MX", pattern="^(MX|CO)$")
+    telefono: str = Field(max_length=30)
+
+
+@router.post("/numeros/verificar")
+def verificar_numero(body: VerificarIn, org: Organization = Depends(current_org)):
+    """Al escribir un numero: dice si tiene WhatsApp (canal 'whatsapp') o es un telefono normal ('llamada'). canal=None si no se pudo saber: la persona escoge."""
+    tel = svc.telefono(body.pais, body.telefono)
+    if not tel:
+        raise HTTPException(422, "Revisa el número: debe tener 10 dígitos.")
+    return {"telefono": tel, "canal": wa_svc.canal_de(tel) if body.pais == "MX" else None}
+
+
+class BuscarNumeroIn(BaseModel):
+    nombre: str = Field(min_length=2, max_length=120)
+    ciudad: str | None = Field(default=None, max_length=80)
+
+
+@router.post("/contactos/buscar")
+def buscar_numero(body: BuscarNumeroIn, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """Porfa busca el numero de un negocio. Cuesta 0.5 credito y solo se cobra si encuentra algo. Devuelve hasta 3 lugares para que la persona confirme cual es."""
+    saldo = billing.piezas_disponibles(db, org)
+    if billing.enforced() and saldo < plans.COSTO_BUSQUEDA:
+        billing._sin_saldo(saldo, plans.COSTO_BUSQUEDA)
+    try:
+        lugares = numeros.lugares(body.nombre.strip(), (body.ciudad or "").strip() or "Ciudad de México")
+    except Exception:
+        logging.getLogger("porfa.encargos").exception("No se pudo buscar el numero de %s", body.nombre)
+        raise HTTPException(502, "No pude buscar ahora. Intenta de nuevo en un momento; no se cobró nada.")
+    if lugares:
+        billing.cobrar_busqueda_numero(db, org, body.nombre)
+        db.commit()
+    return {"lugares": lugares, "cobrado": plans.a_creditos(plans.COSTO_BUSQUEDA) if lugares and billing.enforced() else 0,
+            "saldo": billing.balance(db, org)["total"]}
 
 
 @router.get("/encargos/{encargo_id}/mensaje")

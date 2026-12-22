@@ -714,8 +714,9 @@ class CreditMovement(Base):
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     lot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("credit_lots.id", ondelete="CASCADE"), index=True)
     request_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("service_requests.id", ondelete="SET NULL"), index=True)
+    encargo_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("encargos.id", ondelete="SET NULL"), index=True)  # lo que cuesta un encargo de Porfa
     kind: Mapped[str] = mapped_column(String(12))
-    delta: Mapped[int] = mapped_column(Integer)
+    delta: Mapped[int] = mapped_column(Integer)  # en PIEZAS: 1 credito = 2 piezas
     note: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = now()
 
@@ -806,7 +807,8 @@ class Encargo(Base):
     inicio: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     fin: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     mandato_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # cuando la persona dio el OK
-    creditos: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    creditos: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # PIEZAS apartadas (1 credito = 2 piezas); lo que se muestra es creditos = piezas / 2
+    destino_canal: Mapped[str | None] = mapped_column(String(10))  # por donde se le habla al negocio: whatsapp | llamada (lo escoge la persona o lo verifica Porfa; no se prueba un canal y luego el otro)
     nota_operador: Mapped[str | None] = mapped_column(Text)
     charla: Mapped[str | None] = mapped_column(Text)  # lo que se ha dicho con el negocio en esta vuelta (WhatsApp o llamada)
     sin_leer: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # llego algo del negocio que aun no se interpreta

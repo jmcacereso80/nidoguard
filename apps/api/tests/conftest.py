@@ -8,6 +8,7 @@ TEST_URL = os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://nido:pw@127
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ.setdefault("EMAIL_TEMPLATES_ON", "*")  # las pruebas del flujo siguen viendo todos los correos; la lista real se prueba en test_billing
 os.environ.setdefault("PROVIDER_SOURCE", "fake")  # las pruebas usan tecnicos inventados; la regla de produccion se prueba en test_directorio
+os.environ.setdefault("BILLING_ENFORCED", "false")  # en produccion el cobro SIEMPRE esta encendido (default de config); las pruebas del flujo viejo no cobran y las de cobro lo encienden ellas
 
 from app.db import Base, get_db  # noqa: E402
 from app import models  # noqa: E402,F401

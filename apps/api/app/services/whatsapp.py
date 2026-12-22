@@ -112,6 +112,15 @@ def enabled() -> bool:
     return bool(s.whatsapp_enabled and s.whatsapp_provider in ("fake", "wasender"))
 
 
+def canal_de(numero: str | None) -> str | None:
+    """Por donde se le habla a este numero: 'whatsapp' si tiene WhatsApp, 'llamada' si es un telefono normal, None si no se pudo saber.
+    Se verifica UNA vez, al guardar el numero; despues el canal queda guardado y ya no se prueba."""
+    if not numero or not enabled():
+        return None
+    v = get_sender().exists(numero)
+    return None if v is None else "whatsapp" if v else "llamada"
+
+
 def allowed(number: str | None) -> tuple[bool, str]:
     s = get_settings()
     if not enabled():

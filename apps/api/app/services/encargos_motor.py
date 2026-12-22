@@ -1,7 +1,7 @@
 """Motor de los encargos de Porfa: contacta al negocio por WhatsApp o llamada con el agente del caso, lee lo que contesta y deja el encargo en
 'respuesta' (o 'listo' si era la segunda vuelta y confirmaron). Nunca aparta ni paga nada sin el OK de la persona: la primera vuelta solo pregunta.
 
-Ciclo por intentos: canal preferido, luego el otro canal; si nadie contesta, queda en 'respuesta' diciendo que no pude y ofreciendo buscar otro lugar.
+Ciclo por intentos: SOLO por el canal del destino (whatsapp o llamada, ya verificado al guardar el numero); si nadie contesta, queda en 'respuesta' diciendo que no pude y ofreciendo buscar otro lugar.
 Todo respeta los interruptores y listas permitidas de WhatsApp y llamadas (WHATSAPP_ENABLED/ALLOWLIST, CALLS_ENABLED/ALLOWLIST, ventana de horario)."""
 import logging
 from datetime import date, datetime, timedelta, timezone
@@ -12,17 +12,19 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..models import Contacto, Encargo, Familiar, Property, User, WhatsappMessage
-from . import call_policy, encargos as svc, encargos_agentes as ag, push, retell, whatsapp, whatsapp_texts as texts
+from fastapi import HTTPException
+
+from ..models import Contacto, Encargo, Familiar, Organization, Property, User, WhatsappMessage
+from . import billing, call_policy, numeros, plans, encargos as svc, encargos_agentes as ag, push, retell, whatsapp, whatsapp_texts as texts
 from .providers import to_e164_mx
 from .quote_extractor import Extractor, RespuestaDraft, scrub
 
 log = logging.getLogger("porfa.encargos")
 MX = ZoneInfo("America/Mexico_City")
-ESPERA_WA_MIN = 20  # sin respuesta por WhatsApp en este tiempo, se intenta por llamada
-ESPERA_LLAMADA_MIN = 120  # una llamada sin contestar se reintenta (por WhatsApp) despues de esto
+ESPERA_WA_MIN = 120  # un WhatsApp sin respuesta en este tiempo se da por no contestado (no se cambia de canal: el tipo de numero ya se sabe)
+ESPERA_LLAMADA_MIN = 120  # una llamada sin contestar se reintenta (otra llamada) despues de esto
 CALMA_S = 75  # se lee la charla de WhatsApp cuando el negocio lleva este tiempo sin escribir (a veces contesta en varios mensajes)
-MAX_INTENTOS = 2
+MAX_INTENTOS_LLAMADA = 2  # una llamada sin contestar se reintenta una vez; un WhatsApp se manda una sola vez
 MAX_PREGUNTAS = 2
 MAX_TURNOS = 8  # mensajes de Porfa por vuelta de WhatsApp; despues se deja lo que haya para que la persona decida
 ESPERA_CHARLA_MIN = 90  # el negocio ya contesto algo y dejo de escribir: se cierra con lo que haya
@@ -69,8 +71,15 @@ def _datos_para(db: Session, e: Encargo) -> str:
 
 
 def _canal_preferido(db: Session, e: Encargo) -> str:
+    """Por donde se le habla al negocio: el que quedo guardado en el encargo (la persona lo escogio o Porfa lo verifico al guardar el numero)."""
+    if e.destino_canal:
+        return e.destino_canal
     c = db.get(Contacto, e.contacto_id) if e.contacto_id else None
     return c.canal if c else "whatsapp"
+
+
+def _max_intentos(e: Encargo) -> int:
+    return MAX_INTENTOS_LLAMADA if (e.destino_canal or "whatsapp") == "llamada" else 1
 
 
 def _con_quien(db: Session, e: Encargo) -> str:
@@ -121,6 +130,7 @@ def _marcar_no_confirmada(e: Encargo) -> None:
 
 def _sin_respuesta(db: Session, e: Encargo, motivo: str = "") -> None:
     quien = e.destino_nombre or "ese lugar"
+    billing.devolver_encargo(db, e)  # no se logro hablar con el negocio: se devuelve lo que costo
     _dejar_respuesta(db, e, f"No pude hablar con {quien}{motivo}. ¿Intento con otro lugar cerca?")
 
 
@@ -297,47 +307,22 @@ def _llamar(db: Session, e: Encargo, now: datetime) -> bool:
 
 
 def contactar(db: Session, e: Encargo, now: datetime, extractor=None) -> bool:
-    """Un intento de contacto: canal preferido y, si no esta disponible, el otro; el segundo intento va por el canal contrario. False si ninguno sirvio."""
-    pref = _canal_preferido(db, e)
-    orden = [pref, "llamada" if pref == "whatsapp" else "whatsapp"]
-    candidatos = orden if e.intentos == 0 else orden[1:2] if e.intentos == 1 else []
-    for c in candidatos:
-        if (_enviar_whatsapp(db, e, now, extractor) if c == "whatsapp" else _llamar(db, e, now)):
-            e.canal, e.contactado_at = c, now
-            e.intentos += 1
-            return True
+    """Un intento de contacto por el canal del destino (whatsapp o llamada). Nunca se prueba un canal y luego el otro. False si ese canal no sirvio."""
+    c = _canal_preferido(db, e)
+    if (_enviar_whatsapp(db, e, now, extractor) if c == "whatsapp" else _llamar(db, e, now)):
+        e.canal, e.contactado_at = c, now
+        e.intentos += 1
+        return True
     return False
 
 
 # ---------------------------------------------------------------- busqueda (Que Porfa busque)
 def buscar_opciones(db: Session, e: Encargo, fuente=None) -> list[dict]:
-    """Tres opciones cercanas con telefono (Google Maps via Apify), sin repetir las que ya se ensenaron."""
-    s = get_settings()
+    """Tres opciones cercanas con telefono y canal (Google Maps via Apify), sin repetir las que ya se ensenaron."""
     prop = db.get(Property, e.property_id) if e.property_id else None
     ciudad = (prop.city if prop and prop.city else None) or "Ciudad de México"
     vistos = {e.destino_telefono, *(o.get("telefono") for v in (e.vueltas or []) for o in v.get("opciones", []))}
-    if fuente is not None:
-        items = fuente(f"{e.subtipo or e.que}", ciudad)
-    else:
-        if not s.apify_token:
-            return []
-        body = {"searchStringsArray": [f"{e.subtipo or e.que}"], "locationQuery": f"{ciudad}, México", "maxCrawledPlacesPerSearch": 12, "language": "es", "countryCode": "mx"}
-        with httpx.Client(timeout=300) as c:
-            r = c.post(f"https://api.apify.com/v2/acts/{s.apify_maps_actor}/run-sync-get-dataset-items", headers={"Authorization": f"Bearer {s.apify_token}"}, json=body)
-            r.raise_for_status()
-            items = r.json()
-    out = []
-    for it in items:
-        if it.get("permanentlyClosed") or it.get("temporarilyClosed") or not it.get("title"):
-            continue
-        tel = to_e164_mx(it.get("phoneUnformatted") or it.get("phone") or "")
-        if not tel or tel in vistos:
-            continue
-        vistos.add(tel)
-        out.append({"nombre": str(it["title"])[:120], "telefono": tel, "direccion": (it.get("address") or "")[:200], "calificacion": it.get("totalScore")})
-        if len(out) == 3:
-            break
-    return out
+    return numeros.lugares(f"{e.subtipo or e.que}", ciudad, fuente=fuente, excluir=vistos)
 
 
 def elegir(e: Encargo, indice: int) -> None:
@@ -347,6 +332,7 @@ def elegir(e: Encargo, indice: int) -> None:
     if not 0 <= indice < len(ops):
         raise ValueError("Esa opción no existe.")
     e.destino_nombre, e.destino_telefono, e.modo, e.estado = ops[indice]["nombre"], ops[indice]["telefono"], "numero", "preguntando"
+    e.destino_canal = ops[indice].get("canal") or whatsapp.canal_de(e.destino_telefono)
     reiniciar(e)
 
 
@@ -359,6 +345,11 @@ def _buscar(db: Session, e: Encargo, fuente=None) -> None:
     if not ops:
         _dejar_respuesta(db, e, "No encontré lugares con teléfono cerca. Si tienes un número, mándamelo y le pregunto.")
         return
+    org = db.get(Organization, e.organization_id)
+    try:
+        billing.cobrar_encargo(db, org, e, plans.COSTO_BUSQUEDA, billing.NOTA_BUSQUEDA)  # solo se cobra si encontro algo
+    except HTTPException:
+        log.warning("Sin saldo para cobrar la busqueda del encargo %s; se deja sin cobrar", e.id)
     _dejar_respuesta(db, e, f"Encontré {len(ops)} opciones cerca. Escoge a quién le pregunto.", de="porfa")
     v = dict(e.vueltas[-1]); v["opciones"] = ops
     e.vueltas = [*e.vueltas[:-1], v]
@@ -389,6 +380,8 @@ def avanzar(db: Session, e: Encargo, extractor: Extractor, now: datetime | None 
             e.retell_call_id = None
         return "llamando"
     if e.contactado_at is None:
+        if _canal_preferido(db, e) == "llamada" and not call_policy.in_window(now):
+            return "esperando_horario"  # a los negocios solo se les llama en horario de atencion; se espera, no se da por perdido
         if contactar(db, e, now, extractor):
             return "contactado"
         if e.intentos == 0 and not whatsapp.enabled() and get_settings().voice != "retell":
@@ -401,7 +394,7 @@ def avanzar(db: Session, e: Encargo, extractor: Extractor, now: datetime | None 
         if en_charla:  # ya hubo charla: no se vuelve a escribir ni a llamar, se cierra con lo que haya
             e.sin_leer = True
             return _leer(db, e, extractor, now, cerrar=True)
-        if e.intentos >= MAX_INTENTOS:
+        if e.intentos >= _max_intentos(e):
             _sin_respuesta(db, e)
             return "sin_respuesta"
         if contactar(db, e, now, extractor):

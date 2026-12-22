@@ -140,7 +140,7 @@ class Settings(BaseSettings):
     stripe_provider: str = "fake"  # fake | stripe
     stripe_secret_key: str = ""  # sk_test_... o sk_live_...; nunca se imprime
     stripe_webhook_secret: str = ""  # whsec_..., el "secreto de firma" del webhook en Stripe
-    billing_enforced: bool = False  # si esta encendida, pedir cotizaciones gasta creditos y los planes ponen limites
+    billing_enforced: bool = True  # (desde 2026-12-21 siempre encendida) si esta encendida, pedir cotizaciones gasta creditos y los planes ponen limites
     sms_provider: str = "none"  # none | fake (el envio real por mensaje de texto aun no esta contratado)
 
     @property

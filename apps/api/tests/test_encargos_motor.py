@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from app.config import get_settings
-from app.models import Encargo, WhatsappMessage
+from app.models import CreditLot, Encargo, WhatsappMessage
 from app.services import encargos_agentes as ag, encargos_motor as motor, retell, whatsapp
 from app.services.quote_extractor import RespuestaDraft
 from app.services.whatsapp_inbound import Incoming
@@ -30,7 +30,7 @@ def listo(make_client, db, monkeypatch):
     s = get_settings()
     for k, v in dict(whatsapp_enabled=True, whatsapp_provider="fake", whatsapp_allowlist="", whatsapp_require_check=False, calls_window_enabled=False,
                      voice="retell", calls_enabled=True, calls_allowlist="", retell_api_key="k", retell_from_number="+5255000000",
-                     retell_agent_id_citas="agent_citas", retell_agent_id_confirmar="agent_conf").items():
+                     retell_agent_id_citas="agent_citas", retell_agent_id_servicios="agent_servicios", retell_agent_id_confirmar="agent_conf").items():
         monkeypatch.setattr(s, k, v)
     llamadas = []
     monkeypatch.setattr(retell.RetellCaller, "_post", lambda self, path, body: (llamadas.append(body), {"call_id": f"call_{len(llamadas)}"})[1])
@@ -75,21 +75,44 @@ def test_whatsapp_primera_vuelta_y_respuesta(listo, db):
     assert r["estado"] == "respuesta" and v["precio"] == "$800" and "55 1234 5678" not in v["resumen"] and len(v["horarios"]) == 2
 
 
-def test_sin_respuesta_por_whatsapp_pasa_a_llamada_con_el_agente_del_caso(listo, db):
+def test_whatsapp_sin_respuesta_no_cambia_de_canal_y_se_cierra(listo, db):
+    """El tipo de numero ya se sabe: un WhatsApp sin respuesta no se prueba por llamada. Se cierra y se ofrece otro lugar."""
     c, llamadas = listo
     eid = pedir(c)
     e = enc(db, eid); t0 = e.contactado_at
-    assert e.canal == "whatsapp"
-    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=5)) == "esperando"
-    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=25)) == "reintento"
+    assert e.canal == "whatsapp" and e.destino_canal == "whatsapp"
+    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=25)) == "esperando"
+    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=125)) == "sin_respuesta"
+    assert llamadas == []  # nunca se marco
+    assert "No pude hablar con Dra. Pérez" in enc(db, eid).vueltas[-1]["resumen"] and enc(db, eid).estado == "respuesta"
+
+
+def test_llamada_sin_contestar_se_reintenta_con_otra_llamada(listo, db):
+    c, llamadas = listo
+    eid = pedir(c, canal="llamada")
+    e = enc(db, eid); t0 = e.contactado_at
     assert e.canal == "llamada" and llamadas[0]["override_agent_id"] == "agent_citas"
     v = llamadas[0]["retell_llm_dynamic_variables"]
     assert v["que"] == "limpieza dental" and "asistente virtual" in v["saludo"] and llamadas[0]["metadata"] == {"encargo_id": eid}
-    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=26)) == "llamando"
+    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=1)) == "llamando"
     r = motor.handle_call(db, {"event": "call_ended", "call": {"metadata": {"encargo_id": eid}, "disconnection_reason": "dial_no_answer"}}, None)
     assert r == "no_contesto"
-    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=300)) == "sin_respuesta"
-    assert "No pude hablar con Dra. Pérez" in enc(db, eid).vueltas[-1]["resumen"] and enc(db, eid).estado == "respuesta"
+    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=130)) == "reintento"
+    assert len(llamadas) == 2 and e.canal == "llamada"  # otra llamada, no WhatsApp
+    motor.handle_call(db, {"event": "call_ended", "call": {"metadata": {"encargo_id": eid}, "disconnection_reason": "dial_no_answer"}}, None)
+    assert motor.avanzar(db, e, None, t0 + timedelta(minutes=400)) == "sin_respuesta"
+    assert "No pude hablar con Dra. Pérez" in enc(db, eid).vueltas[-1]["resumen"]
+
+
+def test_llamada_fuera_de_horario_espera_y_no_se_da_por_perdida(listo, db, monkeypatch):
+    c, llamadas = listo
+    monkeypatch.setattr(get_settings(), "calls_window_enabled", True)
+    monkeypatch.setattr(motor.call_policy, "in_window", lambda now: False)
+    eid = pedir(c, canal="llamada")
+    e = enc(db, eid)
+    assert e.contactado_at is None and llamadas == []
+    assert motor.avanzar(db, e, None, datetime.now(timezone.utc)) == "esperando_horario"
+    assert enc(db, eid).estado == "preguntando"
 
 
 def test_llamada_preferida_y_lectura_del_resultado(listo, db):
@@ -291,3 +314,99 @@ def test_la_pantalla_listo_sirve_para_servicio_y_asuntos_sin_fecha(listo, db):
     assert (rl["garantia"], rl["atiende"], rl["solucion"], rl["plazo"], rl["folio"], rl["precio"]) == ("30 días", "Don Luis", "Cambiar el empaque", "2 días", "F-77", "$450 la visita")
     a = next(x for x in c.get("/encargos/avisos").json() if x["id"] == eid)
     assert a["tipo"] == "servicio" and a["guardado"] is True
+
+
+# ---------------------------------------------------------------- creditos en mitades y tipo de numero
+def _org(db):
+    from app.models import Organization
+    db.expire_all()
+    return db.scalars(select(Organization).order_by(Organization.created_at.desc())).first()
+
+
+def _con_saldo(db, monkeypatch, creditos):
+    from app.services import billing
+    monkeypatch.setattr(get_settings(), "billing_enforced", True)
+    org = _org(db)
+    for lot in db.scalars(select(CreditLot).where(CreditLot.organization_id == org.id)):
+        lot.remaining = 0  # el cliente de prueba se reutiliza entre pruebas: se parte siempre de saldo cero
+    billing.grant(db, org.id, "regalo", creditos, note="t"); db.commit()
+    return org
+
+
+def _saldo(db, org):
+    from app.services import billing
+    db.expire_all()
+    return billing.balance(db, org)["total"]
+
+
+def test_un_encargo_por_whatsapp_cuesta_medio_credito_y_por_llamada_uno(listo, db, monkeypatch):
+    c, _ = listo
+    org = _con_saldo(db, monkeypatch, 2)
+    pedir(c)  # whatsapp
+    assert _saldo(db, org) == 1.5
+    pedir(c, canal="llamada")
+    assert _saldo(db, org) == 0.5
+    pedir(c)  # el ultimo medio credito
+    assert _saldo(db, org) == 0
+    r = c.post("/contactos", json={"categoria": "citas", "tipo": "Dentista", "nombre": "Otro", "telefono": "55 9999 0000", "canal": "whatsapp"})
+    r = c.post("/encargos", json={"tipo": "cita", "que": "limpieza dental", "modo": "contacto", "contacto_id": r.json()["id"], "autorizo": True, "cuando_texto": "Esta semana"})
+    assert r.status_code == 402 and r.json()["detail"]["codigo"] == "creditos_insuficientes" and r.json()["detail"]["faltan"] == 0.5
+
+
+def test_si_nadie_contesta_se_devuelve_lo_que_costo(listo, db, monkeypatch):
+    c, _ = listo
+    org = _con_saldo(db, monkeypatch, 1)
+    eid = pedir(c)
+    assert _saldo(db, org) == 0.5
+    e = enc(db, eid)
+    assert motor.avanzar(db, e, None, e.contactado_at + timedelta(minutes=125)) == "sin_respuesta"
+    db.commit()
+    assert _saldo(db, org) == 1
+    assert c.get(f"/encargos/{eid}").json()["creditos"] == 0
+
+
+def test_cancelar_antes_de_que_contesten_devuelve_el_cobro(listo, db, monkeypatch):
+    c, _ = listo
+    org = _con_saldo(db, monkeypatch, 1)
+    eid = pedir(c, canal="llamada")
+    assert _saldo(db, org) == 0
+    assert c.post(f"/encargos/{eid}/cancelar").status_code == 200
+    assert _saldo(db, org) == 1
+
+
+def test_el_numero_siempre_dice_si_es_whatsapp_o_telefono_normal(listo, db):
+    c, _ = listo
+    # contacto: el tipo es obligatorio
+    assert c.post("/contactos", json={"categoria": "citas", "tipo": "Dentista", "nombre": "Dra. Pérez", "telefono": "55 1234 5678"}).status_code == 422
+    # numero suelto: tambien
+    assert c.post("/encargos", json={"tipo": "cita", "que": "mesa", "modo": "numero", "destino_telefono": "55 1234 5678", "autorizo": True}).status_code == 422
+    r = c.post("/encargos", json={"tipo": "cita", "que": "mesa", "modo": "numero", "destino_telefono": "55 1234 5678", "destino_canal": "llamada", "autorizo": True})
+    assert r.status_code == 201 and r.json()["canal_destino"] == "llamada"
+    assert enc(db, r.json()["id"]).canal == "llamada"  # se le llamo directo, sin probar WhatsApp
+
+
+def test_verificar_numero_dice_el_tipo(listo):
+    c, _ = listo
+    whatsapp.FakeWhatsApp.MISSING = {"+525512345678"}
+    try:
+        assert c.post("/numeros/verificar", json={"telefono": "55 1234 5678"}).json() == {"telefono": "+525512345678", "canal": "llamada"}
+        assert c.post("/numeros/verificar", json={"telefono": "55 9999 0000"}).json()["canal"] == "whatsapp"
+        assert c.post("/numeros/verificar", json={"telefono": "12"}).status_code == 422
+    finally:
+        whatsapp.FakeWhatsApp.MISSING = set()
+
+
+def test_buscar_el_numero_cuesta_medio_credito_solo_si_lo_encuentra(listo, db, monkeypatch):
+    from app.services import numeros
+    c, _ = listo
+    org = _con_saldo(db, monkeypatch, 1)
+    monkeypatch.setattr(numeros, "lugares", lambda *a, **k: [])
+    r = c.post("/contactos/buscar", json={"nombre": "Lugar que no existe"})
+    assert r.status_code == 200 and r.json()["lugares"] == [] and r.json()["cobrado"] == 0 and _saldo(db, org) == 1
+    lugar = {"nombre": "Maximo Bistrot", "telefono": "+525512345678", "direccion": "Tonalá 133", "calificacion": 4.6, "canal": "llamada"}
+    monkeypatch.setattr(numeros, "lugares", lambda *a, **k: [lugar])
+    r = c.post("/contactos/buscar", json={"nombre": "Maximo Bistrot", "ciudad": "CDMX"})
+    assert r.json()["lugares"] == [lugar] and r.json()["cobrado"] == 0.5 and r.json()["saldo"] == 0.5 and _saldo(db, org) == 0.5
+    assert c.post("/contactos/buscar", json={"nombre": "Maximo Bistrot"}).status_code == 200
+    assert _saldo(db, org) == 0
+    assert c.post("/contactos/buscar", json={"nombre": "Maximo Bistrot"}).status_code == 402  # sin saldo no se busca

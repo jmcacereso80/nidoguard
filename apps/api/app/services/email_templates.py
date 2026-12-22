@@ -343,7 +343,8 @@ def comprobante(c: dict) -> Page:
 # ------------------------------------------------------------------ planes y creditos
 # Estos correos solo dicen lo que la persona compro o recibio. Nunca costos de llamadas, de mensajes ni de nada interno.
 def _creditos(n) -> str:
-    n = int(n or 0)
+    n = float(n or 0)
+    n = int(n) if n == int(n) else n  # medios creditos: 2.5
     return f"{n} crédito" if n == 1 else f"{n} créditos"
 
 

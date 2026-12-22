@@ -75,9 +75,9 @@ def test_encargo_ciclo_completo(pc, db, monkeypatch):
     assert ics.status_code == 200 and "BEGIN:VEVENT" in ics.text and "holaporfa.app" in ics.text and "nidoguard" not in ics.text.lower()
 
 
-def test_encargo_sin_ok_queda_borrador_y_busca_cuesta_credito(pc):
+def test_encargo_sin_ok_queda_borrador_y_busca_no_cobra_todavia(pc):
     r = pc.post("/encargos", json={"tipo": "servicio", "que": "Destapar el fregadero", "modo": "busca"})
-    assert r.json()["estado"] == "borrador" and r.json()["creditos"] == 1
+    assert r.json()["estado"] == "borrador" and r.json()["creditos"] == 0  # la busqueda (0.5) se cobra al encontrar lugares, no al pedirla
     assert pc.post("/encargos", json={"tipo": "servicio", "que": "Algo", "modo": "contacto"}).status_code == 422  # falta a quien
     assert pc.post("/encargos", json={"tipo": "servicio", "que": "Algo", "modo": "numero", "destino_telefono": "12"}).status_code == 422
 
