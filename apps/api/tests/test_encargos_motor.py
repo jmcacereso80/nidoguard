@@ -766,3 +766,8 @@ def test_si_el_lugar_pide_el_telefono_al_apartar_se_da_y_la_persona_lo_sabe(list
     # en la primera vuelta no se da
     e.estado = "preguntando"
     assert "todavía no lo des" in motor._contexto(db, e) and motor._variables(db, e)["telefono_cliente"] == ""
+
+
+def test_el_telefono_dictado_con_palabras_tambien_se_detecta():
+    assert motor._solo_digitos("es cinco cinco, uno dos tres cuatro, cinco seis siete ocho") == "5512345678"
+    assert motor._solo_digitos("55 1234 5678") == "5512345678"

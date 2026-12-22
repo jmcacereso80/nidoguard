@@ -61,12 +61,20 @@ def _telefono_cliente(db: Session, e: Encargo) -> str | None:
     return (u.phone_e164 or None) if u else None
 
 
+_DIGITOS = {"cero": "0", "uno": "1", "una": "1", "dos": "2", "tres": "3", "cuatro": "4", "cinco": "5", "seis": "6", "siete": "7", "ocho": "8", "nueve": "9"}
+
+
+def _solo_digitos(texto: str) -> str:
+    """Los digitos de lo dicho, tanto escritos (55 1234) como dictados con palabras (cinco cinco uno dos)."""
+    return "".join(_DIGITOS.get(w, w if w.isdigit() else "") for w in re.findall(r"[a-záéíóúñ]+|\d+", (texto or "").lower()))
+
+
 def _marcar_telefono(db: Session, e: Encargo, texto: str) -> bool:
     """Si en lo que se dijo al negocio va el telefono de la persona, queda marcado y se le avisa (la reservacion ya es suya)."""
     tel = _telefono_cliente(db, e)
     if not tel or not e.vueltas or e.estado != "confirmando":
         return False
-    if re.sub(r"\D", "", tel)[-10:] not in re.sub(r"\D", "", texto or ""):
+    if re.sub(r"\D", "", tel)[-10:] not in _solo_digitos(texto):
         return False
     ultima = dict(e.vueltas[-1])
     if ultima.get("telefono_compartido"):
