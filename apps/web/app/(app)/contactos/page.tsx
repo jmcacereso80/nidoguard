@@ -3,10 +3,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Error as Aviso, Etiqueta, Pantalla, Pildora, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
+import { BuscarNumero, Canal, Obligatorio, TipoDeNumero } from "@/components/porfa/Numero";
 import { ApiError, useApi } from "@/lib/api";
 import { CATALOGO_BASE, CATEGORIAS, Categoria, Contacto, Contactos } from "@/lib/porfa";
 
-type Borrador = { id?: string;  categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: "whatsapp" | "llamada"; con_quien: string; notas: string };
+type Borrador = { id?: string;  categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: Canal | null; con_quien: string; notas: string };
 
 export default function ContactosPantalla() {
   const api = useApi();
@@ -20,7 +21,7 @@ export default function ContactosPantalla() {
   const [confirmar, setConfirmar] = useState(false);
   const guardar = useMutation({
     // Con id se edita el contacto que ya existe; sin id se crea uno nuevo.
-    mutationFn: ({ id, ...x }: Borrador) => id
+    mutationFn: ({ id, ...x }: Borrador) => !x.canal ? Promise.reject(new ApiError(422, "Dime si es WhatsApp o teléfono normal.")) : id
       ? api<Contacto>(`/contactos/${id}`, { method: "PATCH", body: JSON.stringify({ ...x, con_quien: x.con_quien.trim(), notas: x.notas.trim() }) })
       : api<Contacto>("/contactos", { method: "POST", body: JSON.stringify({ ...x, con_quien: x.con_quien || null, notas: x.notas || null }) }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["contactos"] }); setB(null); setOtro(false); setError(null); },
@@ -29,22 +30,25 @@ export default function ContactosPantalla() {
   const quitar = useMutation({ mutationFn: (id: string) => api(`/contactos/${id}`, { method: "DELETE" }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["contactos"] }); setVerId(null); setConfirmar(false); },
     onError: (x) => setError(x instanceof ApiError ? x.message : "No pude eliminarlo.") });
-  const nuevo = (categoria: Categoria, tipo: string, esOtro = false) => { setB({ categoria, tipo, nombre: "", pais: "MX", telefono: "", canal: "whatsapp", con_quien: "", notas: "" }); setOtro(esOtro); setError(null); };
+  const nuevo = (categoria: Categoria, tipo: string, esOtro = false) => { setB({ categoria, tipo, nombre: "", pais: "MX", telefono: "", canal: null, con_quien: "", notas: "" }); setOtro(esOtro); setError(null); };
 
+  const todosTel = new Map((q.data?.contactos ?? []).map((x) => [x.id, x.telefono]));
+  const faltaB = b ? [!b.tipo.trim() && "el tipo", !b.nombre.trim() && "el nombre", b.telefono.replace(/\D/g, "").length < 10 && "el teléfono (10 dígitos)", !b.canal && "si es WhatsApp o teléfono normal"].filter(Boolean) as string[] : [];
   if (b) return (
     <Pantalla titulo={b.id ? "Editar contacto" : otro ? "Otro contacto" : `Agrega tu ${b.tipo.toLowerCase()}`} atras={() => { setB(null); setOtro(false); setError(null); }}>
       <p className="-mt-2 text-[15px] text-[#4A5B73]">{b.id ? "Cambia lo que quieras y guarda." : "Cuando me pidas algo, le escribo primero aquí."}</p>
       {(otro || b.id) && <><Etiqueta>Tipo</Etiqueta><input aria-label="Tipo" className={campo} placeholder="Ej. Abogado" value={b.tipo} onChange={(e) => setB({ ...b, tipo: e.target.value })} />
         <Etiqueta>¿En cuál va?</Etiqueta><div className="flex flex-wrap gap-2">{CATEGORIAS.map((c) => <Pildora key={c.id} activa={b.categoria === c.id} onClick={() => setB({ ...b, categoria: c.id })}>{c.nombre}</Pildora>)}</div></>}
-      <Etiqueta>Nombre</Etiqueta><input aria-label="Nombre" className={campo} value={b.nombre} onChange={(e) => setB({ ...b, nombre: e.target.value })} />
+      <Etiqueta>Nombre<Obligatorio /></Etiqueta><input aria-label="Nombre" className={campo} value={b.nombre} onChange={(e) => setB({ ...b, nombre: e.target.value })} />
       <Etiqueta>País</Etiqueta><div className="flex gap-2"><Pildora activa={b.pais === "MX"} onClick={() => setB({ ...b, pais: "MX" })}>México +52</Pildora><Pildora activa={b.pais === "CO"} onClick={() => setB({ ...b, pais: "CO" })}>Colombia +57</Pildora></div>
-      <Etiqueta>WhatsApp o teléfono</Etiqueta><input aria-label="Teléfono" inputMode="tel" className={campo} placeholder="10 dígitos" value={b.telefono} onChange={(e) => setB({ ...b, telefono: e.target.value })} />
-      <Etiqueta>¿Cómo le escribo?</Etiqueta><div className="flex gap-2"><Pildora activa={b.canal === "whatsapp"} onClick={() => setB({ ...b, canal: "whatsapp" })}>WhatsApp</Pildora><Pildora activa={b.canal === "llamada"} onClick={() => setB({ ...b, canal: "llamada" })}>Llamada</Pildora></div>
+      <Etiqueta>Teléfono (10 dígitos)<Obligatorio /></Etiqueta><input aria-label="Teléfono" inputMode="tel" className={campo} placeholder="Ej. 55 1234 5678" value={b.telefono} onChange={(e) => setB({ ...b, telefono: e.target.value })} />
+      <TipoDeNumero telefono={b.telefono} pais={b.pais} canal={b.canal} guardado={b.id ? todosTel.get(b.id) : undefined} onCanal={(c) => setB((x) => (x ? { ...x, canal: c } : x))} />
+      {!b.id && <BuscarNumero nombre={b.nombre} onElegir={(l) => setB((x) => (x ? { ...x, nombre: x.nombre.trim() || l.nombre, telefono: l.telefono.replace(/\D/g, "").slice(-10), pais: "MX", canal: l.canal ?? x.canal } : x))} />}
       <Etiqueta>¿Con quién pides? (opcional)</Etiqueta><input aria-label="Con quién" className={campo} placeholder="Ej. con María" value={b.con_quien} onChange={(e) => setB({ ...b, con_quien: e.target.value })} />
       <Etiqueta>Notas para Porfa (opcional)</Etiqueta><textarea aria-label="Notas" rows={2} className={`${campo} h-auto py-3`} placeholder="Ej. siempre gelish, en la tarde" value={b.notas} onChange={(e) => setB({ ...b, notas: e.target.value })} />
       <p className="mt-4 rounded-2xl bg-[#E6EEFF] p-3 text-[14px]">Así me presento: “Hola, le escribo de parte de tu nombre.” Siempre digo que voy de tu parte.</p>
       <Aviso texto={error} />
-      <div className="mt-auto flex flex-col gap-2 pt-6"><button className={boton} disabled={!b.nombre.trim() || !b.tipo.trim() || guardar.isPending} onClick={() => guardar.mutate(b)}>Guardar</button><button className="h-11 text-[15px] font-bold text-[#4A5B73]" onClick={() => { setB(null); setOtro(false); setError(null); }}>Cancelar</button></div>
+      <div className="mt-auto flex flex-col gap-2 pt-6">{faltaB.length > 0 && <p role="status" className="text-center text-[14px] font-semibold text-[#4A5B73]">Falta: {faltaB.join(", ")}.</p>}<button className={boton} disabled={faltaB.length > 0 || guardar.isPending} onClick={() => guardar.mutate(b)}>Guardar</button><button className="h-11 text-[15px] font-bold text-[#4A5B73]" onClick={() => { setB(null); setOtro(false); setError(null); }}>Cancelar</button></div>
     </Pantalla>
   );
 
@@ -56,7 +60,7 @@ export default function ContactosPantalla() {
       <p className="-mt-2 text-[15px] text-[#4A5B73]">{ver.tipo} · {CATEGORIAS.find((c) => c.id === ver.categoria)?.nombre}</p>
       <div className={`${tarjeta} mt-4 divide-y divide-[#12263F]/8`}>
         {([["Nombre", ver.nombre], ["Tipo", ver.tipo], ["Categoría", CATEGORIAS.find((c) => c.id === ver.categoria)?.nombre ?? ""], ["Teléfono", lada(ver)], ["País", ver.pais === "CO" ? "Colombia" : "México"],
-          ["Cómo le escribo", ver.canal === "llamada" ? "Llamada" : "WhatsApp"], ["Con quién pides", ver.con_quien ?? "—"], ["Notas", ver.notas ?? "—"]] as const).map(([k, v]) => (
+          ["Tipo de número", ver.canal === "llamada" ? "Teléfono normal (se le llama)" : "WhatsApp"], ["Con quién pides", ver.con_quien ?? "—"], ["Notas", ver.notas ?? "—"]] as const).map(([k, v]) => (
           <div key={k} className="px-4 py-3"><p className="text-[13px] text-[#4A5B73]">{k}</p><p className="mt-0.5 whitespace-pre-line break-words text-[17px] font-bold">{v}</p></div>
         ))}
       </div>

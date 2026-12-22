@@ -25,7 +25,7 @@ export default function Saldo() {
         {s.balance.vence_primero && s.balance.total > 0 && <p className="mt-1 text-[12.5px] text-muted">Los primeros vencen el {fechaCorta(s.balance.vence_primero)}.</p>}
         <Link href="/saldo/recargar" className="btn mt-4 flex min-h-12 items-center justify-center rounded-full px-5 text-[15px] font-extrabold">Recargar créditos</Link>
         {s.balance.total === 0 && s.balance.regalo === 0 && (
-          <button onClick={() => regalo.mutate()} disabled={regalo.isPending} className="mt-2.5 min-h-11 w-full rounded-full text-[14px] font-extrabold text-[#12263F]">Reclamar mi cotización de regalo</button>
+          <button onClick={() => regalo.mutate()} disabled={regalo.isPending} className="mt-2.5 min-h-11 w-full rounded-full text-[14px] font-extrabold text-[#12263F]">Reclamar mi crédito de regalo (2 citas por WhatsApp)</button>
         )}
         <ErrorNote text={err?.message ?? null} />
       </section>
@@ -55,7 +55,7 @@ export default function Saldo() {
       </section>
 
       <Label>Movimientos</Label>
-      {s.movements.length === 0 ? <Note>Aquí verás tus recargas y cotizaciones.</Note> : (
+      {s.movements.length === 0 ? <Note>Aquí verás tus recargas y lo que gastas.</Note> : (
         <ul className="g divide-y divide-[rgba(18,38,63,.08)] rounded-[26px]">
           {s.movements.map((m, i) => (
             <li key={i} className="flex items-center gap-3 px-4 py-3">

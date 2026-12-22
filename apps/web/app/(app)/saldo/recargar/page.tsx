@@ -18,7 +18,7 @@ export default function Recargar() {
   const precio = q.data?.credit_price ?? 35;
   const grupos = q.data?.credit_bundles ?? null;
   return (
-    <Shell title="Recargar créditos" subtitle="1 crédito, 1 cotización; 2 créditos, hasta 3; 3 créditos, hasta 5" back="/saldo" nav="inicio">
+    <Shell title="Recargar créditos" subtitle="Un encargo por WhatsApp cuesta medio crédito; por llamada, 1 crédito" back="/saldo" nav="inicio">
       <section className="gs rounded-[30px] p-[18px]">
         <p className="text-[13px] font-bold text-muted">¿Cuántos créditos?</p>
         <div className="mt-2 flex items-center justify-between">

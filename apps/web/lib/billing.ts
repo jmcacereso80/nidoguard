@@ -17,7 +17,11 @@ export const CREDIT_MIN = 3;
 export const CREDIT_MAX = 50;
 const mxn = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 export const pesos = (n: number) => mxn.format(n);
-export const creditos = (n: number) => `${n} ${Math.abs(n) === 1 ? "crédito" : "créditos"}`;
+/** Créditos para mostrar: enteros o con medio (0.5, 1.5, 2.5). */
+export const creditos = (n: number) => (n === 0.5 ? "medio crédito" : `${Number.isInteger(n) ? n : n.toFixed(1)} ${Math.abs(n) === 1 ? "crédito" : "créditos"}`);
+/** Lo que cuesta, en créditos: medio crédito un encargo por WhatsApp o buscar un número; un crédito un encargo por llamada. */
+export const COSTO_WHATSAPP = 0.5, COSTO_BUSQUEDA = 0.5, COSTO_LLAMADA = 1;
+export const costoEncargo = (canal: "whatsapp" | "llamada" | null | undefined) => (canal === "llamada" ? COSTO_LLAMADA : COSTO_WHATSAPP);
 /** Lo que cuesta una recarga. Free tiene precio por grupo (3 = $98, 2 = $69) y lo que sobre a precio unitario; Plus y Concierge, por unidad. */
 export function total(cantidad: number, precio: number, bundles?: Record<string, number> | null) {
   let resto = cantidad, suma = 0;

@@ -5,12 +5,15 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Error as Aviso, Etiqueta, Opcion, Pantalla, Pildora, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
+import { BuscarNumero, Canal, Obligatorio, TipoDeNumero } from "@/components/porfa/Numero";
 import { ApiError, Me, useApi } from "@/lib/api";
+import { COSTO_BUSQUEDA, costoEncargo, creditos } from "@/lib/billing";
 import { CATALOGO_BASE, CATEGORIAS, CUANDO, Categoria, Contacto, Contactos, Encargo, Familiar, Preferencias, TIPOS, Tipo } from "@/lib/porfa";
 
-type Otra = { categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: "whatsapp" | "llamada"; con_quien: string; notas: string };
+type Otra = { categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: Canal | null; con_quien: string; notas: string };
 
-type Destino = { modo: "contacto" | "busca" | "numero"; contactoId?: string; nombre?: string; telefono?: string };
+// "numero": la persona da el numero. Siempre dice si es WhatsApp o telefono normal y en que categoria se guarda en sus contactos (si le pone nombre).
+type Destino = { modo: "contacto" | "busca" | "numero"; contactoId?: string; nombre?: string; telefono?: string; canal?: Canal | null; guardar?: boolean; categoria?: Categoria };
 
 function Pedir() {
   const { tipo: t } = useParams<{ tipo: string }>();
@@ -34,6 +37,7 @@ function Pedir() {
   const [cuando, setCuando] = useState("Lo antes posible");
   const [direccion, setDireccion] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sinSaldo, setSinSaldo] = useState(false);
   const [otra, setOtra] = useState<Otra | null>(null);
   useEffect(() => { if (prefs.data) setRapido(prefs.data.forma_pedir === "rapido"); }, [prefs.data]);
 
@@ -45,13 +49,16 @@ function Pedir() {
   const contacto = (contactos.data?.contactos ?? []).find((c) => c.id === destino?.contactoId);
   const lista = contacto && !delTipo.some((c) => c.id === contacto.id) ? [...delTipo, contacto] : delTipo;  // un contacto nuevo de otra categoria tambien se ve
   const lineaDestino = !destino ? "Escoge a quién le escribo" : destino.modo === "busca" ? "Porfa va a buscar y te enseña 3 opciones antes de contactar a nadie" :
-    destino.modo === "numero" ? `Porfa le va a escribir a: ${destino.nombre || "ese número"} por WhatsApp` : `Porfa le va a escribir a: ${contacto?.nombre} por ${contacto?.canal === "llamada" ? "llamada" : "WhatsApp"}`;
+    destino.modo === "numero" ? `Porfa le va a ${destino.canal === "llamada" ? "llamar" : "escribir"} a: ${destino.nombre || "ese número"}` : `Porfa le va a escribir a: ${contacto?.nombre} por ${contacto?.canal === "llamada" ? "llamada" : "WhatsApp"}`;
   const familiar = (familia.data ?? []).find((f) => f.id === para);
   const conPara = def.id === "cita" || def.id === "servicio";
   const pasos = ["que", "quien", "cuando"];  // 3 pasos como en el lienzo; "¿Para quién?" va dentro del primero
   const actual = pasos[paso];
   const listoQue = que.trim().length >= 2 || !!subtipo;
-  const puede = actual === "que" ? listoQue : actual === "quien" ? !!destino && (destino.modo !== "numero" || (destino.telefono ?? "").replace(/\D/g, "").length >= 10) : true;
+  const faltaNumero = destino?.modo === "numero" ? [(destino.telefono ?? "").replace(/\D/g, "").length < 10 && "el teléfono (10 dígitos)", !destino.canal && "si es WhatsApp o teléfono normal", destino.guardar && !(destino.nombre ?? "").trim() && "el nombre para guardarlo"].filter(Boolean) as string[] : [];
+  const puede = actual === "que" ? listoQue : actual === "quien" ? !!destino && faltaNumero.length === 0 : true;
+  const canalDestino: Canal | null = destino?.modo === "contacto" ? (contacto?.canal ?? null) : destino?.modo === "numero" ? (destino.canal ?? null) : null;
+  const costo = destino?.modo === "busca" ? COSTO_BUSQUEDA : costoEncargo(canalDestino);
 
   const guardarOtra = useMutation({
     mutationFn: (x: Otra) => api<Contacto>("/contactos", { method: "POST", body: JSON.stringify({ ...x, con_quien: x.con_quien || null, notas: x.notas || null }) }),
@@ -62,12 +69,21 @@ function Pedir() {
   async function cambiarForma(r: boolean) { setRapido(r); setRevisar(false); api("/preferencias", { method: "PUT", body: JSON.stringify({ forma_pedir: r ? "rapido" : "paso" }) }).then(() => qc.invalidateQueries({ queryKey: ["prefs"] })).catch(() => {}); }
 
   const crear = useMutation({
-    mutationFn: (v: { modo: "porfa" | "yo" }) => api<Encargo>("/encargos", { method: "POST", body: JSON.stringify({
-      tipo: def.id as Tipo, subtipo, que: (que.trim() || subtipo || def.nombre), familiar_id: para, cuando_texto: cuando,
-      property_id: direccion ?? undefined, autorizo: true,
-      modo: v.modo === "yo" ? "yo" : destino!.modo, contacto_id: destino?.contactoId, destino_nombre: destino?.nombre, destino_telefono: destino?.telefono }) }),
+    mutationFn: async (v: { modo: "porfa" | "yo" }) => {
+      let d = destino!;
+      // Un numero con nombre se guarda en la categoria que escogio la persona y el encargo sale con ese contacto.
+      if (v.modo === "porfa" && d.modo === "numero" && d.guardar && (d.nombre ?? "").trim()) {
+        const c = await api<Contacto>("/contactos", { method: "POST", body: JSON.stringify({ categoria: d.categoria ?? def.categoria, tipo: subtipo ?? def.nombre, nombre: d.nombre!.trim(), pais: "MX", telefono: d.telefono, canal: d.canal }) });
+        qc.invalidateQueries({ queryKey: ["contactos"] });
+        d = { modo: "contacto", contactoId: c.id };
+      }
+      return api<Encargo>("/encargos", { method: "POST", body: JSON.stringify({
+        tipo: def.id as Tipo, subtipo, que: (que.trim() || subtipo || def.nombre), familiar_id: para, cuando_texto: cuando,
+        property_id: direccion ?? undefined, autorizo: true,
+        modo: v.modo === "yo" ? "yo" : d.modo, contacto_id: d.contactoId, destino_nombre: d.nombre, destino_telefono: d.telefono, destino_canal: d.canal ?? undefined }) });
+    },
     onSuccess: (e) => { qc.invalidateQueries({ queryKey: ["hoy"] }); router.replace(`/encargo/${e.id}`); },
-    onError: (x) => setError(x instanceof ApiError ? x.message : "No pude crear el encargo. Inténtalo de nuevo."),
+    onError: (x) => { setSinSaldo(x instanceof ApiError && x.status === 402); setError(x instanceof ApiError ? x.message : "No pude crear el encargo. Inténtalo de nuevo."); },
   });
 
   const fila = (k: string, v: string, ir: () => void) => (
@@ -81,7 +97,7 @@ function Pedir() {
       <Etiqueta>{def.titulo}</Etiqueta>
       <div className="flex flex-wrap gap-2">{tipos.map((x) => <Pildora key={x} activa={subtipo === x} onClick={() => { setSubtipo(subtipo === x ? null : x); setDestino(null); }}>{x}</Pildora>)}
         {subtipo && !tipos.includes(subtipo) && <Pildora activa onClick={() => { setSubtipo(null); setDestino(null); }}>{subtipo}</Pildora>}
-        <Pildora activa={false} onClick={() => { setError(null); setOtra({ categoria: def.categoria, tipo: "", nombre: "", pais: "MX", telefono: "", canal: "whatsapp", con_quien: "", notas: "" }); }}>Otra</Pildora></div>
+        <Pildora activa={false} onClick={() => { setError(null); setOtra({ categoria: def.categoria, tipo: "", nombre: "", pais: "MX", telefono: "", canal: null, con_quien: "", notas: "" }); }}>Otra</Pildora></div>
       <Etiqueta>{def.pregunta}</Etiqueta>
       <textarea value={que} onChange={(e) => setQue(e.target.value)} rows={3} maxLength={500} placeholder={def.placeholder} className={`${campo} h-auto py-3`} />
     </>
@@ -98,14 +114,24 @@ function Pedir() {
     <>
       <Etiqueta>¿A quién le escribo?</Etiqueta>
       <div className="flex flex-col gap-2">
-        {lista.map((c) => <Opcion key={c.id} activo={destino?.contactoId === c.id} onClick={() => setDestino({ modo: "contacto", contactoId: c.id })} sub={`${c.tipo} · ${c.canal === "llamada" ? "Llamada" : "WhatsApp"}`}>{c.nombre}</Opcion>)}
-        <Opcion activo={destino?.modo === "busca"} onClick={() => setDestino({ modo: "busca" })} sub="Te enseño 3 opciones antes de contactar a nadie. Cuesta 1 crédito.">Que Porfa busque</Opcion>
-        <Opcion activo={destino?.modo === "numero"} onClick={() => setDestino({ modo: "numero", nombre: "", telefono: "" })} sub="Tú me das el número">Yo te doy el número</Opcion>
+        {lista.map((c) => <Opcion key={c.id} activo={destino?.contactoId === c.id} onClick={() => setDestino({ modo: "contacto", contactoId: c.id })} sub={`${c.tipo} · ${c.canal === "llamada" ? "Teléfono normal" : "WhatsApp"}`}>{c.nombre}</Opcion>)}
+        <Opcion activo={destino?.modo === "busca"} onClick={() => setDestino({ modo: "busca" })} sub={`Te enseño 3 opciones antes de contactar a nadie. Buscar cuesta ${creditos(COSTO_BUSQUEDA)} y solo se cobra si encuentro.`}>Que Porfa busque</Opcion>
+        <Opcion activo={destino?.modo === "numero"} onClick={() => setDestino({ modo: "numero", nombre: "", telefono: "", canal: null, guardar: true, categoria: def.categoria })} sub="Tú me das el número (o lo busco por ti)">Yo te doy el número</Opcion>
       </div>
       {destino?.modo === "numero" && (
-        <div className="mt-3 flex flex-col gap-2">
-          <input aria-label="Nombre del lugar" className={campo} placeholder="Nombre (opcional)" value={destino.nombre ?? ""} onChange={(e) => setDestino({ ...destino, nombre: e.target.value })} />
-          <input aria-label="WhatsApp o teléfono" inputMode="tel" className={campo} placeholder="WhatsApp o teléfono (10 dígitos)" value={destino.telefono ?? ""} onChange={(e) => setDestino({ ...destino, telefono: e.target.value })} />
+        <div className="mt-3 flex flex-col gap-1">
+          <Etiqueta>Nombre del lugar{destino.guardar ? <Obligatorio /> : <Obligatorio si={false} />}</Etiqueta>
+          <input aria-label="Nombre del lugar" className={campo} placeholder="Ej. Maximo Bistrot" value={destino.nombre ?? ""} onChange={(e) => setDestino({ ...destino, nombre: e.target.value })} />
+          <Etiqueta>Teléfono (10 dígitos)<Obligatorio /></Etiqueta>
+          <input aria-label="Teléfono" inputMode="tel" className={campo} placeholder="Ej. 55 1234 5678" value={destino.telefono ?? ""} onChange={(e) => setDestino({ ...destino, telefono: e.target.value })} />
+          <TipoDeNumero telefono={destino.telefono ?? ""} canal={destino.canal ?? null} onCanal={(c) => setDestino((x) => (x && x.modo === "numero" ? { ...x, canal: c } : x))} />
+          <BuscarNumero nombre={destino.nombre ?? ""} onElegir={(l) => setDestino((x) => (x && x.modo === "numero" ? { ...x, nombre: l.nombre, telefono: l.telefono.replace(/\D/g, "").slice(-10), canal: l.canal ?? x.canal } : x))} />
+          <div className={`${tarjeta} mt-4 p-4`}>
+            <p className="text-[16px] font-bold">¿Lo guardo en tus contactos?</p>
+            <div className="mt-2 flex gap-2"><Pildora activa={!!destino.guardar} onClick={() => setDestino({ ...destino, guardar: true })}>Sí, guardarlo</Pildora><Pildora activa={!destino.guardar} onClick={() => setDestino({ ...destino, guardar: false })}>Solo esta vez</Pildora></div>
+            {destino.guardar && <><Etiqueta>¿En cuál categoría?<Obligatorio /></Etiqueta><div className="flex flex-wrap gap-2">{CATEGORIAS.map((c) => <Pildora key={c.id} activa={(destino.categoria ?? def.categoria) === c.id} onClick={() => setDestino({ ...destino, categoria: c.id })}>{c.nombre}</Pildora>)}</div></>}
+          </div>
+          {faltaNumero.length > 0 && <p role="status" className="mt-3 text-[14px] font-semibold text-[#4A5B73]">Falta: {faltaNumero.join(", ")}.</p>}
         </div>
       )}
       <p className="mt-4 text-[14px] font-semibold text-[#4A5B73]">{lineaDestino}</p>
@@ -134,15 +160,17 @@ function Pedir() {
       <Etiqueta>¿Qué tipo es?</Etiqueta><input aria-label="Tipo" className={campo} placeholder="Ej. Abogado, Nutrióloga…" value={otra.tipo} onChange={(e) => setOtra({ ...otra, tipo: e.target.value })} />
       <Etiqueta>¿En cuál de estas va?</Etiqueta>
       <div className="flex flex-wrap gap-2">{CATEGORIAS.map((c) => <Pildora key={c.id} activa={otra.categoria === c.id} onClick={() => setOtra({ ...otra, categoria: c.id })}>{c.nombre}</Pildora>)}</div>
-      <Etiqueta>Nombre</Etiqueta><input aria-label="Nombre" className={campo} value={otra.nombre} onChange={(e) => setOtra({ ...otra, nombre: e.target.value })} />
+      <Etiqueta>Nombre<Obligatorio /></Etiqueta><input aria-label="Nombre" className={campo} value={otra.nombre} onChange={(e) => setOtra({ ...otra, nombre: e.target.value })} />
       <Etiqueta>País</Etiqueta><div className="flex gap-2"><Pildora activa={otra.pais === "MX"} onClick={() => setOtra({ ...otra, pais: "MX" })}>México +52</Pildora><Pildora activa={otra.pais === "CO"} onClick={() => setOtra({ ...otra, pais: "CO" })}>Colombia +57</Pildora></div>
-      <Etiqueta>WhatsApp o teléfono</Etiqueta><input aria-label="Teléfono" inputMode="tel" className={campo} placeholder="10 dígitos" value={otra.telefono} onChange={(e) => setOtra({ ...otra, telefono: e.target.value })} />
-      <Etiqueta>¿Cómo le escribo?</Etiqueta><div className="flex gap-2"><Pildora activa={otra.canal === "whatsapp"} onClick={() => setOtra({ ...otra, canal: "whatsapp" })}>WhatsApp</Pildora><Pildora activa={otra.canal === "llamada"} onClick={() => setOtra({ ...otra, canal: "llamada" })}>Llamada</Pildora></div>
+      <Etiqueta>Teléfono (10 dígitos)<Obligatorio /></Etiqueta><input aria-label="Teléfono" inputMode="tel" className={campo} placeholder="Ej. 55 1234 5678" value={otra.telefono} onChange={(e) => setOtra({ ...otra, telefono: e.target.value })} />
+      <TipoDeNumero telefono={otra.telefono} pais={otra.pais} canal={otra.canal} onCanal={(c) => setOtra((x) => (x ? { ...x, canal: c } : x))} />
+      <BuscarNumero nombre={otra.nombre} onElegir={(l) => setOtra((x) => (x ? { ...x, nombre: x.nombre.trim() || l.nombre, telefono: l.telefono.replace(/\D/g, "").slice(-10), pais: "MX", canal: l.canal ?? x.canal } : x))} />
       <Etiqueta>¿Con quién pides? (opcional)</Etiqueta><input aria-label="Con quién" className={campo} value={otra.con_quien} onChange={(e) => setOtra({ ...otra, con_quien: e.target.value })} />
       <Etiqueta>Notas para Porfa (opcional)</Etiqueta><textarea aria-label="Notas" rows={2} className={`${campo} h-auto py-3`} value={otra.notas} onChange={(e) => setOtra({ ...otra, notas: e.target.value })} />
       <Aviso texto={error} />
       <div className="mt-auto flex flex-col gap-2 pt-6">
-        <button className={boton} disabled={!otra.tipo.trim() || !otra.nombre.trim() || otra.telefono.replace(/\D/g, "").length < 10 || guardarOtra.isPending} onClick={() => guardarOtra.mutate(otra)}>Guardar y seguir</button>
+        {(!otra.tipo.trim() || !otra.nombre.trim() || otra.telefono.replace(/\D/g, "").length < 10 || !otra.canal) && <p role="status" className="text-center text-[14px] font-semibold text-[#4A5B73]">Falta: {[!otra.tipo.trim() && "el tipo", !otra.nombre.trim() && "el nombre", otra.telefono.replace(/\D/g, "").length < 10 && "el teléfono (10 dígitos)", !otra.canal && "si es WhatsApp o teléfono normal"].filter(Boolean).join(", ")}.</p>}
+        <button className={boton} disabled={!otra.tipo.trim() || !otra.nombre.trim() || otra.telefono.replace(/\D/g, "").length < 10 || !otra.canal || guardarOtra.isPending} onClick={() => guardarOtra.mutate(otra)}>Guardar y seguir</button>
         <button className="h-11 text-[15px] font-bold text-[#4A5B73]" onClick={() => setOtra(null)}>Cancelar</button>
       </div>
     </Pantalla>
@@ -158,10 +186,11 @@ function Pedir() {
         {fila("Con", destino?.modo === "busca" ? "Que Porfa busque" : (contacto?.nombre ?? destino?.nombre ?? "Ese número"), () => { setRevisar(false); setPaso(pasos.indexOf("quien")); })}
         {fila("Cuándo", cuando, () => { setRevisar(false); setPaso(pasos.length - 1); })}
         {me.data?.home?.properties.find((p) => p.id === direccion) && fila("Desde", me.data.home.properties.find((p) => p.id === direccion)!.name, () => { setRevisar(false); setPaso(pasos.length - 1); })}
-        {destino?.modo === "busca" && fila("Buscar te cuesta", "1 crédito", () => {})}
+        {fila(destino?.modo === "busca" ? "Buscar te cuesta" : "Te cuesta", creditos(costo), () => {})}
       </div>
-      <p className="mt-3 text-[14px] font-semibold text-[#4A5B73]">No aparto ni se paga nada sin tu OK.</p>
+      <p className="mt-3 text-[14px] font-semibold text-[#4A5B73]">No aparto ni se paga nada sin tu OK. {destino?.modo === "busca" ? "La búsqueda solo se cobra si encuentro lugares." : "Si no logro hablar con ese lugar, te devuelvo el crédito."}</p>
       <Aviso texto={error} />
+      {sinSaldo && <Link href="/saldo/recargar" className="inline-flex h-11 items-center text-[15px] font-bold text-[#2B4BF2]">Recargar créditos</Link>}
       <div className="mt-auto flex flex-col gap-3 pt-6">
         <button className={boton} disabled={crear.isPending} onClick={() => { setError(null); crear.mutate({ modo: "porfa" }); }}>Sí, encárgate tú</button>
         {destino?.modo !== "busca" && <button className={botonSuave} disabled={crear.isPending} onClick={() => { setError(null); crear.mutate({ modo: "yo" }); }}>Mejor yo lo mando</button>}
