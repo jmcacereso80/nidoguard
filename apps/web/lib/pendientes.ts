@@ -3,6 +3,9 @@ import type { Encargo } from "./porfa.ts";
 export type Grupos = { ok: Encargo[]; esto: Encargo[]; agendado: Encargo[]; listos: Encargo[] };
 export type Item = { k: "ok" | "esto" | "fecha"; e: Encargo };
 
+/** Porfa le preguntó algo al lugar y ahora necesita un dato de la persona: eso le toca a ella, como un OK. */
+export const pideDato = (e: Encargo) => (e.estado === "preguntando" || e.estado === "confirmando") && !!e.dato_pendiente;
+
 const inicioDelDia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 /** Reparte los encargos por lo que le toca a la persona: tu OK, lo que Porfa hace, lo agendado y lo que ya quedó esta semana. */
@@ -12,8 +15,8 @@ export function agrupar(encargos: Encargo[], ahora = new Date()): Grupos {
   const listosTodos = encargos.filter((e) => e.estado === "listo");
   const agendado = listosTodos.filter((e) => e.inicio && new Date(e.inicio).getTime() >= hoy).sort((a, b) => new Date(a.inicio!).getTime() - new Date(b.inicio!).getTime());
   return {
-    ok: encargos.filter((e) => e.estado === "respuesta"),
-    esto: encargos.filter((e) => e.estado === "preguntando" || e.estado === "confirmando"),
+    ok: encargos.filter((e) => e.estado === "respuesta" || pideDato(e)),
+    esto: encargos.filter((e) => (e.estado === "preguntando" || e.estado === "confirmando") && !pideDato(e)),
     agendado,
     listos: listosTodos.filter((e) => !agendado.includes(e) && new Date(e.creado).getTime() >= haceUnaSemana),
   };

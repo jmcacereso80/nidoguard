@@ -13,7 +13,7 @@ import { Tabs } from "@/components/porfa/Tabs";
 import { FilaPendiente } from "@/components/porfa/FilaPendiente";
 import { Home, Me, useApi } from "@/lib/api";
 import { Clasificacion, Hoy, adivinarTipo } from "@/lib/porfa";
-import { elegirInicio } from "@/lib/pendientes";
+import { elegirInicio, pideDato } from "@/lib/pendientes";
 
 const EJEMPLOS = ["Cita con el veterinario", "Cotizar un plomero", "Reservar una mesa", "Reclamar un cobro"];
 
@@ -49,7 +49,8 @@ export default function Inicio() {
   const fecha = fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1);   // "Lunes, 21 de diciembre" (con "capitalize" salía "De")
   const nombre = (me.data?.user.first_name ?? "").trim();
   const inicial = (me.data?.user.first_name ?? me.data?.user.name ?? "").trim().charAt(0).toUpperCase();
-  const items = elegirInicio(hoy.data?.necesita_ok ?? [], hoy.data?.en_eso ?? [], hoy.data?.agenda ?? []);
+  const enEso = hoy.data?.en_eso ?? [];
+  const items = elegirInicio([...(hoy.data?.necesita_ok ?? []), ...enEso.filter(pideDato)], enEso.filter((e) => !pideDato(e)), hoy.data?.agenda ?? []);
   const sinNada = !hoy.isPending && items.length === 0;
 
   async function pedir(e: React.FormEvent) {

@@ -3,7 +3,7 @@ import { Icon } from "@/components/Icon";
 import { Pulpo } from "@/components/porfa/Pulpo";
 import { Encargo, hora, tipoDe } from "@/lib/porfa";
 import { diaCorto } from "@/lib/calendario";
-import { Item, diaSemanaCorto, poseEsto, textoEsto } from "@/lib/pendientes";
+import { Item, diaSemanaCorto, pideDato, poseEsto, textoEsto } from "@/lib/pendientes";
 
 const flecha = <span className="flex flex-none text-[#4A5B73]"><Icon name="chevron" size={18} /></span>;
 
@@ -12,7 +12,8 @@ export function FilaPendiente({ it, compacta = false }: { it: Item; compacta?: b
   const { e } = it;
   if (it.k === "ok") {
     const v = e.vueltas.at(-1);
-    const sub = v?.horarios.length ? (compacta ? `Escoge uno de ${v.horarios.length} horarios` : `${e.destino_nombre ?? "El lugar"} tiene ${v.horarios.length} horarios`) : (v?.resumen ?? "Ya me contestaron");
+    const dato = pideDato(e);
+    const sub = dato ? (e.dato_pendiente ?? "Necesito un dato tuyo") : v?.horarios.length ? (compacta ? `Escoge uno de ${v.horarios.length} horarios` : `${e.destino_nombre ?? "El lugar"} tiene ${v.horarios.length} horarios`) : (v?.resumen ?? "Ya me contestaron");
     if (compacta) return (
       <Link href={`/encargo/${e.id}`} className="flex items-center gap-3 rounded-[20px] bg-[#FFD3C2] px-3.5 py-3">
         <span aria-hidden="true" className="grid h-12 w-12 flex-none place-items-center rounded-full bg-[#FDFDFF]"><Icon name={tipoDe(e.tipo).icono} size={22} /></span>
@@ -21,13 +22,13 @@ export function FilaPendiente({ it, compacta = false }: { it: Item; compacta?: b
       </Link>
     );
     return (
-      <section aria-label="Necesita tu OK" className="rounded-[24px] bg-[#FFD3C2] px-4 pb-4 pt-3.5">
-        <h3 className="text-[13px] font-bold">Necesita tu OK</h3>
+      <section aria-label={dato ? "Porfa necesita un dato tuyo" : "Necesita tu OK"} className="rounded-[24px] bg-[#FFD3C2] px-4 pb-4 pt-3.5">
+        <h3 className="text-[13px] font-bold">{dato ? "Porfa necesita un dato tuyo" : "Necesita tu OK"}</h3>
         <div className="mt-2 flex items-center gap-3">
           <span aria-hidden="true" className="grid h-[46px] w-[46px] flex-none place-items-center rounded-full bg-[#FDFDFF]"><Icon name={tipoDe(e.tipo).icono} size={22} /></span>
           <div className="min-w-0 flex-1"><p className="truncate font-display text-[20px] font-bold leading-[1.15]">{e.titulo}</p><p className="mt-0.5 text-[14px] leading-[1.3]">{sub}</p></div>
         </div>
-        <Link href={`/encargo/${e.id}`} className="mt-3 flex h-12 w-full items-center justify-center rounded-full bg-[#2B4BF2] text-[16px] font-bold text-[#F5F7FC]">Escoger horario</Link>
+        <Link href={`/encargo/${e.id}`} className="mt-3 flex h-12 w-full items-center justify-center rounded-full bg-[#2B4BF2] text-[16px] font-bold text-[#F5F7FC]">{dato ? "Responder" : "Escoger horario"}</Link>
       </section>
     );
   }

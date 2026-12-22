@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agrupar, diaSemanaCorto, elegirInicio, poseEsto, textoEsto } from "./pendientes.ts";
+import { agrupar, diaSemanaCorto, elegirInicio, pideDato, poseEsto, textoEsto } from "./pendientes.ts";
 import type { Encargo } from "./porfa.ts";
 
 const ahora = new Date(2026, 11, 21, 15, 0);  // lunes 21 dic 2026
@@ -52,4 +52,13 @@ test("textoEsto y poseEsto dicen qué pasa con lo que Porfa atiende", () => {
 test("diaSemanaCorto da tres letras en mayúsculas", () => {
   assert.equal(diaSemanaCorto(new Date(2026, 11, 22, 14, 0).toISOString()), "MAR");
   assert.equal(diaSemanaCorto(new Date(2026, 11, 24, 14, 0).toISOString()), "JUE");
+});
+
+test("si Porfa necesita un dato de la persona, el pendiente le toca a ella (durazno)", () => {
+  const conDato = mk("d1", "preguntando", { dato_pendiente: "¿Qué días te acomodan?" });
+  const espera = mk("w1", "preguntando");
+  assert.ok(pideDato(conDato) && !pideDato(espera) && !pideDato(mk("r1", "respuesta")));
+  const g = agrupar([conDato, espera]);
+  assert.deepEqual(g.ok.map((e) => e.id), ["d1"]);
+  assert.deepEqual(g.esto.map((e) => e.id), ["w1"]);
 });
