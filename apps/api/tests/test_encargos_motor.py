@@ -477,3 +477,50 @@ def test_clasificar_valida_lo_que_contesta_el_modelo(monkeypatch):
     monkeypatch.setattr(get_settings(), "claude_key", "x")
     monkeypatch.setitem(__import__("sys").modules, "anthropic", types.SimpleNamespace(Anthropic=Fake))
     assert cl.clasificar("cenar en el Tiffany Cafe") == {"tipo": "plan", "subtipo": "Restaurantes"}
+
+
+def _busca_lugar(c, db, monkeypatch, fuente, lugar="Tiffany Cafe"):
+    monkeypatch.setattr(motor.numeros, "lugar_pedido", lambda que: {"lugar": lugar, "ciudad": "Ciudad de México"})
+    eid = c.post("/encargos", json={"tipo": "plan", "subtipo": "Restaurantes", "que": "Quiero ver en el Tiffany Cafe de CDMX la siguiente fecha para cenar", "modo": "busca", "autorizo": True}).json()["id"]
+    e = enc(db, eid)
+    e.estado, e.vueltas = "preguntando", []
+    assert motor.avanzar(db, e, None, fuente=fuente) == "busqueda"
+    db.commit()
+    return eid
+
+
+def test_si_nombra_un_lugar_se_busca_ese_lugar_y_no_opciones_parecidas(listo, db, monkeypatch):
+    c, llamadas = listo
+    consultas = []
+    def fuente(q, ciudad):
+        consultas.append(q)
+        return [{"title": "Quattro Gastronomía Italiana", "phone": "55 1000 0001", "address": "Santa Fe", "totalScore": 4.7},
+                {"title": "Tiffany Café Polanco", "phone": "55 1000 0002", "address": "Polanco", "totalScore": 4.5},
+                {"title": "Casa Prime", "phone": "55 1000 0003", "address": "Santa Fe", "totalScore": 4.8}]
+    eid = _busca_lugar(c, db, monkeypatch, fuente)
+    e = enc(db, eid)
+    assert "Tiffany Cafe" in consultas[0]  # se busca por el nombre, no por "Restaurantes"
+    assert e.estado == "preguntando" and e.destino_nombre == "Tiffany Café Polanco" and e.modo == "numero" and e.destino_telefono.endswith("10000002")
+    assert not (c.get(f"/encargos/{eid}").json()["vueltas"])  # sin opciones que escoger
+
+
+def test_si_hay_varias_sucursales_salen_solo_esas_y_si_no_hay_se_dice(listo, db, monkeypatch):
+    c, llamadas = listo
+    dos = lambda q, ciudad: [{"title": "Tiffany Café Polanco", "phone": "55 1000 0002", "address": "Polanco"}, {"title": "Tiffany Café Reforma", "phone": "55 1000 0004", "address": "Reforma"},
+                             {"title": "Casa Prime", "phone": "55 1000 0003", "address": "Santa Fe"}]
+    eid = _busca_lugar(c, db, monkeypatch, dos)
+    v = c.get(f"/encargos/{eid}").json()
+    assert v["estado"] == "respuesta" and [o["nombre"] for o in v["vueltas"][-1]["opciones"]] == ["Tiffany Café Polanco", "Tiffany Café Reforma"]
+    c.post(f"/encargos/{eid}/cancelar")
+    ninguno = lambda q, ciudad: [{"title": "Casa Prime", "phone": "55 1000 0003", "address": "Santa Fe"}]
+    eid = _busca_lugar(c, db, monkeypatch, ninguno)
+    v = c.get(f"/encargos/{eid}").json()
+    assert v["estado"] == "respuesta" and "No encontré el teléfono de Tiffany Cafe" in v["vueltas"][-1]["resumen"] and not v["vueltas"][-1].get("opciones")
+    assert v["creditos"] == 0  # no encontro: no se cobra
+    c.post(f"/encargos/{eid}/cancelar")
+
+
+def test_coincide_ignora_acentos_y_palabras_comunes():
+    from app.services import numeros
+    assert numeros.coincide("Tiffany Café Polanco", "Tiffany Cafe") and numeros.coincide("TIFFANY CAFÉ", "tiffany café")
+    assert not numeros.coincide("Casa Prime Santa Fe", "Tiffany Cafe") and not numeros.coincide("Café Punta del Cielo", "Tiffany Cafe")

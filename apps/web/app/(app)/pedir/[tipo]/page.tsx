@@ -137,7 +137,7 @@ function Pedir() {
       <Etiqueta>¿A quién le escribo?</Etiqueta>
       <div className="flex flex-col gap-2">
         {lista.map((c) => <Opcion key={c.id} activo={destino?.contactoId === c.id} onClick={() => setDestino({ modo: "contacto", contactoId: c.id })} sub={`${c.tipo} · ${c.canal === "llamada" ? "Teléfono normal" : "WhatsApp"}`}>{c.nombre}</Opcion>)}
-        <Opcion activo={destino?.modo === "busca"} onClick={() => setDestino({ modo: "busca" })} sub={`Te enseño 3 opciones antes de contactar a nadie. Buscar cuesta ${creditos(COSTO_BUSQUEDA)} y solo se cobra si encuentro.`}>Que Porfa busque</Opcion>
+        <Opcion activo={destino?.modo === "busca"} onClick={() => setDestino({ modo: "busca" })} sub={`Si nombras el lugar, busco su teléfono; si no, te enseño 3 opciones antes de contactar a nadie. Buscar cuesta ${creditos(COSTO_BUSQUEDA)} y solo se cobra si encuentro.`}>Que Porfa busque</Opcion>
         <Opcion activo={destino?.modo === "numero"} onClick={() => setDestino({ modo: "numero", nombre: "", telefono: "", canal: null, guardar: true, categoria: def.categoria })} sub="Tú me das el número (o lo busco por ti)">Yo te doy el número</Opcion>
       </div>
       {destino?.modo === "numero" && (

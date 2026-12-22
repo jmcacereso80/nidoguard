@@ -358,6 +358,13 @@ def buscar_opciones(db: Session, e: Encargo, fuente=None) -> list[dict]:
     return numeros.lugares(f"{e.subtipo or e.que}", ciudad, fuente=fuente, excluir=vistos)
 
 
+def buscar_lugar(db: Session, e: Encargo, pedido: dict, fuente=None) -> list[dict]:
+    """El telefono del lugar que la persona nombro (no otros parecidos). Si hay varias sucursales con ese nombre, salen solo esas."""
+    prop = db.get(Property, e.property_id) if e.property_id else None
+    ciudad = pedido.get("ciudad") or (prop.city if prop and prop.city else None) or "Ciudad de México"
+    return numeros.lugares(f"{pedido['lugar']} {ciudad}", ciudad, fuente=fuente, n=3, max_resultados=15, filtro=lambda nombre: numeros.coincide(nombre, pedido["lugar"]))
+
+
 def elegir(e: Encargo, indice: int) -> None:
     """La persona escogio una de las opciones: Porfa ya le pregunta a ese lugar."""
     v = (e.vueltas or [{}])[-1]
@@ -370,20 +377,38 @@ def elegir(e: Encargo, indice: int) -> None:
 
 
 def _buscar(db: Session, e: Encargo, fuente=None) -> None:
+    pedido = numeros.lugar_pedido(e.que)  # ¿nombro un lugar en concreto? entonces se busca ESE lugar, no opciones parecidas
     try:
-        ops = buscar_opciones(db, e, fuente)
+        ops = buscar_lugar(db, e, pedido, fuente) if pedido else buscar_opciones(db, e, fuente)
     except Exception:
         log.exception("No se pudo buscar para el encargo %s", e.id)
         ops = []
     if not ops:
-        _dejar_respuesta(db, e, "No encontré lugares con teléfono cerca. Si tienes un número, mándamelo y le pregunto.")
+        if pedido:
+            _dejar_respuesta(db, e, f"No encontré el teléfono de {pedido['lugar']}. Si lo tienes, mándamelo y le pregunto; o puedo buscarte opciones parecidas cerca.")
+        else:
+            _dejar_respuesta(db, e, "No encontré lugares con teléfono cerca. Si tienes un número, mándamelo y le pregunto.")
         return
     org = db.get(Organization, e.organization_id)
     try:
         billing.cobrar_encargo(db, org, e, plans.COSTO_BUSQUEDA, billing.NOTA_BUSQUEDA)  # solo se cobra si encontro algo
     except HTTPException:
         log.warning("Sin saldo para cobrar la busqueda del encargo %s; se deja sin cobrar", e.id)
-    _dejar_respuesta(db, e, f"Encontré {len(ops)} opciones cerca. Escoge a quién le pregunto.", de="porfa")
+    if pedido and len(ops) == 1:  # es el lugar que nombro: no hay nada que escoger, se le pregunta a ese
+        o = ops[0]
+        canal = o.get("canal") or whatsapp.canal_de(o["telefono"])
+        antes = (e.destino_nombre, e.destino_telefono, e.modo, e.destino_canal)
+        e.destino_nombre, e.destino_telefono, e.modo, e.destino_canal = o["nombre"], o["telefono"], "numero", canal
+        try:
+            billing.asegurar_cobro_encargo(db, org, e)  # el cobro del canal (0.5 WhatsApp, 1 llamada), como al escoger una opcion
+            reiniciar(e)
+            return
+        except HTTPException:  # sin saldo para el canal: se le deja escoger y el cobro avisa
+            e.destino_nombre, e.destino_telefono, e.modo, e.destino_canal = antes
+    if pedido:
+        _dejar_respuesta(db, e, (f"Encontré {len(ops)} sucursales de {pedido['lugar']}. ¿A cuál le pregunto?" if len(ops) > 1 else f"Encontré {ops[0]['nombre']}. ¿Le pregunto a este?"), de="porfa")
+    else:
+        _dejar_respuesta(db, e, f"Encontré {len(ops)} opciones cerca. Escoge a quién le pregunto.", de="porfa")
     v = dict(e.vueltas[-1]); v["opciones"] = ops
     e.vueltas = [*e.vueltas[:-1], v]
 
