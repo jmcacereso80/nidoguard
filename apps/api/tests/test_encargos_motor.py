@@ -40,7 +40,7 @@ def listo(make_client, db, monkeypatch):
 
 
 def pedir(c, tipo="cita", canal="whatsapp", **kw):
-    cid = c.post("/contactos", json={"categoria": {"cita": "citas", "servicio": "servicios"}[tipo], "tipo": "Dentista", "nombre": "Dra. Pérez", "telefono": "55 1234 5678", "canal": canal}).json()["id"]
+    cid = c.post("/contactos", json={"categoria": {"cita": "citas", "servicio": "servicios"}.get(tipo, "citas"), "tipo": "Dentista", "nombre": "Dra. Pérez", "telefono": "55 1234 5678", "canal": canal}).json()["id"]
     r = c.post("/encargos", json={"tipo": tipo, **{"que": "limpieza dental"}, **kw, "modo": "contacto", "contacto_id": cid, "autorizo": True, "cuando_texto": "Esta semana"})
     assert r.status_code == 201
     return r.json()["id"]
@@ -808,3 +808,23 @@ def test_apartar_una_cita_tambien_pide_los_datos(listo, db):
 def test_apartar_con_horarios_pide_escoger_uno_y_el_mensaje_no_lleva_el_resumen_interno():
     m = ag.mensaje_apartar(cliente="Juan", que="x", acuerdo="", para="2 personas")
     assert "Quiere apartar: lo que nos dijo para 2 personas." in m and "hablamos" not in m
+
+
+def test_lo_aburrido_se_pregunta_hasta_que_la_persona_y_el_lugar_ya_aceptaron(listo, db):
+    c, _ = listo
+    eid = pedir(c, tipo="plan", que="cenar")
+    ahora = datetime.now(timezone.utc)
+    e = _negocio_escribe(db, eid, "Claro, hay mesa el jueves a las 9 pm.", 1)
+    assert motor.avanzar(db, e, Lector(horarios=["jueves 9 pm"]), ahora + timedelta(minutes=3)) == "respuesta"
+    assert c.post(f"/encargos/{eid}/siguiente", json={"accion": "apartar", "nota": "jueves 9 pm"}).status_code == 200
+    apartar = _salientes(db)[-1]
+    assert "jueves 9 pm" in apartar and "consumo mínimo" not in apartar and "cancelación" not in apartar
+    e = _negocio_escribe(db, eid, "Listo, tu mesa queda confirmada.", 2)
+    lector = Lector(confirmado=True, inicio_iso="2026-12-24T21:00", lugar="Cuerno", horarios=[], condiciones=None)
+    assert motor.avanzar(db, e, lector, ahora + timedelta(minutes=6)) == "pidiendo_detalles"
+    pregunta = _salientes(db)[-1]
+    assert "consumo mínimo" in pregunta and "política de cancelación" in pregunta
+    assert c.get(f"/encargos/{eid}").json()["estado"] == "confirmando"
+    e = _negocio_escribe(db, eid, "No hay consumo mínimo; cancelan hasta 24 h antes.", 3)
+    assert motor.avanzar(db, e, lector, ahora + timedelta(minutes=10)) == "listo"
+    assert motor._detalles_preguntados("Porfa: ¿Hay consumo mínimo?") and not motor._detalles_preguntados("Porfa: Quiere apartar: jueves 9 pm.\nNegocio: ¿Cancelación?")

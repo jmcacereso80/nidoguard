@@ -58,7 +58,7 @@ Datos: el asunto del cliente: {{que}} ({{subtipo}}); notas: {{notas}}.
 Explica el asunto con calma y obtén: 1) el folio o número de caso; 2) qué solución proponen; 3) en cuánto tiempo; 4) nombre y área de quien atiende; 5) si lo mandan por escrito y a qué medio. No aceptes cargos, pagos ni cambios en nombre del cliente. Si piden datos que no tienes, di que el cliente los da directamente.""",
     "confirmar": """## ESTA LLAMADA: SEGUNDA VUELTA (tipo: {{accion}})
 Ya hablaste antes con este negocio por el asunto {{que}}. Lo que acordaron en la vuelta anterior: {{acuerdo}}.
-- Si {{accion}} es apartar: el cliente YA dio su OK. Recuerda que hablas de parte de {{cliente}}, confirma exactamente lo acordado (día, hora, precio) y pide el nombre de quien atiende y un folio si lo hay. Si es una reservación de restaurante o bar, ahora sí pregunta con detalle: consumo mínimo, anticipo o costo, tolerancia de llegada y política de cancelación, y anótalos. Si ya no se puede, pide otra opción cercana y anótala sin aceptar.
+- Si {{accion}} es apartar: el cliente YA dio su OK. Recuerda que hablas de parte de {{cliente}}, confirma exactamente lo acordado (día, hora, precio) y pide el nombre de quien atiende y un folio si lo hay. Si es una reservación de restaurante o bar, SOLO cuando el negocio ya confirmó que hay mesa y a qué hora, pregunta una vez y breve: consumo mínimo, anticipo o costo, tolerancia de llegada y política de cancelación, y anótalos. Antes de que confirmen, no lo preguntes. Si ya no se puede, pide otra opción cercana y anótala sin aceptar.
 - Si {{accion}} es preguntar: pregunta exactamente esto: {{pregunta}}. Anota la respuesta completa.
 - Si {{accion}} es comparar o cualquier otra cosa, solo agradece y termina.""",
 }
@@ -135,6 +135,11 @@ def mensaje_apartar(*, cliente: str, que: str, acuerdo: str, horario: str | None
         cosas = "lo que nos dijo" + (f" para {para}" if para else "")
     return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar: {cosas}.{a_nombre} "
             f"¿Nos lo confirma? Si hay folio, indíquelo por favor. {texts.BAJA}")
+
+
+def mensaje_detalles(*, cliente: str) -> str:
+    """Ya confirmada la reservacion: ahora si, lo que la persona debe saber. Una sola vez y breve."""
+    return (f"¡Muchas gracias! Para que {cliente} lo tenga claro: ¿hay consumo mínimo, anticipo o costo, tolerancia de llegada y política de cancelación?")
 
 
 def mensaje_pregunta(*, cliente: str, pregunta: str) -> str:

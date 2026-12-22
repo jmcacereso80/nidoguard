@@ -268,6 +268,13 @@ def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime, cerrar: 
         _dejar_respuesta(db, e, ("No quedó confirmada. " if era_confirmando else "") + (resumen or "No pueden atender este pedido."), condiciones=scrub(d.condiciones), transcripcion=transcripcion, de="negocio")
         _marcar_no_confirmada(e) if era_confirmando else None
         return "rechazo"
+    if e.estado == "confirmando" and d.confirmado and e.tipo == "plan" and e.canal == "whatsapp" and e.destino_telefono and not cerrar and not _detalles_preguntados(texto):
+        # Ya aceptaron los dos (la persona y el lugar): ahora si se pregunta lo aburrido, una vez, y se espera la respuesta.
+        msg = ag.mensaje_detalles(cliente=_cliente(db, e))
+        whatsapp.queue(db, None, e.destino_telefono, "encargo", msg, ventana=_ventana(e))
+        e.charla = f"{texto}\nPorfa: {msg}"
+        e.contactado_at = now
+        return "pidiendo_detalles"
     if e.estado == "confirmando" and d.confirmado:
         inicio = None
         if d.inicio_iso:
@@ -315,7 +322,7 @@ def _contexto(db: Session, e: Encargo) -> str:
     if e.estado == "confirmando":
         lineas.append(f"FASE: segunda vuelta. La persona YA autorizó apartar exactamente esto y nada más: {acuerdo(e)}. Confírmalo con el negocio, pide folio y nombre de quien atiende.")
         if e.tipo == "plan":
-            lineas.append("Como ya van a apartar, AHORA SÍ pregunta con detalle: consumo mínimo, anticipo o costo, tolerancia de llegada y política de cancelación. Anótalo todo.")
+            lineas.append("Consumo mínimo, anticipo o costo, tolerancia de llegada y política de cancelación: pregúntalos UNA sola vez y breve, SOLO cuando el negocio ya confirmó que hay mesa y a qué hora. Antes de que confirmen, no los preguntes. Si el negocio te pregunta algo que no sabes, usa preguntar_al_cliente.")
     else:
         lineas.append("FASE: primera vuelta. Solo consigues información; no apartas ni confirmas nada.")
     if e.dato_pendiente:
@@ -336,6 +343,12 @@ def _primer_mensaje(db: Session, e: Encargo, extractor, now: datetime) -> str:
     except Exception:
         log.warning("No se pudo redactar el primer mensaje del encargo %s; va la plantilla", e.id)
     return base
+
+
+def _detalles_preguntados(texto: str) -> bool:
+    """Si Porfa ya pregunto, en esta ronda, por consumo minimo o politicas de cancelacion."""
+    porfa = " ".join(p.split("\nNegocio:")[0] for p in ("\n" + texto).split("\nPorfa:")[1:]).lower()
+    return bool(re.search(r"cancelaci[oó]n|consumo m[ií]nimo", porfa))
 
 
 def _negocio_repite(texto: str) -> bool:
