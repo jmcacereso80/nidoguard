@@ -13,7 +13,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..models import Contacto, Encargo, Familiar, Organization, Preferencia, Property, User
 from ..security import current_org, current_user
-from ..services import billing, encargos as svc, encargos_motor, numeros, plans, whatsapp as wa_svc
+from ..services import billing, encargos as svc, encargos_motor, numeros, plans, preguntas, whatsapp as wa_svc
 from .calendar import build_ics
 
 router = APIRouter(tags=["Porfa"])
@@ -196,6 +196,7 @@ class EncargoIn(BaseModel):
     destino_telefono: str | None = Field(default=None, max_length=30)
     destino_canal: str | None = Field(default=None, pattern="^(whatsapp|llamada)$")  # con "numero": obligatorio
     cuando_texto: str | None = Field(default=None, max_length=120)
+    detalles: str | None = Field(default=None, max_length=1500)  # respuestas a las preguntas previas
     property_id: uuid.UUID | None = None
     autorizo: bool = False  # el OK de la persona: sin esto el encargo queda en borrador
 
@@ -207,7 +208,7 @@ def _encargo(db: Session, e: Encargo) -> dict:
             "destino_nombre": e.destino_nombre, "destino_telefono": e.destino_telefono, "cuando_texto": e.cuando_texto,
             "vueltas": e.vueltas or [], "resultado": e.resultado, "inicio": e.inicio.isoformat() if e.inicio else None,
             "fin": e.fin.isoformat() if e.fin else None, "creditos": plans.a_creditos(e.creditos), "canal_destino": e.destino_canal,
-            "aviso_intento": encargos_motor.aviso_intento(e), "necesita_ok": e.estado == "respuesta", "resumen_listo": svc.resumen_listo(e, fam.nombre if fam else None) if e.estado == "listo" else None, "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
+            "aviso_intento": encargos_motor.aviso_intento(e), "detalles": e.detalles, "necesita_ok": e.estado == "respuesta", "resumen_listo": svc.resumen_listo(e, fam.nombre if fam else None) if e.estado == "listo" else None, "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
             "creado": e.created_at.isoformat() if e.created_at else None}
 
 
@@ -225,6 +226,19 @@ def _arrancar(bind, encargo_id) -> None:
                     s.commit()
     except Exception:
         logging.getLogger("porfa.encargos").exception("No se pudo arrancar el encargo %s", encargo_id)
+
+
+class PreguntasIn(BaseModel):
+    tipo: str = Field(pattern="^(cita|servicio|plan|empresa)$")
+    subtipo: str | None = Field(default=None, max_length=60)
+    que: str = Field(default="", max_length=1000)
+    cuando_texto: str | None = Field(default=None, max_length=120)
+
+
+@router.post("/encargos/preguntas")
+def preguntas_previas(body: PreguntasIn, user: User = Depends(current_user)):
+    """Lo que Porfa quiere saber antes de pedir (no cuesta; son opcionales)."""
+    return {"preguntas": preguntas.sugerir(body.tipo, body.subtipo, body.que, body.cuando_texto)}
 
 
 @router.post("/encargos", status_code=201)
@@ -250,7 +264,7 @@ def crear_encargo(body: EncargoIn, bg: BackgroundTasks, user: User = Depends(cur
         raise HTTPException(422, "Escoge a quién le escribo.")
     e = Encargo(organization_id=org.id, created_by=user.id, tipo=body.tipo, subtipo=body.subtipo, que=body.que.strip(), familiar_id=body.familiar_id,
                 modo=body.modo, contacto_id=body.contacto_id, destino_nombre=nombre, destino_telefono=tel, cuando_texto=body.cuando_texto,
-                property_id=body.property_id, estado="borrador", destino_canal=canal)
+                property_id=body.property_id, estado="borrador", destino_canal=canal, detalles=(body.detalles or "").strip() or None)
     db.add(e); db.flush()
     if body.autorizo and body.modo != "yo":
         e.estado, e.mandato_at = "preguntando", datetime.now(timezone.utc)

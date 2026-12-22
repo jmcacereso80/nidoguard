@@ -31,14 +31,15 @@ export type Encargo = {
   id: string; tipo: Tipo; subtipo: string | null; titulo: string; que: string; estado: "borrador" | "preguntando" | "respuesta" | "confirmando" | "listo" | "cancelado";
   modo: "contacto" | "busca" | "numero" | "yo"; para: string | null; contacto_id: string | null; destino_nombre: string | null; destino_telefono: string | null;
   cuando_texto: string | null; vueltas: Vuelta[]; resultado: { titulo?: string; lugar?: string | null; folio?: string | null; guardado?: boolean } | null;
-  inicio: string | null; fin: string | null; creditos: number; canal_destino?: "whatsapp" | "llamada" | null; aviso_intento?: string | null; necesita_ok: boolean; dato_pendiente?: string | null; resumen_listo?: ResumenListo | null; creado: string;
+  inicio: string | null; fin: string | null; creditos: number; canal_destino?: "whatsapp" | "llamada" | null; aviso_intento?: string | null; detalles?: string | null; necesita_ok: boolean; dato_pendiente?: string | null; resumen_listo?: ResumenListo | null; creado: string;
 };
 export type Hoy = { necesita_ok: Encargo[]; en_eso: Encargo[]; agenda: Encargo[] };
 
 export const CUANDO = ["Lo antes posible", "Hoy", "Mañana", "Esta semana", "Fin de semana"];
 
 export const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([ap])\.?\s?m\.?/i, " $1m");
-export const diaLargo = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+export const primeraMayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);   // "martes, 22 de diciembre" -> "Martes, 22 de diciembre" (con "capitalize" salía "De")
+export const diaLargo = (iso: string) => primeraMayus(new Date(iso).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }));
 
 /** Adivina de qué tipo es lo que la persona escribió, por palabras clave (sin IA todavía). Si dudamos, es una cita; el paso siguiente deja corregirlo. */
 const PALABRAS: [Tipo, RegExp][] = [

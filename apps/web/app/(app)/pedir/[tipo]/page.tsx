@@ -35,6 +35,9 @@ function Pedir() {
   const [para, setPara] = useState<string | null>(null);
   const [destino, setDestino] = useState<Destino | null>(null);
   const [cuando, setCuando] = useState("Lo antes posible");
+  const [respuestas, setRespuestas] = useState<Record<string, string>>({});
+  const [queListo, setQueListo] = useState("");
+  useEffect(() => { const t = setTimeout(() => setQueListo(que.trim()), 900); return () => clearTimeout(t); }, [que]);
   const [direccion, setDireccion] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sinSaldo, setSinSaldo] = useState(false);
@@ -54,6 +57,12 @@ function Pedir() {
   const conPara = def.id === "cita" || def.id === "servicio";
   const pasos = ["que", "quien", "cuando"];  // 3 pasos como en el lienzo; "¿Para quién?" va dentro del primero
   const actual = pasos[paso];
+  // Lo que Porfa quiere saber antes de pedir (cambia segun lo que se pide); son opcionales
+  const previas = useQuery({
+    queryKey: ["preguntas", def.id, subtipo, queListo, cuando], enabled: queListo.length >= 6 || !!subtipo, staleTime: 60_000,
+    queryFn: () => api<{ preguntas: string[] }>("/encargos/preguntas", { method: "POST", quiet: true, body: JSON.stringify({ tipo: def.id, subtipo, que: queListo || subtipo || "", cuando_texto: cuando }) }),
+  });
+  const detalles = (previas.data?.preguntas ?? []).map((p) => (respuestas[p]?.trim() ? `${p} ${respuestas[p].trim()}` : "")).filter(Boolean).join("\n");
   const listoQue = que.trim().length >= 2 || !!subtipo;
   const faltaNumero = destino?.modo === "numero" ? [(destino.telefono ?? "").replace(/\D/g, "").length < 10 && "el teléfono (10 dígitos)", !destino.canal && "si es WhatsApp o teléfono normal", destino.guardar && !(destino.nombre ?? "").trim() && "el nombre para guardarlo"].filter(Boolean) as string[] : [];
   const puede = actual === "que" ? listoQue : actual === "quien" ? !!destino && faltaNumero.length === 0 : true;
@@ -79,7 +88,7 @@ function Pedir() {
       }
       return api<Encargo>("/encargos", { method: "POST", body: JSON.stringify({
         tipo: def.id as Tipo, subtipo, que: (que.trim() || subtipo || def.nombre), familiar_id: para, cuando_texto: cuando,
-        property_id: direccion ?? undefined, autorizo: true,
+        property_id: direccion ?? undefined, autorizo: true, detalles: detalles || undefined,
         modo: v.modo === "yo" ? "yo" : d.modo, contacto_id: d.contactoId, destino_nombre: d.nombre, destino_telefono: d.telefono, destino_canal: d.canal ?? undefined }) });
     },
     onSuccess: (e) => { qc.invalidateQueries({ queryKey: ["hoy"] }); router.replace(`/encargo/${e.id}`); },
@@ -138,6 +147,17 @@ function Pedir() {
       {!delTipo.length && <p className="mt-2 text-[13px] text-[#4A5B73]">¿Ya tienes un lugar de confianza? <Link href="/contactos" className="font-bold text-[#2B4BF2]">Agrégalo</Link> y le escribo primero a él.</p>}
     </>
   );
+  const bloquePreguntas = (previas.data?.preguntas?.length ?? 0) > 0 ? (
+    <div className={`${tarjeta} mt-4 p-4`}>
+      <p className="text-[16px] font-bold">Para no tener que preguntarte después</p>
+      <p className="text-[14px] text-[#4A5B73]">Contesta lo que sepas. Todo es opcional: se lo digo al lugar si lo pregunta.</p>
+      {previas.data!.preguntas.map((p) => (
+        <label key={p} className="mt-3 block text-[15px] font-semibold">{p}
+          <input className={`${campo} mt-1 font-normal`} value={respuestas[p] ?? ""} maxLength={200} onChange={(e) => setRespuestas((r) => ({ ...r, [p]: e.target.value }))} />
+        </label>
+      ))}
+    </div>
+  ) : previas.isFetching ? <p className="mt-4 text-[14px] font-semibold text-[#4A5B73]">Preparando unas preguntas para que no tenga que molestarte después…</p> : null;
   const bloqueCuando = (
     <>
       <Etiqueta>¿Cuándo?</Etiqueta>
@@ -204,8 +224,8 @@ function Pedir() {
       {interruptor}
       {!rapido && <><p className="mt-4 text-[13px] font-bold text-[#4A5B73]">Paso {paso + 1} de {pasos.length}</p>
         <div aria-hidden="true" className="mt-2 flex gap-1">{pasos.map((p, i) => <span key={p} className={`h-1.5 flex-1 rounded-sm ${i <= paso ? "bg-[#2B4BF2]" : "bg-[#C9DCFF]"}`} />)}</div></>}
-      {rapido ? <>{bloqueQue}{conPara ? bloquePara : null}{bloqueQuien}{bloqueCuando}</> :
-        <>{actual === "que" && <>{bloqueQue}{conPara && bloquePara}</>}{actual === "quien" && bloqueQuien}{actual === "cuando" && bloqueCuando}</>}
+      {rapido ? <>{bloqueQue}{conPara ? bloquePara : null}{bloqueQuien}{bloqueCuando}{bloquePreguntas}</> :
+        <>{actual === "que" && <>{bloqueQue}{conPara && bloquePara}</>}{actual === "quien" && bloqueQuien}{actual === "cuando" && <>{bloqueCuando}{bloquePreguntas}</>}</>}
       <div className="mt-auto flex flex-col gap-2 pt-6">
         <Aviso texto={error} />
         <button className={boton} disabled={rapido ? !(listoQue && puede) : !puede}

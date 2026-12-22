@@ -262,3 +262,9 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 - Todo número que se da de alta dice si es WhatsApp o teléfono normal (Porfa lo verifica con el chequeo de WhatsApp y lo deja preseleccionado). Ya no se prueba WhatsApp y luego llamada: se usa solo el canal del número.
 - Buscar número: Google Maps vía Apify (sin modelo), hasta 3 lugares para confirmar; al elegir se guarda en contactos con su categoría.
 - Migración 0032 (créditos x2, `encargos.destino_canal`, `credit_movements.encargo_id`).
+
+## D-asistente-y-preguntas (2026-12-21) Se presenta como asistente y pregunta antes de pedir
+- Llamadas y WhatsApp de los encargos: Porfa se presenta como "la asistente de <cliente>" (ya no "asistente virtual"). Si le preguntan directo si es persona o robot, dice la verdad: es un asistente virtual de Porfa.
+- La llamada abre directo con la pregunta de la persona, sin "¿tiene un momento?"; para reservaciones pide la fecha disponible más cercana.
+- Preguntas previas: antes de pedir, Porfa (Claude Haiku, con respaldo fijo por tipo) pregunta lo que el negocio va a necesitar (personas, horarios, etc.). Son opcionales y se guardan en `encargos.detalles` (migración 0033); van en los prompts de voz y en el primer WhatsApp.
+- Si una llamada falla (no contestan o cuelgan), se avisa al cliente con push y en la pantalla del encargo: qué pasó, cuándo se reintenta y botón para cancelar.

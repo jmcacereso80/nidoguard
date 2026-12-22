@@ -230,6 +230,8 @@ def _contexto(db: Session, e: Encargo) -> str:
         lineas.append(f"Notas sobre este negocio: {c.notas}")
     if prop and prop.city:
         lineas.append(f"Zona del cliente: {prop.city}")
+    if e.detalles:
+        lineas.append(f"Lo que el cliente ya respondió de antemano (úsalo para contestar sin preguntarle): {e.detalles}")
     lineas.append(f"META: {META[e.tipo]}")
     if e.estado == "confirmando":
         lineas.append(f"FASE: segunda vuelta. La persona YA autorizó apartar exactamente esto y nada más: {acuerdo(e)}. Confírmalo con el negocio, pide folio y nombre de quien atiende.")
@@ -242,13 +244,13 @@ def _contexto(db: Session, e: Encargo) -> str:
 
 def _primer_mensaje(db: Session, e: Encargo, extractor, now: datetime) -> str:
     """Primer mensaje al negocio: lo redacta el modelo con los datos del encargo; si falla o sale raro, va la plantilla."""
-    base = ag.mensaje_inicial(e.tipo, cliente=_cliente(db, e), que=e.que, para=_para(db, e), cuando=e.cuando_texto, con_quien=_con_quien(db, e), seed=str(e.id))
+    base = ag.mensaje_inicial(e.tipo, cliente=_cliente(db, e), que=e.que, para=_para(db, e), cuando=e.cuando_texto, con_quien=_con_quien(db, e), seed=str(e.id), detalles=e.detalles)
     if extractor is None or e.estado == "confirmando":
         return base
     try:
         d = extractor.conversar(_contexto(db, e), "", now.astimezone(MX).date())
         m = (scrub(d.mensaje) or "").strip()
-        if d.accion == "responder" and 40 <= len(m) <= 600 and "porfa" in m.lower() and "asistente virtual" in m.lower():
+        if d.accion == "responder" and 40 <= len(m) <= 600 and "porfa" in m.lower() and "asistente" in m.lower():
             return f"{m} {texts.BAJA}"
     except Exception:
         log.warning("No se pudo redactar el primer mensaje del encargo %s; va la plantilla", e.id)
@@ -307,12 +309,12 @@ def _variables(db: Session, e: Encargo) -> dict[str, str]:
     sig = ((e.vueltas or [{}])[-1].get("siguiente") or {}) if e.estado == "confirmando" else {}
     accion = sig.get("accion") or "apartar"
     v = {"cliente": _cliente(db, e), "tipo": e.tipo, "que": e.que, "subtipo": e.subtipo or "", "para": _para(db, e) or "el cliente",
-         "cuando": e.cuando_texto or "lo antes posible", "con_quien": _con_quien(db, e), "notas": "", "zona": zona, "datos_para": _datos_para(db, e),
+         "cuando": e.cuando_texto or "lo antes posible", "detalles": e.detalles or "nada más", "con_quien": _con_quien(db, e), "notas": "", "zona": zona, "datos_para": _datos_para(db, e),
          "accion": accion, "acuerdo": acuerdo(e) if e.estado == "confirmando" else "", "pregunta": sig.get("nota") or ""}
     rol = "confirmar" if e.estado == "confirmando" else ag.ROL_DE_TIPO[e.tipo]
     saludo = ag.saludo(rol)
     if "{{peticion}}" in saludo:
-        saludo = saludo.replace("{{peticion}}", ag.peticion(e.tipo, e.que, e.cuando_texto))
+        saludo = saludo.replace("{{peticion}}", ag.peticion(e.tipo, e.que, e.cuando_texto, e.detalles))
     v["saludo"] = saludo.replace("{{cliente}}", v["cliente"]).replace("{{que}}", e.que)
     c = db.get(Contacto, e.contacto_id) if e.contacto_id else None
     if c and c.notas:

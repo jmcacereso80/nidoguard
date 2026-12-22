@@ -25,7 +25,7 @@ export function CalendarioHoja({ cita, onClose }: { cita: CitaCal; onClose: () =
     <div className="fixed inset-0 z-[60] flex items-end bg-[#12263F]/40" role="dialog" aria-modal="true" aria-label="Agregar a tu calendario" onClick={onClose}>
       <div className="mx-auto w-full max-w-md rounded-t-[28px] bg-[#FBFCFE] px-5 pb-8 pt-5" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-[24px] font-bold leading-tight">Agregar a tu calendario</h2>
-        <p className="mt-1 text-[14px] text-[#4A5B73]">{cita.titulo}, <span className="capitalize">{diaLargo(cita.inicio)}</span> a las {hora(cita.inicio)}{cita.lugar ? `. ${cita.lugar}` : ""}.</p>
+        <p className="mt-1 text-[14px] text-[#4A5B73]">{cita.titulo}, <span>{diaLargo(cita.inicio)}</span> a las {hora(cita.inicio)}{cita.lugar ? `. ${cita.lugar}` : ""}.</p>
         <div className="mt-4 flex flex-col gap-2.5">
           <a className={op} href={enlaceGoogle(cita)} target="_blank" rel="noreferrer" onClick={onClose}>
             <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-[#E7EEF6]"><Icon name="calendar" size={20} /></span>

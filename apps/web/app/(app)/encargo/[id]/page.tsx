@@ -88,7 +88,7 @@ export default function EncargoPantalla() {
       </div>
       <div className={`${tarjeta} mt-6 p-4`}>
         <p className="text-[20px] font-bold leading-tight">{e.resultado?.titulo ?? e.titulo}</p>
-        {e.inicio && <p className="mt-2 text-[16px] font-semibold capitalize">{diaLargo(e.inicio)} · {hora(e.inicio)}</p>}
+        {e.inicio && <p className="mt-2 text-[16px] font-semibold">{diaLargo(e.inicio)} · {hora(e.inicio)}</p>}
         {(e.resultado?.lugar ?? e.destino_nombre) && <p className="mt-1 text-[15px] text-[#4A5B73]">{e.resultado?.lugar ?? e.destino_nombre}</p>}
         {(e.resumen_listo?.folio ?? e.resultado?.folio) && <p className="mt-1 text-[14px] font-semibold text-[#4A5B73]">Folio {e.resumen_listo?.folio ?? e.resultado?.folio}</p>}
         {e.para && <p className="mt-1 text-[13px] text-[#4A5B73]">Para {e.para}</p>}
@@ -155,7 +155,7 @@ export default function EncargoPantalla() {
         <h1 className="mt-4 text-[32px] font-bold leading-[1.1]">Va, estoy en eso</h1>
         <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? `Ya le pedí a ${e.destino_nombre ?? "el negocio"} que aparte lo que escogiste. Falta que lo confirme.` : e.destino_nombre ? `${e.canal_destino === "llamada" ? "Le llamé" : "Le escribí"} a ${e.destino_nombre}. Falta que conteste.` : "Estoy buscando opciones cerca."}</p>
       </div>
-      <div className={`${tarjeta} mt-8 p-4`}><p className="text-[18px] font-bold">{e.titulo}</p>{e.cuando_texto && <p className="mt-1 text-[14px] text-[#4A5B73]">{e.cuando_texto}</p>}{e.para && <p className="text-[14px] text-[#4A5B73]">Para {e.para}</p>}</div>
+      <div className={`${tarjeta} mt-8 p-4`}><p className="text-[18px] font-bold">{e.titulo}</p>{e.cuando_texto && <p className="mt-1 text-[14px] text-[#4A5B73]">{e.cuando_texto}</p>}{e.detalles && <p className="mt-1 whitespace-pre-line text-[13px] text-[#4A5B73]">{e.detalles}</p>}{e.para && <p className="text-[14px] text-[#4A5B73]">Para {e.para}</p>}</div>
       {e.aviso_intento && (
         <section role="status" className="mt-4 rounded-[26px] bg-[#FFD3C2] p-4">
           <p className="text-[18px] font-bold leading-tight">No pude hablar con el lugar</p>

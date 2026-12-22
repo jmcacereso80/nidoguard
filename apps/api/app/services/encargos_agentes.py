@@ -30,6 +30,10 @@ COMUN = """Eres Porfa, la asistente de voz que hace pendientes por encargo de un
 - Haz una pregunta a la vez y espera la respuesta completa. Deja hablar: no interrumpas ni completes frases. Sin muletillas mientras la otra persona habla.
 - Si la persona está buscando un dato, no llenes el silencio; si pasan más de 6 segundos, di una sola vez: "Sin prisa, aquí sigo."
 
+## LO QUE EL CLIENTE YA RESPONDIÓ DE ANTEMANO
+{{detalles}}
+Usa estos datos para contestar lo que te pregunten (cuántas personas, qué horarios le sirven, etc.) sin tener que consultar al cliente. Si te preguntan algo que no está aquí ni arriba, di que lo confirmas con el cliente.
+
 ## CIERRE
 Antes de despedirte, repite en una o dos frases lo que anotaste (precio, horarios, condiciones, nombre de quien atendió) y pregunta "¿Así es correcto?". Después agradece y termina."""
 
@@ -61,7 +65,7 @@ def guion(rol: str) -> str:
 PREGUNTA_TIPO = {"cita": "citas", "servicio": "servicios a domicilio", "plan": "reservaciones y planes", "empresa": "asuntos con una empresa"}
 
 
-def peticion(tipo: str, que: str, cuando: str | None) -> str:
+def peticion(tipo: str, que: str, cuando: str | None, detalles: str | None = None) -> str:
     """La peticion de la persona, dicha directo al negocio (una frase). Se arma con Claude; si falla, con las palabras de la persona."""
     q = (que or "").strip().rstrip(" .,;:")
     cu = (cuando or "").strip()
@@ -75,16 +79,16 @@ def peticion(tipo: str, que: str, cuando: str | None) -> str:
         r = anthropic.Anthropic(api_key=s.claude_key, timeout=8).messages.create(
             model=s.care_model, max_tokens=120,
             messages=[{"role": "user", "content": (
-                "Una persona le encargó a su asistente esto (lo escribió en primera persona): «" + q + "»" + (f". Para cuándo: «{cu}»" if cu else "") +
+                "Una persona le encargó a su asistente esto (lo escribió en primera persona): «" + q + "»" + (f". Para cuándo: «{cu}»" if cu else "") + (f". Datos que ya dio: «{detalles}»" if detalles else "") +
                 ". Escribe lo que la asistente le dice por teléfono al negocio: UNA sola pregunta directa, en español de México, de usted, "
                 "con las mismas palabras y datos de la persona (nombre del lugar, fecha, número de personas), sin presentarte, sin saludar y sin preguntar si tiene un momento. "
-                "Si pide la reservación o cita más cercana, pregunta por la fecha y hora disponible más cercana. Máximo 30 palabras. Responde solo con la pregunta.")}])
+                "Incluye los datos que ya dio si el negocio los va a necesitar (por ejemplo, cuántas personas). Si pide la reservación o cita más cercana, pregunta por la fecha y hora disponible más cercana. Máximo 30 palabras. Responde solo con la pregunta.")}])
         t = "".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip().strip('"«»')
         if 15 <= len(t) <= 300 and "?" in t:
             return t
     except Exception:
         pass
-    return f"Le llamo para preguntar lo siguiente: {q}." + (f" Para {cu}." if cu else "") + " ¿Me ayuda con eso?"
+    return f"Le llamo para preguntar lo siguiente: {q}." + (f" Para {cu}." if cu else "") + (f" {detalles.strip()[:200]}." if detalles else "") + " ¿Me ayuda con eso?"
 
 
 def saludo(rol: str) -> str:
@@ -94,18 +98,20 @@ def saludo(rol: str) -> str:
 
 
 # ---------------------------------------------------------------- WhatsApp
-def mensaje_inicial(tipo: str, *, cliente: str, que: str, para: str | None, cuando: str | None, con_quien: str | None, seed: str) -> str:
-    """Primer mensaje: siempre dice que es un asistente virtual y de parte de quien escribe."""
+def mensaje_inicial(tipo: str, *, cliente: str, que: str, para: str | None, cuando: str | None, con_quien: str | None, seed: str, detalles: str | None = None) -> str:
+    """Primer mensaje: se presenta como la asistente de quien escribe."""
     quien = f"{cliente}" + (f" (para {para})" if para else "")
     q = (que or "").strip().rstrip(" .,;:")
     cu = f" Para cuándo: {cuando.strip().rstrip(' .')}." if cuando and cuando.strip().lower().rstrip(".") != "lo antes posible" else ""
-    ap = f"Hola, buen día. Le escribo de Porfa, {texts.PLATAFORMA}, de parte de {quien}. "
+    ap = f"Hola, buen día. Soy Porfa, la asistente de {quien}. "
     cuerpo = {
         "cita": f"Me encargó consultar lo siguiente: «{q}».{cu} ¿Qué días y horas tienen disponibles, y cuánto cuesta?",
         "servicio": f"Necesita este servicio: «{q}».{cu} ¿Pueden ir, cuándo, y cuánto cobran la visita o el trabajo aproximadamente?",
         "plan": f"Quiere hacer este plan: «{q}».{cu} ¿Hay lugar o fecha disponible, y qué consumo mínimo o anticipo piden?",
         "empresa": f"Quiere aclarar este asunto: «{q}». ¿Me indica el folio o número de caso y qué solución pueden darle?",
     }[tipo]
+    if detalles and detalles.strip():
+        cuerpo += " Datos: " + "; ".join(l.strip() for l in detalles.strip().splitlines() if l.strip())[:400] + "."
     pie = " Si prefiere que le llamemos, avíseme." if tipo in ("empresa", "servicio") else ""
     return f"{ap}{cuerpo}{pie} {texts.BAJA}"
 
@@ -113,9 +119,9 @@ def mensaje_inicial(tipo: str, *, cliente: str, que: str, para: str | None, cuan
 def mensaje_apartar(*, cliente: str, que: str, acuerdo: str, horario: str | None = None, precio: str | None = None, para: str | None = None) -> str:
     if horario:  # corto y concreto: solo lo que la persona escogio
         cosas = horario.strip().rstrip(".") + (f" para {para}" if para else "") + (f" ({precio.strip()})" if precio else "")
-        return (f"Hola, de nuevo Porfa, {texts.PLATAFORMA}, de parte de {cliente}. Quiere apartar: {cosas}. "
+        return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar: {cosas}. "
                 f"¿Nos lo confirma? Si hay folio o a nombre de quién queda, indíquelo por favor. {texts.BAJA}")
-    return (f"Hola, de nuevo Porfa, {texts.PLATAFORMA}, de parte de {cliente}. Quiere apartar con lo que nos dijo: {acuerdo}. "
+    return (f"Hola, de nuevo, soy Porfa, la asistente de {cliente}. Quiere apartar con lo que nos dijo: {acuerdo}. "
             f"¿Nos lo confirma? Si hay folio o a nombre de quién queda, indíquelo por favor. {texts.BAJA}")
 
 

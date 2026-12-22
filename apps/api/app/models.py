@@ -808,6 +808,7 @@ class Encargo(Base):
     fin: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     mandato_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # cuando la persona dio el OK
     creditos: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # PIEZAS apartadas (1 credito = 2 piezas); lo que se muestra es creditos = piezas / 2
+    detalles: Mapped[str | None] = mapped_column(Text)  # respuestas de la persona a las preguntas previas (personas, horarios, etc.)
     destino_canal: Mapped[str | None] = mapped_column(String(10))  # por donde se le habla al negocio: whatsapp | llamada (lo escoge la persona o lo verifica Porfa; no se prueba un canal y luego el otro)
     nota_operador: Mapped[str | None] = mapped_column(Text)
     charla: Mapped[str | None] = mapped_column(Text)  # lo que se ha dicho con el negocio en esta vuelta (WhatsApp o llamada)

@@ -97,7 +97,7 @@ export function Hero({ icon = "calendar", kicker, title, sub }: { icon?: string;
     <div className="mt-4 flex flex-col items-center gap-1.5 text-center">
       <span aria-hidden="true" className="gd grid h-[68px] w-[68px] place-items-center rounded-full"><Icon name={icon} size={32} stroke={2.2} /></span>
       <p className="mt-1.5 text-[13px] font-bold text-muted">{kicker}</p>
-      <p className="text-[24px] font-extrabold capitalize leading-tight">{title}</p>
+      <p className="text-[24px] font-extrabold leading-tight">{title.charAt(0).toUpperCase() + title.slice(1)}</p>
       <p className="text-[15px] font-bold">{sub}</p>
     </div>
   );

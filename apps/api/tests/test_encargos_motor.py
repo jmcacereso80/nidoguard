@@ -65,7 +65,7 @@ def test_whatsapp_primera_vuelta_y_respuesta(listo, db):
     e = enc(db, eid)
     assert e.canal == "whatsapp" and e.intentos == 1  # el arranque inmediato ya escribio, sin esperar al tick
     m = db.scalar(select(WhatsappMessage).where(WhatsappMessage.phone_e164 == NEG, WhatsappMessage.direction == "sal"))
-    assert "asistente virtual" in m.body and "limpieza dental" in m.body and "Responda BAJA" not in m.body
+    assert "la asistente de" in m.body and "asistente virtual" not in m.body and "limpieza dental" in m.body and "Responda BAJA" not in m.body
     assert motor.handle_whatsapp(db, Incoming(number=NEG, text="Hola, hay lugar el jueves a las 10 y cuesta 800 pesos", id="w1"), Lector()) == "recibido"
     e = enc(db, eid)
     assert e.sin_leer and motor.avanzar(db, e, Lector(), datetime.now(timezone.utc)) == "esperando_calma"
@@ -441,3 +441,18 @@ def test_si_cuelgan_se_le_avisa_a_la_persona_y_se_dice_cuando_se_reintenta(listo
     motor.handle_call(db, {"event": "call_ended", "call": {"metadata": {"encargo_id": eid}, "disconnection_reason": "dial_no_answer"}}, None)
     db.commit()
     assert motor.aviso_intento(enc(db, eid)) is None
+
+
+def test_preguntas_previas_y_las_respuestas_llegan_al_negocio(listo, db, monkeypatch):
+    c, llamadas = listo
+    monkeypatch.setattr(get_settings(), "claude_key", "")
+    r = c.post("/encargos/preguntas", json={"tipo": "plan", "subtipo": "Restaurantes", "que": "ver la reserva más cercana en Maximo Bistrot"})
+    assert r.status_code == 200
+    qs = r.json()["preguntas"]
+    assert 2 <= len(qs) <= 4 and any("personas" in q for q in qs) and any("horarios" in q for q in qs)
+    eid = pedir(c, detalles="¿Cuántas personas son?: 6\n¿Qué horarios te sirven?: de 8 a 10 de la noche")
+    e = enc(db, eid)
+    assert "6" in e.detalles and c.get(f"/encargos/{eid}").json()["detalles"] == e.detalles
+    m = db.scalar(select(WhatsappMessage).where(WhatsappMessage.phone_e164 == NEG, WhatsappMessage.direction == "sal").order_by(WhatsappMessage.created_at.desc()))
+    assert "Datos:" in m.body and "de 8 a 10 de la noche" in m.body
+    assert motor._variables(db, e)["detalles"] == e.detalles

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { cap, cuando, diaCorto } from "@/lib/calendario";
-import { Encargo, hora, tipoDe } from "@/lib/porfa";
+import { Encargo, hora, primeraMayus, tipoDe } from "@/lib/porfa";
 
 type Vista = "lista" | "semana" | "mes";
 const VISTAS: { id: Vista; nombre: string }[] = [{ id: "lista", nombre: "Lista" }, { id: "semana", nombre: "Semana" }, { id: "mes", nombre: "Mes" }];
@@ -13,7 +13,7 @@ const CLAVE = "porfa:agenda:vista";
 const mismoDia = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const mas = (d: Date, dias: number) => { const x = new Date(d); x.setDate(x.getDate() + dias); return x; };
 const lunesDe = (d: Date) => mas(d, -((d.getDay() + 6) % 7));
-const largo = (d: Date) => d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+const largo = (d: Date) => primeraMayus(d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }));
 
 function Fila({ e, conDia }: { e: Encargo; conDia?: boolean }) {
   return (
@@ -22,7 +22,7 @@ function Fila({ e, conDia }: { e: Encargo; conDia?: boolean }) {
       <span aria-hidden="true" className="w-[3px] flex-none rounded-sm bg-[#12263F]" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[16px] font-bold leading-[1.35]">{e.resultado?.titulo ?? e.titulo}</span>
-        {(conDia || e.resultado?.lugar) && <span className="mt-px block truncate text-[13px] capitalize text-[#4A5B73]">{conDia ? new Date(e.inicio!).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "short" }) : ""}{conDia && e.resultado?.lugar ? " · " : ""}{e.resultado?.lugar ? <span className="normal-case">{e.resultado.lugar}</span> : null}</span>}
+        {(conDia || e.resultado?.lugar) && <span className="mt-px block truncate text-[13px] text-[#4A5B73]">{conDia ? primeraMayus(new Date(e.inicio!).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "short" })) : ""}{conDia && e.resultado?.lugar ? " · " : ""}{e.resultado?.lugar ? <span className="normal-case">{e.resultado.lugar}</span> : null}</span>}
       </span>
     </Link>
   );
@@ -148,7 +148,7 @@ export function Agenda({ agenda, conTitulo = true }: { agenda: Encargo[]; conTit
       )}
 
       <div className="mt-2">
-        {vista === "mes" && <p className="text-[14px] font-bold capitalize text-[#4A5B73]">{largo(ancla)}</p>}
+        {vista === "mes" && <p className="text-[14px] font-bold text-[#4A5B73]">{largo(ancla)}</p>}
         {lista.length ? lista.map((e) => <Fila key={e.id} e={e} conDia={vista === "semana"} />) : (
           <div className="mt-3 rounded-[20px] border border-[#12263F]/8 bg-white p-4 text-center">
             <p className="text-[16px] font-bold">{vacio}</p>
