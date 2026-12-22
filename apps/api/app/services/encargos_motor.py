@@ -298,6 +298,12 @@ def _primer_mensaje(db: Session, e: Encargo, extractor, now: datetime) -> str:
     return base
 
 
+def _negocio_repite(texto: str) -> bool:
+    """True si el ultimo mensaje del negocio es igual a uno anterior: respuesta automatica, no hay con quien negociar."""
+    partes = [p.split("\nPorfa:")[0].split("\nCliente")[0].strip() for p in ("\n" + texto).split("\nNegocio:")[1:]]
+    return len(partes) >= 2 and bool(partes[-1]) and partes[-1] in partes[:-1]
+
+
 def _conversar(db: Session, e: Encargo, extractor: Extractor, now: datetime, texto: str) -> str | None:
     """El negocio escribio por WhatsApp: Porfa entiende lo que dijo o pregunto, le contesta y sigue hacia la meta.
     None si ya no hay nada que decirle (la meta se logro, rechazo, o se acabaron los turnos): ahi se interpreta la charla."""
@@ -312,6 +318,11 @@ def _conversar(db: Session, e: Encargo, extractor: Extractor, now: datetime, tex
         return None
     mensaje = (scrub(d.mensaje) or "").strip()
     pidio_dato = d.accion == "preguntar_al_cliente" and (d.dato_cliente or "").strip()
+    if not pidio_dato and not e.dato_pendiente and e.tipo == "plan" and _negocio_repite(texto):
+        # El lugar contesta lo mismo una y otra vez (mensaje automatico que pide dia y hora): no se le repite la pregunta, se le piden las opciones a la persona.
+        d.dato_cliente = f"{e.destino_nombre or 'El lugar'} te pide que propongas día y hora. ¿Qué días y horas te acomodan? Dame 2 o 3 opciones."
+        pidio_dato = d.dato_cliente
+        mensaje = "Gracias. En un momento le paso las opciones de día y hora."
     if pidio_dato and not e.dato_pendiente:
         e.dato_pendiente = scrub(d.dato_cliente.strip())[:300]
         _avisar(db, e, "encargo_dato")

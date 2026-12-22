@@ -288,3 +288,6 @@ El primer mensaje a un restaurante o bar solo pide lugar y la fecha/hora disponi
 
 ## D-nombre-completo-y-preguntas-al-apartar (21 dic 2026)
 Cuando el negocio pide el nombre para la reservación o la cita, Porfa da el nombre completo con apellidos (antes solo el nombre de pila). En un plan, la charla de exploración solo pide lugar y fecha/hora; el consumo mínimo, anticipo, tolerancia y política de cancelación se preguntan en la segunda vuelta, cuando la persona ya decidió apartar (mensaje y llamada). Cambió el guion de voz: reaplicar agentes de Retell al desplegar.
+
+## D-lugar-pide-opciones (21 dic 2026)
+Caso real (Cuerno Masaryk): el restaurante no da lista de disponibilidad, pide que el cliente proponga día y hora, y su mensaje automático se repite. Porfa ya no insiste con "¿qué lugar tienen?": le pide a la persona 2 o 3 opciones de día y hora (tarjeta "Porfa necesita un dato"), le avisa al lugar que en un momento se las pasa, y al recibirlas se las manda. Si el lugar repite el mismo mensaje, se aplica lo mismo sin gastar más turnos.

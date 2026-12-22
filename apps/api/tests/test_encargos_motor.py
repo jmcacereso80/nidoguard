@@ -737,3 +737,10 @@ def test_al_apartar_un_plan_va_el_nombre_completo_y_ahi_si_se_piden_las_politica
     assert "NO preguntes consumo mínimo" in motor.META["plan"]
     from app.services.quote_extractor import PROMPT_CONVERSA
     assert "NO preguntes consumo" in motor.META["plan"] and "5c)" in PROMPT_CONVERSA and "COMPLETO" in PROMPT_CONVERSA
+
+
+def test_si_el_lugar_repite_su_mensaje_automatico_se_le_piden_las_opciones_a_la_persona():
+    t = "Porfa: Hola.\nNegocio: Hola, ¿qué día y a qué hora?\nPorfa: ¿tienen lugar hoy?\nNegocio: Hola, ¿qué día y a qué hora?"
+    assert motor._negocio_repite(t)
+    assert not motor._negocio_repite("Porfa: Hola.\nNegocio: Hola, ¿qué día?\nPorfa: Hoy 9.\nNegocio: Sí, hay lugar.")
+    assert not motor._negocio_repite("Porfa: Hola.\nNegocio: Hola, ¿qué día?")
