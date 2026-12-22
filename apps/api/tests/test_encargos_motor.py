@@ -449,7 +449,7 @@ def test_preguntas_previas_y_las_respuestas_llegan_al_negocio(listo, db, monkeyp
     r = c.post("/encargos/preguntas", json={"tipo": "plan", "subtipo": "Restaurantes", "que": "ver la reserva más cercana en Maximo Bistrot"})
     assert r.status_code == 200
     qs = r.json()["preguntas"]
-    assert 2 <= len(qs) <= 4 and any("personas" in q for q in qs) and any("horarios" in q for q in qs)
+    assert 2 <= len(qs) <= 4 and any("personas" in q for q in qs) and any("horarios" in q for q in qs) and any("2 o 3 opciones" in q for q in qs)
     eid = pedir(c, detalles="¿Cuántas personas son?: 6\n¿Qué horarios te sirven?: de 8 a 10 de la noche")
     e = enc(db, eid)
     assert "6" in e.detalles and c.get(f"/encargos/{eid}").json()["detalles"] == e.detalles

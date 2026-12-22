@@ -291,3 +291,6 @@ Cuando el negocio pide el nombre para la reservación o la cita, Porfa da el nom
 
 ## D-lugar-pide-opciones (21 dic 2026)
 Caso real (Cuerno Masaryk): el restaurante no da lista de disponibilidad, pide que el cliente proponga día y hora, y su mensaje automático se repite. Porfa ya no insiste con "¿qué lugar tienen?": le pide a la persona 2 o 3 opciones de día y hora (tarjeta "Porfa necesita un dato"), le avisa al lugar que en un momento se las pasa, y al recibirlas se las manda. Si el lugar repite el mismo mensaje, se aplica lo mismo sin gastar más turnos.
+
+## D-opciones-por-adelantado (21 dic 2026)
+Las preguntas previas de un plan o cita siempre incluyen "¿Qué día y hora quieres? Si tienes 2 o 3 opciones, dímelas todas", para que Porfa lleve las opciones desde el primer mensaje y no tenga que volver a preguntarle a la persona cuando el lugar las pida.
