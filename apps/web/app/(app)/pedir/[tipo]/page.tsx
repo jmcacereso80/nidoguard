@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { Error as Aviso, Etiqueta, Opcion, Pantalla, Pildora, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
 import { BuscarNumero, Canal, Obligatorio, TipoDeNumero } from "@/components/porfa/Numero";
 import { ApiError, Me, useApi } from "@/lib/api";
+import { DatosReservaHoja } from "@/components/porfa/DatosReservaHoja";
 import { faltaParaReservar } from "@/lib/micasa";
 import { COSTO_BUSQUEDA, costoEncargo, creditos } from "@/lib/billing";
 import { CATALOGO_BASE, CATEGORIAS, CUANDO, Categoria, Clasificacion, Contacto, Contactos, Encargo, Familiar, Preferencias, TIPOS, Tipo } from "@/lib/porfa";
@@ -189,14 +190,12 @@ function Pedir() {
 
   // --- Otra: la persona crea su propio tipo, lo asocia a una categoria y deja todos los datos ---
   const faltan = def.id === "plan" && me.data ? faltaParaReservar(me.data) : [];
-  if (faltan.length) return (
-    <Pantalla titulo="Antes de reservar" atras="/inicio" derecha={null}>
-      <p className="-mt-2 text-[16px] text-[#4A5B73]">Los lugares piden {faltan.join(" y ")} de quien reserva. Complétalo una vez y listo: Porfa lo usa en tus reservaciones.</p>
-      <div className="mt-auto flex flex-col gap-3 pt-6">
-        <Link className={boton} href={`/hogar/datos?volver=${encodeURIComponent(`/pedir/${t}`)}`}>Completar mis datos</Link>
-      </div>
-    </Pantalla>
-  );
+  const [hojaDatos, setHojaDatos] = useState<"cerrada" | "abierta" | "pedir">("cerrada");
+  const [yaOfrecida, setYaOfrecida] = useState(false);
+  useEffect(() => { if (faltan.length && !yaOfrecida) { setYaOfrecida(true); setHojaDatos("abierta"); } }, [faltan.length, yaOfrecida]);
+  const hoja = hojaDatos !== "cerrada" && faltan.length > 0 ? (
+    <DatosReservaHoja me={me.data} onCerrar={() => setHojaDatos("cerrada")} onGuardado={() => { const seguir = hojaDatos === "pedir"; setHojaDatos("cerrada"); if (seguir) { setError(null); crear.mutate({ modo: "porfa" }); } }} />
+  ) : null;
   if (otra) return (
     <Pantalla titulo="Otro tipo de contacto" atras={() => setOtra(null)}>
       <p className="-mt-2 text-[15px] text-[#4A5B73]">Lo guardo en tus contactos de confianza y le pregunto a él ahora.</p>
@@ -235,10 +234,11 @@ function Pedir() {
       <Aviso texto={error} />
       {sinSaldo && <Link href="/saldo/recargar" className="inline-flex h-11 items-center text-[15px] font-bold text-[#2B4BF2]">Recargar créditos</Link>}
       <div className="mt-auto flex flex-col gap-3 pt-6">
-        <button className={boton} disabled={crear.isPending} onClick={() => { setError(null); crear.mutate({ modo: "porfa" }); }}>Sí, encárgate tú</button>
+        <button className={boton} disabled={crear.isPending} onClick={() => { setError(null); if (faltan.length) { setHojaDatos("pedir"); return; } crear.mutate({ modo: "porfa" }); }}>Sí, encárgate tú</button>
         {destino?.modo !== "busca" && <button className={botonSuave} disabled={crear.isPending} onClick={() => { setError(null); crear.mutate({ modo: "yo" }); }}>Mejor yo lo mando</button>}
         <button className="h-11 text-[15px] font-bold text-[#4A5B73]" onClick={() => setRevisar(false)}>Cambiar algo</button>
       </div>
+      {hoja}
     </Pantalla>
   );
 
@@ -257,6 +257,7 @@ function Pedir() {
         </button>
         {!rapido && paso > 0 && <button className="h-11 text-[15px] font-bold text-[#4A5B73]" onClick={() => setPaso(paso - 1)}>Atrás</button>}
       </div>
+      {hoja}
     </Pantalla>
   );
 }

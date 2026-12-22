@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { Pulpo } from "@/components/porfa/Pulpo";
 import { Error as Aviso, Pantalla, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
 import { ApiError, Me, useApi } from "@/lib/api";
+import { DatosReservaHoja } from "@/components/porfa/DatosReservaHoja";
 import { faltaParaReservar } from "@/lib/micasa";
 import { CalendarioHoja } from "@/components/porfa/Calendario";
 import { Encargo, RESPUESTA_VIEJA_MIN, ResumenListo, diaLargo, haceTxt, hora } from "@/lib/porfa";
@@ -70,6 +71,7 @@ export default function EncargoPantalla() {
   const e = q.data;
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me") });
   const faltaReservar = me.data ? faltaParaReservar(me.data) : [];
+  const [hojaDatos, setHojaDatos] = useState<"cerrada" | "abierta" | "apartar">("cerrada");
   const msg = useQuery({ queryKey: ["mensaje", id], queryFn: () => api<{ texto: string; enlace: string }>(`/encargos/${id}/mensaje`), enabled: e?.modo === "yo" });
   const refrescar = () => { qc.invalidateQueries({ queryKey: ["encargo", id] }); qc.invalidateQueries({ queryKey: ["hoy"] }); };
   const fallo = (x: unknown) => setError(x instanceof ApiError ? x.message : "Algo salió mal. Inténtalo de nuevo.");
@@ -84,6 +86,9 @@ export default function EncargoPantalla() {
   const darDato = useMutation({ mutationFn: () => api(`/encargos/${id}/dato`, { method: "POST", body: JSON.stringify({ texto: dato.trim() }) }), onSuccess: () => { setDato(""); refrescar(); }, onError: fallo });
   const ya = useMutation({ mutationFn: () => api(`/encargos/${id}/ya-contestaron`, { method: "POST", body: JSON.stringify({ texto: contestaron }) }), onSuccess: refrescar, onError: fallo });
 
+  const hojaEl = hojaDatos !== "cerrada" && faltaReservar.length > 0 ? (
+    <DatosReservaHoja me={me.data} onCerrar={() => setHojaDatos("cerrada")} onGuardado={() => { const seguir = hojaDatos === "apartar"; setHojaDatos("cerrada"); if (seguir) siguiente.mutate("apartar"); }} />
+  ) : null;
   if (!e) return <Pantalla atras="/inicio"><p>Cargando…</p></Pantalla>;
   const v = e.vueltas.at(-1);
   const telefonoCard = e.telefono_compartido ? (
@@ -152,12 +157,12 @@ export default function EncargoPantalla() {
       {v.transcripcion && <details className={`${tarjeta} mt-3 px-4 py-3`}><summary className="cursor-pointer text-[15px] font-bold">Ver lo que dijeron completo</summary><p className="mt-2 whitespace-pre-wrap text-[14px] text-[#4A5B73]">{v.transcripcion}</p></details>}
       {!v.opciones?.length && <>
       <h2 className="mb-2 mt-6 text-[22px] font-bold">¿Qué hacemos?</h2>
-      {faltaReservar.length > 0 && (e.tipo === "plan" || e.tipo === "cita") && <p className="mb-2 rounded-2xl bg-[#FFE9DF] px-3 py-2 text-[14px] font-semibold">Para apartar, completa {faltaReservar.join(" y ")}. <Link className="underline" href={`/hogar/datos?volver=${encodeURIComponent(`/encargo/${id}`)}`}>Completar mis datos</Link></p>}
+      {faltaReservar.length > 0 && (e.tipo === "plan" || e.tipo === "cita") && <p className="mb-2 rounded-2xl bg-[#FFE9DF] px-3 py-2 text-[14px] font-semibold">Para apartar, completa {faltaReservar.join(" y ")}. <button type="button" className="underline" onClick={() => setHojaDatos("abierta")}>Completar mis datos</button></p>}
       {e.tipo === "plan" && <p className="mb-2 text-[13px] text-[#4A5B73]">Si el lugar pide un teléfono para mandarte la información, Porfa le da el tuyo. Después, la reservación la manejas tú desde tu celular.</p>}
       {!!v.horarios.length && !horario && <p className="mb-2 text-[13px] text-[#4A5B73]">Si vas a apartar, escoge arriba el horario.</p>}
       <div className="flex flex-col gap-2">
         {SIGUIENTE.map((s) => (
-          <button key={s.id} disabled={siguiente.isPending} onClick={() => (s.id === "preguntar" && !preguntando ? setPreguntando(true) : siguiente.mutate(s.id))} className={`${tarjeta} px-4 py-3 text-left`}>
+          <button key={s.id} disabled={siguiente.isPending} onClick={() => (s.id === "apartar" && faltaReservar.length > 0 && (e.tipo === "plan" || e.tipo === "cita") ? setHojaDatos("apartar") : s.id === "preguntar" && !preguntando ? setPreguntando(true) : siguiente.mutate(s.id))} className={`${tarjeta} px-4 py-3 text-left`}>
             <span className="block text-[16px] font-bold">{s.t}</span><span className="block text-[13px] text-[#4A5B73]">{s.d}</span>
           </button>
         ))}
@@ -165,6 +170,7 @@ export default function EncargoPantalla() {
       </>}
       {preguntando && !v.opciones?.length && <textarea aria-label="Qué quieres preguntar" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="¿Qué quieres que les pregunte?" value={nota} onChange={(x) => setNota(x.target.value)} />}
       <Aviso texto={error} />
+      {hojaEl}
     </Pantalla>
   );
 
