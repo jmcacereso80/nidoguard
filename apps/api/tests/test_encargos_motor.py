@@ -828,3 +828,18 @@ def test_lo_aburrido_se_pregunta_hasta_que_la_persona_y_el_lugar_ya_aceptaron(li
     e = _negocio_escribe(db, eid, "No hay consumo mínimo; cancelan hasta 24 h antes.", 3)
     assert motor.avanzar(db, e, lector, ahora + timedelta(minutes=10)) == "listo"
     assert motor._detalles_preguntados("Porfa: ¿Hay consumo mínimo?") and not motor._detalles_preguntados("Porfa: Quiere apartar: jueves 9 pm.\nNegocio: ¿Cancelación?")
+
+
+def test_a_un_restaurante_no_se_le_da_la_zona_ni_la_direccion_del_cliente(listo, db):
+    from app.models import Property
+    c, _ = listo
+    plan = enc(db, pedir(c, tipo="plan", que="cenar"))
+    prop = db.scalars(select(Property).limit(1)).first()
+    prop.city = "Ciudad de México"
+    plan.property_id = prop.id
+    db.commit()
+    ctx = motor._contexto(db, plan)
+    assert "Ciudad de México" not in ctx and "nunca des su dirección, colonia ni zona" in ctx
+    assert motor._variables(db, plan)["zona"] == "" and "nunca des su dirección, colonia ni zona" in ag.COMUN
+    plan.tipo = "servicio"  # a domicilio, la zona si hace falta
+    assert "Zona del cliente: Ciudad de México" in motor._contexto(db, plan) and motor._variables(db, plan)["zona"] == "Ciudad de México"

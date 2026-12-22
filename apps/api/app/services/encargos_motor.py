@@ -307,8 +307,11 @@ def _contexto(db: Session, e: Encargo) -> str:
         lineas.append(f"Con quién suele atenderse el cliente: {c.con_quien}")
     if c and c.notas:
         lineas.append(f"Notas sobre este negocio: {c.notas}")
-    if prop and prop.city:
-        lineas.append(f"Zona del cliente: {prop.city}")
+    if e.tipo == "servicio":  # al domicilio: solo ahi tiene sentido la zona (nunca la direccion exacta)
+        if prop and prop.city:
+            lineas.append(f"Zona del cliente: {prop.city}")
+    else:
+        lineas.append("El cliente VA a ese lugar: nunca des su dirección, colonia ni zona de su casa. Si la piden, di que no hace falta.")
     if e.detalles:
         lineas.append(f"Lo que el cliente ya respondió de antemano (úsalo para contestar sin preguntarle): {e.detalles}")
     lineas.append(f"Saludo que corresponde ahora (hora de México): {ag.saludo_hora()}. Preséntate con estas palabras: «Soy Porfa, la asistente de {_cliente(db, e)}».")
@@ -411,7 +414,7 @@ def _agente(e: Encargo) -> str:
 
 def _variables(db: Session, e: Encargo) -> dict[str, str]:
     prop = db.get(Property, e.property_id) if e.property_id else None
-    zona = (prop.city if prop and prop.city else "") or "su zona"
+    zona = ((prop.city if prop and prop.city else "") or "su zona") if e.tipo == "servicio" else ""
     sig = ((e.vueltas or [{}])[-1].get("siguiente") or {}) if e.estado == "confirmando" else {}
     accion = sig.get("accion") or "apartar"
     v = {"cliente": _cliente(db, e), "tipo": e.tipo, "que": e.que, "subtipo": e.subtipo or "", "para": _para(db, e) or "el cliente",
