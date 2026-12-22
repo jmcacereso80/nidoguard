@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     calls_window_end: int = 19  # lunes a viernes
     calls_window_end_sat: int = 17  # sabados de 9:00 a 17:00
     calls_window_end_sun: int = 14  # domingos de 9:00 a 14:00
+    calls_window_start_food: int = 10  # restaurantes, bares y cafeterias: todos los dias de 10:00 a 22:00 (atienden de noche y en fin de semana)
+    calls_window_end_food: int = 22
     calls_retry_after_min: int = 120  # segundo intento a quien no contesto
     request_ttl_hours: int = 24  # la busqueda se cierra con lo que haya
     max_cost_per_request_usd: float = 3.0

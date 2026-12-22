@@ -272,3 +272,7 @@ Nuevo: escanea QR de la hoja → "Crea tu cuenta para activar tu kit" → kit re
 ## D-modelo-chico-sin-pensamiento (21 dic 2026)
 - Las llamadas cortas a Haiku (clasificar, detectar lugar nombrado, pregunta de la llamada, preguntas previas) pasan por `services/llm.py`: sin "pensamiento" y con margen de tokens. Con el pensamiento prendido el modelo gastaba los 80 tokens razonando y el JSON salia cortado; la app caia en silencio al respaldo. Si una respuesta sale cortada o no se puede leer, ahora queda en el log.
 - Lugar nombrado: la consulta a Apify es solo el nombre, con tope de 3 resultados de Maps (`maxCrawledPlacesPerSearch: 3`). El nombre del resultado debe incluir todas las palabras del lugar (menos articulos y "restaurante"): "Tiffany & Co." no es "Tiffany Cafe".
+
+## D-horario-por-negocio (21 dic 2026)
+- El horario de contacto (WhatsApp y llamadas de los encargos) depende del negocio: restaurantes, bares y cafeterías, todos los días de 10:00 a 22:00 (hora de México); lo demás sigue lunes a viernes 9–19, sábado 9–17, domingo 9–14. Cada mensaje de WhatsApp guarda su ventana (`whatsapp_messages.ventana`, migración 0034).
+- Siguiente paso posible: usar el horario real de Google Maps (Apify lo trae) cuando se conozca.

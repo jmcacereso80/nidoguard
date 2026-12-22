@@ -107,7 +107,7 @@ def test_llamada_sin_contestar_se_reintenta_con_otra_llamada(listo, db):
 def test_llamada_fuera_de_horario_espera_y_no_se_da_por_perdida(listo, db, monkeypatch):
     c, llamadas = listo
     monkeypatch.setattr(get_settings(), "calls_window_enabled", True)
-    monkeypatch.setattr(motor.call_policy, "in_window", lambda now: False)
+    monkeypatch.setattr(motor.call_policy, "in_window", lambda now, v="comercial": False)
     eid = pedir(c, canal="llamada")
     e = enc(db, eid)
     assert e.contactado_at is None and llamadas == []
@@ -585,3 +585,39 @@ def test_consulta_a_apify_de_un_lugar_es_chica(monkeypatch):
     monkeypatch.setattr(numeros.whatsapp, "canal_de", lambda tel: "llamada")
     ops = numeros.lugares("Tiffany Café", "Ciudad de México", n=3, max_resultados=3, filtro=lambda n: numeros.coincide(n, "Tiffany Café"))
     assert enviados[0]["searchStringsArray"] == ["Tiffany Café"] and enviados[0]["maxCrawledPlacesPerSearch"] == 3 and len(ops) == 1
+
+
+def _mx(y, m, d, h, mi=0):
+    from zoneinfo import ZoneInfo
+    return datetime(y, m, d, h, mi, tzinfo=ZoneInfo("America/Mexico_City")).astimezone(timezone.utc)
+
+
+def test_el_horario_de_contacto_depende_del_negocio(monkeypatch):
+    from app.services import call_policy as cp
+    monkeypatch.setattr(get_settings(), "calls_window_enabled", True)
+    assert cp.ventana_de("plan", "Restaurantes") == "comida" and cp.ventana_de("plan", "Bares") == "comida" and cp.ventana_de("cita", "Dentista") == "comercial"
+    lunes_8pm, lunes_10pm, domingo_4pm = _mx(2026, 12, 21, 20), _mx(2026, 12, 21, 22), _mx(2026, 12, 27, 16)
+    assert not cp.in_window(lunes_8pm) and cp.in_window(lunes_8pm, "comida")  # a un restaurante se le escribe a las 8 pm
+    assert not cp.in_window(lunes_10pm, "comida") and cp.in_window(_mx(2026, 12, 21, 10), "comida") and not cp.in_window(_mx(2026, 12, 21, 9, 59), "comida")
+    assert cp.in_window(domingo_4pm, "comida") and not cp.in_window(domingo_4pm)  # y en domingo en la tarde
+    assert cp.next_open(lunes_10pm, "comida") == _mx(2026, 12, 22, 10)
+
+
+def test_whatsapp_a_un_restaurante_sale_de_noche_y_el_de_oficina_espera(db, monkeypatch):
+    from app.services import whatsapp as wa
+    from app.models import WhatsappMessage
+    s = get_settings()
+    for k, v in dict(whatsapp_enabled=True, whatsapp_provider="fake", whatsapp_allowlist="", whatsapp_require_check=False, calls_window_enabled=True).items():
+        monkeypatch.setattr(s, k, v)
+    db.query(WhatsappMessage).delete(); db.commit()  # sin mensajes de otras pruebas en la cola
+    noche = _mx(2026, 12, 21, 20, 5)
+    cena = wa.queue(db, None, "+525511110001", "encargo", "Hola, una mesa para 2", cold=True, now=noche, ventana="comida")
+    dentista = wa.queue(db, None, "+525511110002", "encargo", "Hola, una limpieza", cold=True, now=noche)
+    cena.not_before = dentista.not_before = None
+    db.commit()
+    out = wa.flush(db, now=noche)
+    db.commit()
+    db.expire_all()
+    assert out["enviados"] == 1
+    por = {m.phone_e164: m.status for m in db.scalars(select(WhatsappMessage).where(WhatsappMessage.phone_e164.in_(["+525511110001", "+525511110002"])))}
+    assert por == {"+525511110001": "enviado", "+525511110002": "en_cola"}  # el del dentista espera a la mañana

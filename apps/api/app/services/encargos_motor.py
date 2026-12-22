@@ -141,13 +141,18 @@ def _cuando_txt(t: datetime, now: datetime) -> str:
     return f"{dia} a las {h}:{l.minute:02d} {'am' if l.hour < 12 else 'pm'}"
 
 
+def _ventana(e: Encargo) -> str:
+    """Horario de contacto de este encargo: un restaurante no se contacta como una oficina."""
+    return call_policy.ventana_de(e.tipo, e.subtipo)
+
+
 def proximo_intento(e: Encargo) -> datetime | None:
     """Cuando vuelve a intentar Porfa con este lugar. None si ya no hay mas intentos o no se esta esperando uno."""
     if e.estado != "preguntando" or e.intentos < 1 or e.intentos >= _max_intentos(e) or not e.contactado_at or e.retell_call_id or "Negocio:" in (e.charla or ""):
         return None
     t = _utc(e.contactado_at) + timedelta(minutes=ESPERA_LLAMADA_MIN if e.canal == "llamada" else ESPERA_WA_MIN)
-    if e.canal == "llamada" and not call_policy.in_window(t):
-        t = call_policy.next_open(t)
+    if e.canal == "llamada" and not call_policy.in_window(t, _ventana(e)):
+        t = call_policy.next_open(t, _ventana(e))
     return t
 
 
@@ -184,7 +189,7 @@ def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime, cerrar: 
     transcripcion = scrub(texto[-8000:])
     if d.resultado == "sin_info":
         if d.pregunta and e.canal == "whatsapp" and texto.count("Porfa:") <= MAX_PREGUNTAS:
-            whatsapp.queue(db, None, e.destino_telefono, "encargo", ag.mensaje_pregunta(cliente=_cliente(db, e), pregunta=scrub(d.pregunta) or d.pregunta))
+            whatsapp.queue(db, None, e.destino_telefono, "encargo", ag.mensaje_pregunta(cliente=_cliente(db, e), pregunta=scrub(d.pregunta) or d.pregunta), ventana=_ventana(e))
             e.charla = texto + f"\nPorfa: {d.pregunta}"
             return "pregunta_de_seguimiento"
         if cerrar:
@@ -276,7 +281,7 @@ def _conversar(db: Session, e: Encargo, extractor: Extractor, now: datetime, tex
         _avisar(db, e, "encargo_dato")
     if not mensaje:
         return None
-    whatsapp.queue(db, None, e.destino_telefono, "encargo", mensaje)
+    whatsapp.queue(db, None, e.destino_telefono, "encargo", mensaje, ventana=_ventana(e))
     e.charla = f"{texto}\nPorfa: {mensaje}"
     e.contactado_at = now
     return "pregunta_al_cliente" if pidio_dato else "conversando"
@@ -292,7 +297,7 @@ def _enviar_whatsapp(db: Session, e: Encargo, now: datetime, extractor=None) -> 
         cuerpo = ag.mensaje_pregunta(cliente=cliente, pregunta=sig.get("nota") or "") if sig.get("accion") == "preguntar" else ag.mensaje_apartar(cliente=cliente, que=e.que, acuerdo=acuerdo(e), horario=sig.get("nota") if sig.get("accion") == "apartar" else None, precio=(e.vueltas or [{}])[-1].get("precio"), para=_para(db, e))
     else:
         cuerpo = _primer_mensaje(db, e, extractor, now)
-    whatsapp.queue(db, None, e.destino_telefono, "encargo", cuerpo, cold=True, now=now)
+    whatsapp.queue(db, None, e.destino_telefono, "encargo", cuerpo, cold=True, now=now, ventana=_ventana(e))
     e.charla = (e.charla or "") + f"\nPorfa: {cuerpo}"
     return True
 
@@ -326,7 +331,7 @@ def _llamar(db: Session, e: Encargo, now: datetime) -> bool:
     s = get_settings()
     ok, _ = retell.allowed(e.destino_telefono)
     agente = _agente(e)
-    if not (s.voice == "retell" and ok and agente and call_policy.in_window(now)):
+    if not (s.voice == "retell" and ok and agente and call_policy.in_window(now, _ventana(e))):
         return False
     try:
         data = retell.RetellCaller()._post("/v2/create-phone-call", {
@@ -439,7 +444,7 @@ def avanzar(db: Session, e: Encargo, extractor: Extractor, now: datetime | None 
             e.retell_call_id = None
         return "llamando"
     if e.contactado_at is None:
-        if _canal_preferido(db, e) == "llamada" and not call_policy.in_window(now):
+        if _canal_preferido(db, e) == "llamada" and not call_policy.in_window(now, _ventana(e)):
             return "esperando_horario"  # a los negocios solo se les llama en horario de atencion; se espera, no se da por perdido
         if contactar(db, e, now, extractor):
             return "contactado"

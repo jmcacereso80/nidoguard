@@ -623,6 +623,7 @@ class WhatsappMessage(Base):
     cold: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # primer mensaje a alguien que nunca nos ha escrito
     external_id: Mapped[str | None] = mapped_column(String(120), unique=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    ventana: Mapped[str] = mapped_column(String(12), default="comercial", server_default="comercial")  # horario en que puede salir: comercial | comida (ver call_policy)
     not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = now()

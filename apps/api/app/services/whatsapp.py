@@ -170,14 +170,14 @@ def healthy(db: Session, now: datetime | None = None) -> bool:
 
 # ------------------------------------------------------------------ cola y envio
 def queue(db: Session, call: ServiceCall | None, number: str, kind: str, body: str, *, provider_id=None, cold: bool = False,
-          delay_s: tuple[int, int] = (8, 25), now: datetime | None = None) -> WhatsappMessage:
+          delay_s: tuple[int, int] = (8, 25), now: datetime | None = None, ventana: str = "comercial") -> WhatsappMessage:
     """Registra un mensaje para que salga en el siguiente paso, con una pausa al azar (nadie escribe en el mismo segundo)."""
     now = now or datetime.now(timezone.utc)
     # Ritmo global: cada mensaje sale despues del ultimo que ya esta en la cola (nunca dos al mismo tiempo, venga de donde venga).
     tail = db.scalar(select(func.max(WhatsappMessage.not_before)).where(WhatsappMessage.direction == "sal", WhatsappMessage.status == "en_cola"))
     base = max(now, _utc(tail)) if tail else now
     m = WhatsappMessage(direction="sal", phone_e164=number, provider_id=provider_id or (call.provider_id if call else None), call_id=call.id if call else None,
-                        kind=kind, body=body, status="en_cola", cold=cold, not_before=base + timedelta(seconds=random.randint(*delay_s)))
+                        kind=kind, body=body, status="en_cola", cold=cold, ventana=ventana, not_before=base + timedelta(seconds=random.randint(*delay_s)))
     db.add(m)
     return m
 
@@ -194,13 +194,14 @@ def flush(db: Session, sender: WhatsAppSender | None = None, now: datetime | Non
         return out
     now = now or datetime.now(timezone.utc)
     s = get_settings()
-    if not call_policy.in_window(now):
+    abiertas = [v for v in ("comercial", "comida") if call_policy.in_window(now, v)]
+    if not abiertas:
         out["en_espera"] = db.scalar(select(func.count()).select_from(WhatsappMessage).where(WhatsappMessage.direction == "sal", WhatsappMessage.status == "en_cola")) or 0
         return out
     sender = sender or get_sender()
     cold_sent = False
     sent_now = 0
-    pending = db.scalars(select(WhatsappMessage).where(WhatsappMessage.direction == "sal", WhatsappMessage.status == "en_cola",
+    pending = db.scalars(select(WhatsappMessage).where(WhatsappMessage.direction == "sal", WhatsappMessage.status == "en_cola", WhatsappMessage.ventana.in_(abiertas),
                                                        (WhatsappMessage.not_before.is_(None)) | (WhatsappMessage.not_before <= now))
                          .order_by(WhatsappMessage.created_at).limit(20))
     last_cold = db.scalar(select(func.max(WhatsappMessage.sent_at)).where(WhatsappMessage.direction == "sal", WhatsappMessage.cold.is_(True), WhatsappMessage.status == "enviado"))

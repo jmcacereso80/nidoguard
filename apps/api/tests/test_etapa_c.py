@@ -187,12 +187,12 @@ def test_confirmacion_fuera_de_horario_espera_se_marca_al_abrir_y_se_puede_cance
     r = c.get(f"/service-requests/{r['id']}").json()
     c.put("/me/phone", json={"phone": "55 1234 5678"})
     n = len(enviados)
-    monkeypatch.setattr(call_policy, "in_window", lambda now: False)  # son las 9 de la noche
+    monkeypatch.setattr(call_policy, "in_window", lambda now, v="comercial": False)  # son las 9 de la noche
     s = c.post(f"/service-requests/{r['id']}/schedule", json={"quote_id": r["quotes"][0]["id"], "slot_index": 0, "consent": True}).json()
     assert len(enviados) == n and s["resumes_at"]  # no se marca fuera de horario y la app dice cuándo sigue
     ap = db.scalar(select(ServiceAppointment).where(ServiceAppointment.id == uuid.UUID(s["appointment"]["id"])))
     tel = db.get(ServiceProvider, ap.provider_id).phone_e164
-    monkeypatch.setattr(call_policy, "in_window", lambda now: True)  # abre el horario
+    monkeypatch.setattr(call_policy, "in_window", lambda now, v="comercial": True)  # abre el horario
     c.get(f"/service-requests/{r['id']}")
     assert len(enviados) == n + 1 and enviados[-1]["retell_llm_dynamic_variables"]["tipo"] == "agendar"
     assert enviados[-1]["to_number"] == tel  # se llama al teléfono del técnico (en la prueba, el de la persona)
@@ -203,11 +203,11 @@ def test_cancelar_la_visita_cancela_la_llamada_de_confirmacion_en_cola(real, db,
     r = buscar(c, db, tokens)
     analizada(c, 1)
     r = c.get(f"/service-requests/{r['id']}").json()
-    monkeypatch.setattr(call_policy, "in_window", lambda now: False)
+    monkeypatch.setattr(call_policy, "in_window", lambda now, v="comercial": False)
     s = c.post(f"/service-requests/{r['id']}/schedule", json={"quote_id": r["quotes"][0]["id"], "slot_index": 0, "consent": True}).json()
     n = len(enviados)
     assert c.post(f"/appointments/{s['appointment']['id']}/cancel").status_code == 200
-    monkeypatch.setattr(call_policy, "in_window", lambda now: True)
+    monkeypatch.setattr(call_policy, "in_window", lambda now, v="comercial": True)
     out = c.get(f"/service-requests/{r['id']}").json()
     assert len(enviados) == n and out["status"] == "lista"  # ya no sale la llamada y puede elegir otra cotización
     assert c.post(f"/service-requests/{r['id']}/cancel").status_code == 200  # y también puede cancelar todo, con cotizaciones listas
@@ -259,7 +259,7 @@ def test_cancelar_una_visita_sin_confirmar_no_llama_al_tecnico(real, db, monkeyp
     r = buscar(c, db, tokens)
     analizada(c, 1)
     r = c.get(f"/service-requests/{r['id']}").json()
-    monkeypatch.setattr(call_policy, "in_window", lambda now: False)
+    monkeypatch.setattr(call_policy, "in_window", lambda now, v="comercial": False)
     s = c.post(f"/service-requests/{r['id']}/schedule", json={"quote_id": r["quotes"][0]["id"], "slot_index": 0, "consent": True}).json()
     n = len(enviados)
     assert c.post(f"/appointments/{s['appointment']['id']}/cancel").status_code == 200
