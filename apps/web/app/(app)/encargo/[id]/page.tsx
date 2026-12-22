@@ -153,9 +153,16 @@ export default function EncargoPantalla() {
       <div className="flex flex-col items-center pt-8 text-center">
         <Pulpo pose="llamada" alto={132} alt="Porfa está en eso" />
         <h1 className="mt-4 text-[32px] font-bold leading-[1.1]">Va, estoy en eso</h1>
-        <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? `Ya le pedí a ${e.destino_nombre ?? "el negocio"} que aparte lo que escogiste. Falta que lo confirme.` : e.destino_nombre ? `Le escribí a ${e.destino_nombre}. Falta que conteste.` : "Estoy buscando opciones cerca."}</p>
+        <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? `Ya le pedí a ${e.destino_nombre ?? "el negocio"} que aparte lo que escogiste. Falta que lo confirme.` : e.destino_nombre ? `${e.canal_destino === "llamada" ? "Le llamé" : "Le escribí"} a ${e.destino_nombre}. Falta que conteste.` : "Estoy buscando opciones cerca."}</p>
       </div>
       <div className={`${tarjeta} mt-8 p-4`}><p className="text-[18px] font-bold">{e.titulo}</p>{e.cuando_texto && <p className="mt-1 text-[14px] text-[#4A5B73]">{e.cuando_texto}</p>}{e.para && <p className="text-[14px] text-[#4A5B73]">Para {e.para}</p>}</div>
+      {e.aviso_intento && (
+        <section role="status" className="mt-4 rounded-[26px] bg-[#FFD3C2] p-4">
+          <p className="text-[18px] font-bold leading-tight">No pude hablar con el lugar</p>
+          <p className="mt-1 text-[15px] text-[#12263F]/90">{e.aviso_intento}</p>
+          <button className="mt-3 h-11 w-full rounded-full bg-white text-[15px] font-bold text-[#12263F]" disabled={cancelar.isPending} onClick={() => cancelar.mutate()}>Cancelar encargo</button>
+        </section>
+      )}
       {e.dato_pendiente && (
         <section className="mt-4 rounded-[26px] bg-[#FFD3C2] p-4">
           <p className="text-[13px] font-bold uppercase tracking-wide text-[#12263F]/70">Necesito un dato tuyo</p>

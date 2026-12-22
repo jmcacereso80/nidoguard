@@ -55,7 +55,7 @@ def test_cada_caso_tiene_su_agente_y_comparten_lo_comun():
     guiones = {r: ag.guion(r) for r in ag.ROLES}
     assert len(set(guiones.values())) == 5
     for g in guiones.values():  # lo comun: dice que es asistente virtual y nunca da datos del cliente
-        assert "asistente virtual" in g and "NUNCA des tarjetas" in g
+        assert "asistente virtual" in g and "NUNCA des tarjetas" in g and "NUNCA preguntes si tiene un momento" in g
     assert "PEDIR UNA CITA" in guiones["citas"] and "PEDIR UNA CITA" not in guiones["servicios"]
 
 
@@ -93,7 +93,7 @@ def test_llamada_sin_contestar_se_reintenta_con_otra_llamada(listo, db):
     e = enc(db, eid); t0 = e.contactado_at
     assert e.canal == "llamada" and llamadas[0]["override_agent_id"] == "agent_citas"
     v = llamadas[0]["retell_llm_dynamic_variables"]
-    assert v["que"] == "limpieza dental" and "asistente virtual" in v["saludo"] and llamadas[0]["metadata"] == {"encargo_id": eid}
+    assert v["que"] == "limpieza dental" and "la asistente de" in v["saludo"] and "un momento" not in v["saludo"] and "asistente virtual" not in v["saludo"] and llamadas[0]["metadata"] == {"encargo_id": eid}
     assert motor.avanzar(db, e, None, t0 + timedelta(minutes=1)) == "llamando"
     r = motor.handle_call(db, {"event": "call_ended", "call": {"metadata": {"encargo_id": eid}, "disconnection_reason": "dial_no_answer"}}, None)
     assert r == "no_contesto"
@@ -410,3 +410,34 @@ def test_buscar_el_numero_cuesta_medio_credito_solo_si_lo_encuentra(listo, db, m
     assert c.post("/contactos/buscar", json={"nombre": "Maximo Bistrot"}).status_code == 200
     assert _saldo(db, org) == 0
     assert c.post("/contactos/buscar", json={"nombre": "Maximo Bistrot"}).status_code == 402  # sin saldo no se busca
+
+
+def test_la_peticion_va_directo_en_el_saludo_sin_pedir_un_momento(monkeypatch):
+    from app.services import encargos_agentes as ag
+    monkeypatch.setattr("app.config.get_settings", lambda: type("S", (), {"claude_key": ""})())
+    p = ag.peticion("plan", "mesa para 6 en Maximo Bistrot", "el sábado")
+    assert "mesa para 6 en Maximo Bistrot" in p and "sábado" in p
+    s = ag.saludo("planes")
+    assert s.startswith("Hola, buen día. Soy Porfa, la asistente de {{cliente}}.") and "un momento" not in s and "virtual" not in s
+
+
+def test_si_cuelgan_se_le_avisa_a_la_persona_y_se_dice_cuando_se_reintenta(listo, db, monkeypatch):
+    c, llamadas = listo
+    avisos = []
+    monkeypatch.setattr(motor.push, "notify", lambda db_, plantilla, ctx, user: avisos.append((plantilla, ctx)))
+    eid = pedir(c, canal="llamada")
+    e = enc(db, eid)
+    assert motor.aviso_intento(e) is None  # la primera llamada va en curso: nada que avisar todavia
+    motor.handle_call(db, {"event": "call_analyzed", "call": {"metadata": {"encargo_id": eid}, "disconnection_reason": "user_hangup", "transcript": "Agent: Hola, buen día."}}, None)
+    db.commit()
+    e = enc(db, eid)
+    reintento = [a for a in avisos if a[0] == "encargo_reintento"]
+    assert reintento and "colgaron" in reintento[0][1]["detalle"] and "Vuelvo a intentar" in reintento[0][1]["detalle"] and "cancél" in reintento[0][1]["detalle"]
+    aviso = motor.aviso_intento(e)
+    assert "Dra. Pérez" in aviso and "Vuelvo a intentar" in aviso and "cancélalo" in aviso
+    assert c.get(f"/encargos/{eid}").json()["aviso_intento"] == aviso
+    # segundo intento sin contestar: ya no hay mas, no se promete otro
+    motor.avanzar(db, e, None, e.contactado_at + timedelta(minutes=130))
+    motor.handle_call(db, {"event": "call_ended", "call": {"metadata": {"encargo_id": eid}, "disconnection_reason": "dial_no_answer"}}, None)
+    db.commit()
+    assert motor.aviso_intento(enc(db, eid)) is None

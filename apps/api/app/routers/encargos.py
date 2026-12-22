@@ -207,7 +207,7 @@ def _encargo(db: Session, e: Encargo) -> dict:
             "destino_nombre": e.destino_nombre, "destino_telefono": e.destino_telefono, "cuando_texto": e.cuando_texto,
             "vueltas": e.vueltas or [], "resultado": e.resultado, "inicio": e.inicio.isoformat() if e.inicio else None,
             "fin": e.fin.isoformat() if e.fin else None, "creditos": plans.a_creditos(e.creditos), "canal_destino": e.destino_canal,
-            "necesita_ok": e.estado == "respuesta", "resumen_listo": svc.resumen_listo(e, fam.nombre if fam else None) if e.estado == "listo" else None, "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
+            "aviso_intento": encargos_motor.aviso_intento(e), "necesita_ok": e.estado == "respuesta", "resumen_listo": svc.resumen_listo(e, fam.nombre if fam else None) if e.estado == "listo" else None, "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
             "creado": e.created_at.isoformat() if e.created_at else None}
 
 

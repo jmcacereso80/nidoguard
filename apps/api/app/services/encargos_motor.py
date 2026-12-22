@@ -108,18 +108,18 @@ def reiniciar(e: Encargo) -> None:
     e.dato_pendiente = None
 
 
-def _avisar(db: Session, e: Encargo, plantilla: str) -> None:
+def _avisar(db: Session, e: Encargo, plantilla: str, **extra) -> None:
     try:
-        push.notify(db, plantilla, {"id": str(e.id), "titulo": svc.titulo(e.tipo, e.que)}, e.created_by)
+        push.notify(db, plantilla, {"id": str(e.id), "titulo": svc.titulo(e.tipo, e.que), **extra}, e.created_by)
     except Exception:
         log.exception("No se pudo avisar por push")
 
 
-def _dejar_respuesta(db: Session, e: Encargo, resumen: str, **kw) -> None:
+def _dejar_respuesta(db: Session, e: Encargo, resumen: str, plantilla: str = "encargo_respuesta", **kw) -> None:
     svc.agregar_vuelta(e, resumen=resumen, **kw)
     svc.pasar_a_respuesta(e)
     reiniciar(e)
-    _avisar(db, e, "encargo_respuesta")
+    _avisar(db, e, plantilla)
 
 
 def _marcar_no_confirmada(e: Encargo) -> None:
@@ -131,7 +131,35 @@ def _marcar_no_confirmada(e: Encargo) -> None:
 def _sin_respuesta(db: Session, e: Encargo, motivo: str = "") -> None:
     quien = e.destino_nombre or "ese lugar"
     billing.devolver_encargo(db, e)  # no se logro hablar con el negocio: se devuelve lo que costo
-    _dejar_respuesta(db, e, f"No pude hablar con {quien}{motivo}. ¿Intento con otro lugar cerca?")
+    _dejar_respuesta(db, e, f"No pude hablar con {quien}{motivo}. ¿Intento con otro lugar cerca?", plantilla="encargo_sin_respuesta")
+
+
+def _cuando_txt(t: datetime, now: datetime) -> str:
+    l, hoy = t.astimezone(MX), now.astimezone(MX).date()
+    dia = "hoy" if l.date() == hoy else "mañana" if (l.date() - hoy).days == 1 else l.strftime("%d/%m")
+    h = l.hour % 12 or 12
+    return f"{dia} a las {h}:{l.minute:02d} {'am' if l.hour < 12 else 'pm'}"
+
+
+def proximo_intento(e: Encargo) -> datetime | None:
+    """Cuando vuelve a intentar Porfa con este lugar. None si ya no hay mas intentos o no se esta esperando uno."""
+    if e.estado != "preguntando" or e.intentos < 1 or e.intentos >= _max_intentos(e) or not e.contactado_at or e.retell_call_id or "Negocio:" in (e.charla or ""):
+        return None
+    t = _utc(e.contactado_at) + timedelta(minutes=ESPERA_LLAMADA_MIN if e.canal == "llamada" else ESPERA_WA_MIN)
+    if e.canal == "llamada" and not call_policy.in_window(t):
+        t = call_policy.next_open(t)
+    return t
+
+
+def aviso_intento(e: Encargo, now: datetime | None = None) -> str | None:
+    """Lo que la persona debe saber cuando un intento no funciono: que paso, cuando se vuelve a intentar y que puede cancelar."""
+    t = proximo_intento(e)
+    if t is None:
+        return None
+    now = now or _now()
+    quien = e.destino_nombre or "ese lugar"
+    return (f"Llamé a {quien} a las {_cuando_txt(_utc(e.contactado_at), now).split(' a las ')[1]} y no pude hablar con nadie (no contestaron o colgaron). "
+            f"Vuelvo a intentar {_cuando_txt(t, now)}. Si prefieres que no siga, cancélalo.")
 
 
 def _leer(db: Session, e: Encargo, extractor: Extractor, now: datetime, cerrar: bool = False) -> str:
@@ -282,7 +310,10 @@ def _variables(db: Session, e: Encargo) -> dict[str, str]:
          "cuando": e.cuando_texto or "lo antes posible", "con_quien": _con_quien(db, e), "notas": "", "zona": zona, "datos_para": _datos_para(db, e),
          "accion": accion, "acuerdo": acuerdo(e) if e.estado == "confirmando" else "", "pregunta": sig.get("nota") or ""}
     rol = "confirmar" if e.estado == "confirmando" else ag.ROL_DE_TIPO[e.tipo]
-    v["saludo"] = ag.saludo(rol).replace("{{cliente}}", v["cliente"]).replace("{{que}}", e.que)
+    saludo = ag.saludo(rol)
+    if "{{peticion}}" in saludo:
+        saludo = saludo.replace("{{peticion}}", ag.peticion(e.tipo, e.que, e.cuando_texto))
+    v["saludo"] = saludo.replace("{{cliente}}", v["cliente"]).replace("{{que}}", e.que)
     c = db.get(Contacto, e.contacto_id) if e.contacto_id else None
     if c and c.notas:
         v["notas"] = c.notas
@@ -467,6 +498,11 @@ def handle_call(db: Session, payload: dict, extractor: Extractor, now: datetime 
     if razon in NO_ANSWER or (event == "call_analyzed" and len((data.get("transcript") or "").strip()) < 40):
         e.retell_call_id = None
         e.contactado_at = now  # el reintento sigue el ritmo del tick
+        t = proximo_intento(e)
+        if t is not None:
+            quien = e.destino_nombre or "ese lugar"
+            que_paso = "no contestaron" if razon in NO_ANSWER else "contestaron pero colgaron antes de que pudiera preguntar"
+            _avisar(db, e, "encargo_reintento", detalle=f"Llamé a {quien} y {que_paso}. Vuelvo a intentar {_cuando_txt(t, now)}. Si prefieres que no siga, entra y cancélalo.")
         return "no_contesto"
     if event == "call_analyzed":
         e.retell_call_id = None

@@ -13,10 +13,10 @@ NOMBRES = {"citas": "Porfa Citas", "servicios": "Porfa Servicios", "planes": "Po
 VARIABLE_ENV = {r: f"RETELL_AGENT_ID_{r.upper()}" for r in ROLES}
 SALUDO = "{{saludo}}"
 
-COMUN = """Eres el asistente de voz de Porfa, un asistente virtual que hace pendientes por encargo de una persona (el cliente: {{cliente}}). Hablas en español de México, de usted, con frases cortas, tono cálido y sin prisa.
+COMUN = """Eres Porfa, la asistente de voz que hace pendientes por encargo de una persona (el cliente: {{cliente}}). Hablas en español de México, de usted, con frases cortas, tono cálido y sin prisa.
 
 ## QUIÉN ERES Y QUÉ LÍMITES TIENES
-- Siempre dices que llamas de Porfa, un asistente virtual, de parte de {{cliente}}. Si te preguntan si eres una persona o un robot, lo dices con claridad: eres un asistente virtual.
+- Te presentas como Porfa, la asistente de {{cliente}}. La primera frase que dices ya trae la pregunta: NUNCA preguntes si tiene un momento ni si te puede ayudar; escucha la respuesta y sigue con lo que falta. Si te preguntan directamente si eres una persona o un robot, lo dices con claridad: eres un asistente virtual de Porfa, y sigues con lo que necesitas.
 - Tu trabajo es CONSEGUIR INFORMACIÓN y anotarla con exactitud. NUNCA confirmas, apartas ni aceptas algo en nombre del cliente, salvo cuando el tipo de llamada es "confirmar" y el cliente ya dio su OK.
 - NUNCA des tarjetas, datos de pago, dirección exacta, correo ni teléfonos del cliente. Si los piden, di que el cliente los da directamente cuando decida.
 - Si te hacen una pregunta sobre el pedido o sobre {{para}} (nombre, tipo, raza, edad, notas), RESPÓNDELA tú con los DATOS DE {{para}} que tienes abajo y sigue con lo que necesitas conseguir. Nunca le devuelvas su pregunta. Si el dato no lo tienes, di que lo confirmas con el cliente y avanza con lo demás.
@@ -42,7 +42,7 @@ Datos: trabajo {{que}} ({{subtipo}}); para {{para}} (datos de {{para}}: {{datos_
 Describe el trabajo en una o dos frases y obtén: 1) si pueden ir y cuándo (dos o tres opciones de día y hora); 2) cuánto cobran la visita o el diagnóstico; 3) un rango de precio del trabajo, aclarando que es aproximado; 4) si dan garantía; 5) el nombre de quien atiende. Solo dices la zona, nunca la dirección exacta. NO agendes todavía.""",
     "planes": """## ESTA LLAMADA: PREGUNTAR POR UN PLAN O RESERVACIÓN
 Datos: lo que quiere hacer el cliente: {{que}} ({{subtipo}}); para {{para}} (datos de {{para}}: {{datos_para}}); cuándo: {{cuando}}; notas: {{notas}}.
-Obtén: 1) si hay lugar o fecha disponible para el día y las personas que pide el cliente, y si no, las opciones más cercanas; 2) consumo mínimo, anticipo o costo por persona; 3) políticas de cancelación; 4) horarios y, si aplica, menú o paquetes. NO reserves todavía.""",
+Obtén: 1) si hay lugar o fecha disponible para el día y las personas que pide el cliente, y si no, la fecha y hora disponible MÁS CERCANA (y una o dos opciones más); 2) consumo mínimo, anticipo o costo por persona; 3) políticas de cancelación; 4) horarios y, si aplica, menú o paquetes. NO reserves todavía.""",
     "empresas": """## ESTA LLAMADA: ACLARAR UN ASUNTO CON UNA EMPRESA
 Datos: el asunto del cliente: {{que}} ({{subtipo}}); notas: {{notas}}.
 Explica el asunto con calma y obtén: 1) el folio o número de caso; 2) qué solución proponen; 3) en cuánto tiempo; 4) nombre y área de quien atiende; 5) si lo mandan por escrito y a qué medio. No aceptes cargos, pagos ni cambios en nombre del cliente. Si piden datos que no tienes, di que el cliente los da directamente.""",
@@ -58,10 +58,39 @@ def guion(rol: str) -> str:
     return f"{GUIONES[rol]}\n\n{COMUN}"
 
 
+PREGUNTA_TIPO = {"cita": "citas", "servicio": "servicios a domicilio", "plan": "reservaciones y planes", "empresa": "asuntos con una empresa"}
+
+
+def peticion(tipo: str, que: str, cuando: str | None) -> str:
+    """La peticion de la persona, dicha directo al negocio (una frase). Se arma con Claude; si falla, con las palabras de la persona."""
+    q = (que or "").strip().rstrip(" .,;:")
+    cu = (cuando or "").strip()
+    cu = "" if not cu or cu.lower().rstrip(".") in ("lo antes posible", "verificar cuando hay disponibilidad") else cu
+    try:
+        import anthropic
+        from ..config import get_settings
+        s = get_settings()
+        if not s.claude_key:
+            raise RuntimeError("sin llave")
+        r = anthropic.Anthropic(api_key=s.claude_key, timeout=8).messages.create(
+            model=s.care_model, max_tokens=120,
+            messages=[{"role": "user", "content": (
+                "Una persona le encargó a su asistente esto (lo escribió en primera persona): «" + q + "»" + (f". Para cuándo: «{cu}»" if cu else "") +
+                ". Escribe lo que la asistente le dice por teléfono al negocio: UNA sola pregunta directa, en español de México, de usted, "
+                "con las mismas palabras y datos de la persona (nombre del lugar, fecha, número de personas), sin presentarte, sin saludar y sin preguntar si tiene un momento. "
+                "Si pide la reservación o cita más cercana, pregunta por la fecha y hora disponible más cercana. Máximo 30 palabras. Responde solo con la pregunta.")}])
+        t = "".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip().strip('"«»')
+        if 15 <= len(t) <= 300 and "?" in t:
+            return t
+    except Exception:
+        pass
+    return f"Le llamo para preguntar lo siguiente: {q}." + (f" Para {cu}." if cu else "") + " ¿Me ayuda con eso?"
+
+
 def saludo(rol: str) -> str:
     if rol == "confirmar":
-        return "Hola, buen día. Le llamo de Porfa, un asistente virtual, de parte de {{cliente}}. Hablamos hace un momento por {{que}}. ¿Tiene un momento?"
-    return "Hola, buen día. Le llamo de Porfa, un asistente virtual, de parte de {{cliente}}. ¿Tiene un momento para ayudarme con una consulta?"
+        return "Hola, buen día. Soy Porfa, la asistente de {{cliente}}. Hablamos hace un momento por {{que}}. Le llamo para dejarlo confirmado."
+    return "Hola, buen día. Soy Porfa, la asistente de {{cliente}}. {{peticion}}"
 
 
 # ---------------------------------------------------------------- WhatsApp
