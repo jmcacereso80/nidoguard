@@ -27,6 +27,7 @@ class Lector:
 def listo(make_client, db, monkeypatch):
     c = make_client("motor-1")
     c.post("/home", json={"name": "Mi casa"})
+    assert c.put("/me/profile", json={"first_name": "Juan", "last_name": "Cáceres", "phone": "55 1234 5678"}).status_code == 200
     s = get_settings()
     for k, v in dict(whatsapp_enabled=True, whatsapp_provider="fake", whatsapp_allowlist="", whatsapp_require_check=False, calls_window_enabled=False,
                      voice="retell", calls_enabled=True, calls_allowlist="", retell_api_key="k", retell_from_number="+5255000000",
@@ -771,3 +772,26 @@ def test_si_el_lugar_pide_el_telefono_al_apartar_se_da_y_la_persona_lo_sabe(list
 def test_el_telefono_dictado_con_palabras_tambien_se_detecta():
     assert motor._solo_digitos("es cinco cinco, uno dos tres cuatro, cinco seis siete ocho") == "5512345678"
     assert motor._solo_digitos("55 1234 5678") == "5512345678"
+
+
+def test_para_reservar_hay_que_tener_nombre_con_apellidos_y_telefono(listo, db):
+    c, _ = listo
+    cid = c.post("/contactos", json={"categoria": "citas", "tipo": "Dentista", "nombre": "Dra. Pérez", "telefono": "55 9999 0000", "canal": "whatsapp"}).json()["id"]
+    cuerpo = {"tipo": "plan", "que": "cenar", "modo": "contacto", "contacto_id": cid, "autorizo": True, "cuando_texto": "Hoy"}
+    c.put("/me/profile", json={"first_name": "Juan", "last_name": "", "phone": ""})
+    r = c.post("/encargos", json=cuerpo)
+    assert r.status_code == 422 and "nombre y apellidos y tu teléfono" in r.json()["detail"] and "Mis datos" in r.json()["detail"]
+    assert c.post("/encargos", json={**cuerpo, "modo": "yo"}).status_code == 201  # sin que Porfa contacte a nadie no hace falta
+    c.put("/me/profile", json={"first_name": "Juan", "last_name": "Cáceres", "phone": "55 1234 5678"})
+    assert c.post("/encargos", json=cuerpo).status_code == 201
+
+
+def test_apartar_una_cita_tambien_pide_los_datos(listo, db):
+    c, _ = listo
+    eid = pedir(c, canal="llamada")
+    motor.handle_call(db, {"event": "call_analyzed", "call": {"metadata": {"encargo_id": eid}, "transcript": "x " * 40}}, Lector())
+    c.put("/me/profile", json={"first_name": "Juan", "last_name": "Cáceres", "phone": ""})
+    r = c.post(f"/encargos/{eid}/siguiente", json={"accion": "apartar", "nota": "jueves"})
+    assert r.status_code == 422 and "tu teléfono" in r.json()["detail"]
+    c.put("/me/profile", json={"first_name": "Juan", "last_name": "Cáceres", "phone": "55 1234 5678"})
+    assert c.post(f"/encargos/{eid}/siguiente", json={"accion": "apartar", "nota": "jueves"}).status_code == 200

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Me } from "./api.ts";
-import { iniciales, lineaDireccion, pendientes, quitarLada } from "./micasa.ts";
+import { faltaParaReservar, iniciales, lineaDireccion, pendientes, quitarLada } from "./micasa.ts";
 
 const base = (over: Partial<Me["user"]> = {}, completa = true): Me => ({
   user: { id: "1", email: "a@b.mx", name: null, first_name: "Juan Manuel", last_name: "Cáceres", phone: "+525512345678", ...over },
@@ -21,4 +21,10 @@ test("iniciales y textos", () => {
   assert.equal(lineaDireccion({ street: "Calle 1", colony: null, city: "CDMX" }), "Calle 1, CDMX");
   assert.equal(lineaDireccion({ street: null, colony: null, city: null }), "");
   assert.equal(quitarLada("+525512345678"), "5512345678");
+});
+
+test("para reservar hacen falta nombre con apellidos y teléfono", () => {
+  assert.deepEqual(faltaParaReservar(base()), []);
+  assert.deepEqual(faltaParaReservar(base({ last_name: null, phone: null })), ["tu nombre y apellidos", "tu teléfono"]);
+  assert.deepEqual(faltaParaReservar(base({ phone: null })), ["tu teléfono"]);
 });

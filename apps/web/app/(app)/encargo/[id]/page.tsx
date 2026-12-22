@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/Icon";
 import { Pulpo } from "@/components/porfa/Pulpo";
 import { Error as Aviso, Pantalla, boton, botonSuave, campo, tarjeta } from "@/components/porfa/ui";
-import { ApiError, useApi } from "@/lib/api";
+import { ApiError, Me, useApi } from "@/lib/api";
+import { faltaParaReservar } from "@/lib/micasa";
 import { CalendarioHoja } from "@/components/porfa/Calendario";
 import { Encargo, RESPUESTA_VIEJA_MIN, ResumenListo, diaLargo, haceTxt, hora } from "@/lib/porfa";
 
@@ -67,6 +68,8 @@ export default function EncargoPantalla() {
   const [error, setError] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["encargo", id], queryFn: () => api<Encargo>(`/encargos/${id}`, { quiet: true }), refetchInterval: (s) => (["preguntando", "confirmando"].includes(s.state.data?.estado ?? "") ? 8000 : false) });
   const e = q.data;
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me") });
+  const faltaReservar = me.data ? faltaParaReservar(me.data) : [];
   const msg = useQuery({ queryKey: ["mensaje", id], queryFn: () => api<{ texto: string; enlace: string }>(`/encargos/${id}/mensaje`), enabled: e?.modo === "yo" });
   const refrescar = () => { qc.invalidateQueries({ queryKey: ["encargo", id] }); qc.invalidateQueries({ queryKey: ["hoy"] }); };
   const fallo = (x: unknown) => setError(x instanceof ApiError ? x.message : "Algo salió mal. Inténtalo de nuevo.");
@@ -149,6 +152,7 @@ export default function EncargoPantalla() {
       {v.transcripcion && <details className={`${tarjeta} mt-3 px-4 py-3`}><summary className="cursor-pointer text-[15px] font-bold">Ver lo que dijeron completo</summary><p className="mt-2 whitespace-pre-wrap text-[14px] text-[#4A5B73]">{v.transcripcion}</p></details>}
       {!v.opciones?.length && <>
       <h2 className="mb-2 mt-6 text-[22px] font-bold">¿Qué hacemos?</h2>
+      {faltaReservar.length > 0 && (e.tipo === "plan" || e.tipo === "cita") && <p className="mb-2 rounded-2xl bg-[#FFE9DF] px-3 py-2 text-[14px] font-semibold">Para apartar, completa {faltaReservar.join(" y ")}. <Link className="underline" href={`/hogar/datos?volver=${encodeURIComponent(`/encargo/${id}`)}`}>Completar mis datos</Link></p>}
       {e.tipo === "plan" && <p className="mb-2 text-[13px] text-[#4A5B73]">Si el lugar pide un teléfono para mandarte la información, Porfa le da el tuyo. Después, la reservación la manejas tú desde tu celular.</p>}
       {!!v.horarios.length && !horario && <p className="mb-2 text-[13px] text-[#4A5B73]">Si vas a apartar, escoge arriba el horario.</p>}
       <div className="flex flex-col gap-2">

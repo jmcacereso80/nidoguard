@@ -251,8 +251,21 @@ def preguntas_previas(body: PreguntasIn, user: User = Depends(current_user)):
     return {"preguntas": preguntas.sugerir(body.tipo, body.subtipo, body.que, body.cuando_texto)}
 
 
+def _datos_para_reservar(user: User) -> None:
+    """Para reservar o apartar, el lugar pide nombre completo y teléfono de la persona: se verifica antes, no a media charla."""
+    faltan = []
+    if not ((user.first_name or "").strip() and (user.last_name or "").strip()):
+        faltan.append("tu nombre y apellidos")
+    if not user.phone_e164:
+        faltan.append("tu teléfono")
+    if faltan:
+        raise HTTPException(422, f"Antes de reservar, completa {' y '.join(faltan)} en Mi cuenta → Mis datos. Los lugares los piden para la reservación.")
+
+
 @router.post("/encargos", status_code=201)
 def crear_encargo(body: EncargoIn, bg: BackgroundTasks, user: User = Depends(current_user), org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    if body.tipo == "plan" and body.autorizo and body.modo != "yo":
+        _datos_para_reservar(user)
     contacto = None
     if body.contacto_id:
         contacto = _propio(db, Contacto, org, body.contacto_id)
@@ -332,9 +345,11 @@ class SiguienteIn(BaseModel):
 
 
 @router.post("/encargos/{encargo_id}/siguiente")
-def siguiente_paso(encargo_id: uuid.UUID, body: SiguienteIn, bg: BackgroundTasks, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+def siguiente_paso(encargo_id: uuid.UUID, bg: BackgroundTasks, body: SiguienteIn, user: User = Depends(current_user), org: Organization = Depends(current_org), db: Session = Depends(get_db)):
     """Despues de una respuesta, la persona escoge: apartar con esos datos, preguntar algo mas, comparar con otro lugar o guardarlo."""
     e = _propio(db, Encargo, org, encargo_id)
+    if body.accion == "apartar" and e.tipo in ("plan", "cita"):
+        _datos_para_reservar(user)
     if e.estado != "respuesta" or not e.vueltas:
         raise HTTPException(409, "Este encargo no está esperando tu respuesta.")
     v = dict(e.vueltas[-1]); v["siguiente"] = {"accion": body.accion, "nota": body.nota}

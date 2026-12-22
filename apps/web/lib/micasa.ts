@@ -21,3 +21,11 @@ export function lineaDireccion(a?: { street: string | null; colony: string | nul
 export function quitarLada(tel: string | null): string {
   return (tel ?? "").replace(/^\+52/, "");
 }
+
+/** Para reservar, el lugar pide nombre con apellidos y telefono de quien reserva. */
+export function faltaParaReservar(me: Me): string[] {
+  const faltan: string[] = [];
+  if (!(me.user.first_name?.trim() && me.user.last_name?.trim())) faltan.push("tu nombre y apellidos");
+  if (!me.user.phone) faltan.push("tu teléfono");
+  return faltan;
+}

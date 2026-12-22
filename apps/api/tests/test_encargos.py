@@ -10,6 +10,7 @@ from app.config import get_settings
 def pc(make_client):
     c = make_client("porfa-1")
     assert c.post("/home", json={"name": "Mi casa"}).status_code == 201
+    assert c.put("/me/profile", json={"first_name": "Ana", "last_name": "López", "phone": "55 4321 8765"}).status_code == 200
     return c
 
 
