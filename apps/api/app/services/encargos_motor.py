@@ -4,6 +4,7 @@
 Ciclo por intentos: SOLO por el canal del destino (whatsapp o llamada, ya verificado al guardar el numero); si nadie contesta, queda en 'respuesta' diciendo que no pude y ofreciendo buscar otro lugar.
 Todo respeta los interruptores y listas permitidas de WhatsApp y llamadas (WHATSAPP_ENABLED/ALLOWLIST, CALLS_ENABLED/ALLOWLIST, ventana de horario)."""
 import logging
+import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -53,6 +54,31 @@ def _cliente_completo(db: Session, e: Encargo) -> str:
         return "su cliente"
     nombre = " ".join(x for x in ((u.first_name or "").strip(), (u.last_name or "").strip()) if x)
     return nombre or (u.name or "").strip() or "su cliente"
+
+
+def _telefono_cliente(db: Session, e: Encargo) -> str | None:
+    u = db.get(User, e.created_by) if e.created_by else None
+    return (u.phone_e164 or None) if u else None
+
+
+def _marcar_telefono(db: Session, e: Encargo, texto: str) -> bool:
+    """Si en lo que se dijo al negocio va el telefono de la persona, queda marcado y se le avisa (la reservacion ya es suya)."""
+    tel = _telefono_cliente(db, e)
+    if not tel or not e.vueltas or e.estado != "confirmando":
+        return False
+    if re.sub(r"\D", "", tel)[-10:] not in re.sub(r"\D", "", texto or ""):
+        return False
+    ultima = dict(e.vueltas[-1])
+    if ultima.get("telefono_compartido"):
+        return True
+    ultima["telefono_compartido"] = True
+    e.vueltas = [*e.vueltas[:-1], ultima]
+    _avisar(db, e, "encargo_telefono", lugar=e.destino_nombre or "el lugar")
+    return True
+
+
+def telefono_compartido(e: Encargo) -> bool:
+    return any(v.get("telefono_compartido") for v in (e.vueltas or []))
 
 
 def _cliente(db: Session, e: Encargo) -> str:
@@ -272,6 +298,11 @@ def _contexto(db: Session, e: Encargo) -> str:
     lineas.append(f"Saludo que corresponde ahora (hora de México): {ag.saludo_hora()}. Preséntate con estas palabras: «Soy Porfa, la asistente de {_cliente(db, e)}».")
     lineas.append(f"Nombre completo del cliente: {_cliente_completo(db, e)}. Si el negocio pide el nombre para la reservación o la cita, da este nombre COMPLETO, con apellidos (no solo el nombre de pila).")
     lineas.append(f"META: {META[e.tipo]}")
+    tel = _telefono_cliente(db, e)
+    if e.estado == "confirmando":
+        lineas.append("Teléfono del cliente: " + (f"{tel}. Ya autorizó compartirlo: dalo SOLO si el negocio lo pide para mandarle la confirmación o información de la reservación; no lo des en otros casos." if tel else "no lo tenemos; si el negocio lo pide, usa preguntar_al_cliente."))
+    else:
+        lineas.append("Si el negocio pide el teléfono del cliente, dile que se lo das en cuanto se aparte la reservación; todavía no lo des.")
     if e.estado == "confirmando":
         lineas.append(f"FASE: segunda vuelta. La persona YA autorizó apartar exactamente esto y nada más: {acuerdo(e)}. Confírmalo con el negocio, pide folio y nombre de quien atiende.")
         if e.tipo == "plan":
@@ -329,6 +360,7 @@ def _conversar(db: Session, e: Encargo, extractor: Extractor, now: datetime, tex
     if not mensaje:
         return None
     whatsapp.queue(db, None, e.destino_telefono, "encargo", mensaje, ventana=_ventana(e))
+    _marcar_telefono(db, e, mensaje)
     e.charla = f"{texto}\nPorfa: {mensaje}"
     e.contactado_at = now
     return "pregunta_al_cliente" if pidio_dato else "conversando"
@@ -362,7 +394,7 @@ def _variables(db: Session, e: Encargo) -> dict[str, str]:
     accion = sig.get("accion") or "apartar"
     v = {"cliente": _cliente(db, e), "tipo": e.tipo, "que": e.que, "subtipo": e.subtipo or "", "para": _para(db, e) or "el cliente",
          "cuando": e.cuando_texto or "lo antes posible", "detalles": e.detalles or "nada más", "con_quien": _con_quien(db, e), "notas": "", "zona": zona, "datos_para": _datos_para(db, e),
-         "accion": accion, "acuerdo": acuerdo(e) if e.estado == "confirmando" else "", "pregunta": sig.get("nota") or "", "saludo_hora": ag.saludo_hora(), "cliente_completo": _cliente_completo(db, e)}
+         "accion": accion, "acuerdo": acuerdo(e) if e.estado == "confirmando" else "", "pregunta": sig.get("nota") or "", "saludo_hora": ag.saludo_hora(), "cliente_completo": _cliente_completo(db, e), "telefono_cliente": (_telefono_cliente(db, e) or "") if e.estado == "confirmando" else ""}
     rol = "confirmar" if e.estado == "confirmando" else ag.ROL_DE_TIPO[e.tipo]
     saludo = ag.saludo(rol)
     if "{{peticion}}" in saludo:
@@ -618,6 +650,7 @@ def handle_call(db: Session, payload: dict, extractor: Extractor, now: datetime 
     if event == "call_analyzed":
         e.retell_call_id = None
         e.canal, e.charla, e.sin_leer = "llamada", str(data.get("transcript") or "")[:30000], True
+        _marcar_telefono(db, e, e.charla)
         r = _leer(db, e, extractor, now)
         return r
     return "ignorada"

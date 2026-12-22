@@ -744,3 +744,25 @@ def test_si_el_lugar_repite_su_mensaje_automatico_se_le_piden_las_opciones_a_la_
     assert motor._negocio_repite(t)
     assert not motor._negocio_repite("Porfa: Hola.\nNegocio: Hola, ¿qué día?\nPorfa: Hoy 9.\nNegocio: Sí, hay lugar.")
     assert not motor._negocio_repite("Porfa: Hola.\nNegocio: Hola, ¿qué día?")
+
+
+def test_si_el_lugar_pide_el_telefono_al_apartar_se_da_y_la_persona_lo_sabe(listo, db):
+    from app.models import User
+    c, _ = listo
+    eid = pedir(c, canal="llamada")
+    motor.handle_call(db, {"event": "call_analyzed", "call": {"metadata": {"encargo_id": eid}, "transcript": "x " * 40}}, Lector())
+    assert c.post(f"/encargos/{eid}/siguiente", json={"accion": "apartar", "nota": "jueves a las 10"}).status_code == 200
+    e = enc(db, eid)
+    u = db.get(User, e.created_by)
+    u.phone_e164 = "+525512345678"
+    db.commit()
+    assert e.estado == "confirmando" and not motor.telefono_compartido(e)
+    assert not motor._marcar_telefono(db, e, "Gracias, ¿cuál es su teléfono?")  # no va el número: no se marca
+    assert "+525512345678" in motor._contexto(db, e) and "Ya autorizó compartirlo" in motor._contexto(db, e)
+    assert motor._variables(db, e)["telefono_cliente"] == "+525512345678"
+    assert motor._marcar_telefono(db, e, "Claro, su teléfono es 55 1234 5678.")
+    db.commit()
+    assert motor.telefono_compartido(enc(db, eid)) and c.get(f"/encargos/{eid}").json()["telefono_compartido"] is True
+    # en la primera vuelta no se da
+    e.estado = "preguntando"
+    assert "todavía no lo des" in motor._contexto(db, e) and motor._variables(db, e)["telefono_cliente"] == ""

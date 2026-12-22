@@ -294,3 +294,6 @@ Caso real (Cuerno Masaryk): el restaurante no da lista de disponibilidad, pide q
 
 ## D-opciones-por-adelantado (21 dic 2026)
 Las preguntas previas de un plan o cita siempre incluyen "¿Qué día y hora quieres? Si tienes 2 o 3 opciones, dímelas todas", para que Porfa lleve las opciones desde el primer mensaje y no tenga que volver a preguntarle a la persona cuando el lugar las pida.
+
+## D-telefono-de-la-persona-al-apartar (21 dic 2026)
+Muchos lugares piden el teléfono de quien reserva para mandarle la información. Porfa lo da (el de la cuenta de la persona) SOLO en la segunda vuelta, cuando la persona ya decidió apartar y el lugar lo pide para la reservación; antes les dice que se lo da al apartar. La app avisa antes de apartar que esto puede pasar, y al darlo manda una notificación y deja una tarjeta ("Le di tu número a X… desde aquí la reservación es tuya"). Si la persona no tiene teléfono en su cuenta, Porfa se lo pregunta. Nunca se dan otros teléfonos ni correos. Cambió el guion de voz: reaplicar agentes de Retell al desplegar.

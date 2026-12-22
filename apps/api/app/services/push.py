@@ -33,6 +33,7 @@ MESSAGES = {
     "encargo_respuesta": lambda c: ("Ya me contestaron", f"{c.get('titulo', 'Tu encargo')}: entra y dime qué hacemos.", f"/encargo/{c.get('id')}"),
     "encargo_reintento": lambda c: ("Aún no logro hablar con el lugar", f"{c.get('titulo', 'Tu encargo')}: {c.get('detalle', 'Voy a intentar de nuevo.')}", f"/encargo/{c.get('id')}"),
     "encargo_sin_respuesta": lambda c: ("No logré hablar con el lugar", f"{c.get('titulo', 'Tu encargo')}: te devolví lo que costó. Entra y dime si intento con otro lugar.", f"/encargo/{c.get('id')}"),
+    "encargo_telefono": lambda c: ("Di tu número para tu reservación", f"{c.get('lugar', 'El lugar')} lo pidió para mandarte la información. Desde aquí la reservación es tuya: ahí te escriben.", f"/encargo/{c.get('id')}"),
     "encargo_dato": lambda c: ("Necesito un dato tuyo", f"{c.get('titulo', 'Tu encargo')}: el negocio preguntó algo que no sé. Entra y respóndelo.", f"/encargo/{c.get('id')}"),
     "encargo_listo": lambda c: ("Listo, quedó agendado", f"{c.get('titulo', 'Tu encargo')}", f"/encargo/{c.get('id')}"),
     "garantia_por_vencer": lambda c: (f"La garantía de {_equipo(c)} vence pronto", "Si tiene algún detalle, reclámala antes.", f"/equipos/{c.get('asset_id')}"),

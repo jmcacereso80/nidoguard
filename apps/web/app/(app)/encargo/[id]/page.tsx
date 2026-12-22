@@ -83,6 +83,12 @@ export default function EncargoPantalla() {
 
   if (!e) return <Pantalla atras="/inicio"><p>Cargando…</p></Pantalla>;
   const v = e.vueltas.at(-1);
+  const telefonoCard = e.telefono_compartido ? (
+    <section role="status" className={`${tarjeta} mt-4 p-4`}>
+      <p className="text-[16px] font-bold leading-snug">Le di tu número a {e.destino_nombre || "el lugar"}</p>
+      <p className="mt-1 text-[14px] text-[#4A5B73]">Lo pidieron para mandarte la información. Desde aquí la reservación es tuya: cualquier cambio lo ves directo con ellos, por tu celular.</p>
+    </section>
+  ) : null;
   const guardarCard = e.guardable && !noGuardar && e.destino_nombre ? (
     <section className={`${tarjeta} mt-4 p-4`}>
       <p className="text-[16px] font-bold leading-snug">¿Guardo a {e.destino_nombre} en tus contactos?</p>
@@ -109,7 +115,7 @@ export default function EncargoPantalla() {
       </div>
       {e.resumen_listo && <ResumenCita r={e.resumen_listo} />}
       {e.resultado?.en_linea && <a href={e.resultado.en_linea} target="_blank" rel="noopener noreferrer" className={`${boton} mt-4`}>Abrir la página para reservar</a>}
-      {guardarCard}
+      {telefonoCard}{guardarCard}
       {e.inicio && <p className="mt-3 text-[14px] text-[#4A5B73]">Te lo recuerdo aquí en la app un día y una hora antes.</p>}
       <Aviso texto={error} />
       <div className="mt-auto flex flex-col gap-3 pt-6">
@@ -139,10 +145,11 @@ export default function EncargoPantalla() {
         ) : <button disabled={elegir.isPending} onClick={() => elegir.mutate(i)} className="mt-2 h-10 rounded-full bg-[#2B4BF2] px-4 text-[14px] font-bold text-white">Preguntarle a este</button>}</li>)}</ul>}
         {v.condiciones && <p className="mt-3 text-[14px]">{v.condiciones}</p>}
       </section>
-      {guardarCard}
+      {telefonoCard}{guardarCard}
       {v.transcripcion && <details className={`${tarjeta} mt-3 px-4 py-3`}><summary className="cursor-pointer text-[15px] font-bold">Ver lo que dijeron completo</summary><p className="mt-2 whitespace-pre-wrap text-[14px] text-[#4A5B73]">{v.transcripcion}</p></details>}
       {!v.opciones?.length && <>
       <h2 className="mb-2 mt-6 text-[22px] font-bold">¿Qué hacemos?</h2>
+      {e.tipo === "plan" && <p className="mb-2 text-[13px] text-[#4A5B73]">Si el lugar pide un teléfono para mandarte la información, Porfa le da el tuyo. Después, la reservación la manejas tú desde tu celular.</p>}
       {!!v.horarios.length && !horario && <p className="mb-2 text-[13px] text-[#4A5B73]">Si vas a apartar, escoge arriba el horario.</p>}
       <div className="flex flex-col gap-2">
         {SIGUIENTE.map((s) => (
@@ -181,7 +188,7 @@ export default function EncargoPantalla() {
         <p className="mt-2 text-[16px] text-[#4A5B73]">{e.estado === "confirmando" ? `Ya le pedí a ${e.destino_nombre ?? "el negocio"} que aparte lo que escogiste. Falta que lo confirme.` : e.destino_nombre ? `${e.canal_destino === "llamada" ? "Le llamé" : "Le escribí"} a ${e.destino_nombre}. Falta que conteste.` : "Estoy buscando opciones cerca."}</p>
       </div>
       <div className={`${tarjeta} mt-8 p-4`}><p className="text-[18px] font-bold">{e.titulo}</p>{e.cuando_texto && <p className="mt-1 text-[14px] text-[#4A5B73]">{e.cuando_texto}</p>}{e.detalles && <p className="mt-1 whitespace-pre-line text-[13px] text-[#4A5B73]">{e.detalles}</p>}{e.para && <p className="text-[14px] text-[#4A5B73]">Para {e.para}</p>}</div>
-      {guardarCard}
+      {telefonoCard}{guardarCard}
       {e.aviso_intento && (
         <section role="status" className="mt-4 rounded-[26px] bg-[#FFD3C2] p-4">
           <p className="text-[18px] font-bold leading-tight">No pude hablar con el lugar</p>
