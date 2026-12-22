@@ -456,3 +456,24 @@ def test_preguntas_previas_y_las_respuestas_llegan_al_negocio(listo, db, monkeyp
     m = db.scalar(select(WhatsappMessage).where(WhatsappMessage.phone_e164 == NEG, WhatsappMessage.direction == "sal").order_by(WhatsappMessage.created_at.desc()))
     assert "Datos:" in m.body and "de 8 a 10 de la noche" in m.body
     assert motor._variables(db, e)["detalles"] == e.detalles
+
+
+def test_clasificar_sin_llave_no_adivina_y_no_truena(listo, monkeypatch):
+    c, _ = listo
+    monkeypatch.setattr(get_settings(), "claude_key", "")
+    assert c.post("/encargos/clasificar", json={"que": "verificar en el tiffany cafe cuando hay para cenar"}).json() == {"tipo": None, "subtipo": None}
+
+
+def test_clasificar_valida_lo_que_contesta_el_modelo(monkeypatch):
+    from app.services import clasificar as cl
+    import types, json as j
+
+    class Fake:
+        def __init__(self, **k): pass
+        class messages:
+            @staticmethod
+            def create(**k):
+                return types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text=j.dumps({"tipo": "plan", "subtipo": "Restaurantes"}))])
+    monkeypatch.setattr(get_settings(), "claude_key", "x")
+    monkeypatch.setitem(__import__("sys").modules, "anthropic", types.SimpleNamespace(Anthropic=Fake))
+    assert cl.clasificar("cenar en el Tiffany Cafe") == {"tipo": "plan", "subtipo": "Restaurantes"}

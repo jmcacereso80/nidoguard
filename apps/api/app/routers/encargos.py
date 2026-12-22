@@ -13,7 +13,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..models import Contacto, Encargo, Familiar, Organization, Preferencia, Property, User
 from ..security import current_org, current_user
-from ..services import billing, encargos as svc, encargos_motor, numeros, plans, preguntas, whatsapp as wa_svc
+from ..services import billing, clasificar, encargos as svc, encargos_motor, numeros, plans, preguntas, whatsapp as wa_svc
 from .calendar import build_ics
 
 router = APIRouter(tags=["Porfa"])
@@ -233,6 +233,16 @@ class PreguntasIn(BaseModel):
     subtipo: str | None = Field(default=None, max_length=60)
     que: str = Field(default="", max_length=1000)
     cuando_texto: str | None = Field(default=None, max_length=120)
+
+
+class ClasificarIn(BaseModel):
+    que: str = Field(max_length=1000)
+
+
+@router.post("/encargos/clasificar")
+def clasificar_pedido(body: ClasificarIn, user: User = Depends(current_user)):
+    """Adivina el tipo y el lugar de lo que la persona escribio (no cuesta). Sin respuesta: la app usa sus palabras clave."""
+    return clasificar.clasificar(body.que) or {"tipo": None, "subtipo": None}
 
 
 @router.post("/encargos/preguntas")

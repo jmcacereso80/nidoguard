@@ -12,7 +12,7 @@ import { Pulpo } from "@/components/porfa/Pulpo";
 import { Tabs } from "@/components/porfa/Tabs";
 import { FilaPendiente } from "@/components/porfa/FilaPendiente";
 import { Home, Me, useApi } from "@/lib/api";
-import { Hoy, adivinarTipo } from "@/lib/porfa";
+import { Clasificacion, Hoy, adivinarTipo } from "@/lib/porfa";
 import { elegirInicio } from "@/lib/pendientes";
 
 const EJEMPLOS = ["Cita con el veterinario", "Cotizar un plomero", "Reservar una mesa", "Reclamar un cobro"];
@@ -52,13 +52,16 @@ export default function Inicio() {
   const items = elegirInicio(hoy.data?.necesita_ok ?? [], hoy.data?.en_eso ?? [], hoy.data?.agenda ?? []);
   const sinNada = !hoy.isPending && items.length === 0;
 
-  function pedir(e: React.FormEvent) {
+  async function pedir(e: React.FormEvent) {
     e.preventDefault();
     if (enviando) return;
     const q = texto.trim();
     setEnviando(true);
-    // Porfa adivina si es cita, servicio, empresa o plan; en el paso siguiente la persona puede corregirlo.
-    router.push(q ? `/pedir/${adivinarTipo(q)}?que=${encodeURIComponent(q)}&libre=1` : "/pedir/cita");
+    if (!q) return router.push("/pedir/cita");
+    // Un modelo rapido adivina el tipo y el lugar (cenar = plan > Restaurantes); si tarda o falla, palabras clave. En el paso siguiente la persona puede corregirlo.
+    let c: Clasificacion = { tipo: null, subtipo: null };
+    try { c = await api<Clasificacion>("/encargos/clasificar", { method: "POST", quiet: true, body: JSON.stringify({ que: q }) }); } catch { /* sigue con palabras clave */ }
+    router.push(`/pedir/${c.tipo ?? adivinarTipo(q)}?que=${encodeURIComponent(q)}${c.subtipo ? `&subtipo=${encodeURIComponent(c.subtipo)}` : ""}&libre=1`);
   }
 
   const caja = (

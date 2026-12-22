@@ -8,7 +8,7 @@ import { Error as Aviso, Etiqueta, Opcion, Pantalla, Pildora, boton, botonSuave,
 import { BuscarNumero, Canal, Obligatorio, TipoDeNumero } from "@/components/porfa/Numero";
 import { ApiError, Me, useApi } from "@/lib/api";
 import { COSTO_BUSQUEDA, costoEncargo, creditos } from "@/lib/billing";
-import { CATALOGO_BASE, CATEGORIAS, CUANDO, Categoria, Contacto, Contactos, Encargo, Familiar, Preferencias, TIPOS, Tipo } from "@/lib/porfa";
+import { CATALOGO_BASE, CATEGORIAS, CUANDO, Categoria, Clasificacion, Contacto, Contactos, Encargo, Familiar, Preferencias, TIPOS, Tipo } from "@/lib/porfa";
 
 type Otra = { categoria: Categoria; tipo: string; nombre: string; pais: "MX" | "CO"; telefono: string; canal: Canal | null; con_quien: string; notas: string };
 
@@ -30,7 +30,7 @@ function Pedir() {
   const [rapido, setRapido] = useState(false);
   const [paso, setPaso] = useState(0);
   const [revisar, setRevisar] = useState(false);
-  const [subtipo, setSubtipo] = useState<string | null>(null);
+  const [subtipo, setSubtipo] = useState<string | null>(sp.get("subtipo"));
   const [que, setQue] = useState(sp.get("que") ?? "");
   const [para, setPara] = useState<string | null>(null);
   const [destino, setDestino] = useState<Destino | null>(null);
@@ -57,6 +57,13 @@ function Pedir() {
   const conPara = def.id === "cita" || def.id === "servicio";
   const pasos = ["que", "quien", "cuando"];  // 3 pasos como en el lienzo; "¿Para quién?" va dentro del primero
   const actual = pasos[paso];
+  // Un modelo rapido revisa lo que escribio: si es otra cosa (una cena no es una cita), lo sugiere; si ya es del tipo correcto, escoge el lugar solo.
+  const clasif = useQuery({
+    queryKey: ["clasificar", queListo], enabled: queListo.length >= 8, staleTime: 300_000, retry: false,
+    queryFn: () => api<Clasificacion>("/encargos/clasificar", { method: "POST", quiet: true, body: JSON.stringify({ que: queListo }) }),
+  });
+  const sugerido = clasif.data?.tipo && clasif.data.tipo !== def.id ? clasif.data : null;
+  useEffect(() => { if (clasif.data?.tipo === def.id && clasif.data.subtipo && !subtipo) setSubtipo(clasif.data.subtipo); }, [clasif.data]);  // eslint-disable-line react-hooks/exhaustive-deps
   // Lo que Porfa quiere saber antes de pedir (cambia segun lo que se pide); son opcionales
   const previas = useQuery({
     queryKey: ["preguntas", def.id, subtipo, queListo, cuando], enabled: queListo.length >= 6 || !!subtipo, staleTime: 60_000,
@@ -109,6 +116,12 @@ function Pedir() {
         <Pildora activa={false} onClick={() => { setError(null); setOtra({ categoria: def.categoria, tipo: "", nombre: "", pais: "MX", telefono: "", canal: null, con_quien: "", notas: "" }); }}>Otra</Pildora></div>
       <Etiqueta>{def.pregunta}</Etiqueta>
       <textarea value={que} onChange={(e) => setQue(e.target.value)} rows={3} maxLength={500} placeholder={def.placeholder} className={`${campo} h-auto py-3`} />
+      {sugerido && (
+        <div role="status" className="mt-3 rounded-[22px] bg-[#C9DCFF] p-4">
+          <p className="text-[15px] font-bold">Esto parece {sugerido.tipo === "plan" ? "un plan" : sugerido.tipo === "servicio" ? "un servicio a domicilio" : sugerido.tipo === "empresa" ? "un asunto con una empresa" : "una cita"}{sugerido.subtipo ? `: ${sugerido.subtipo}` : ""}.</p>
+          <button type="button" className="mt-2 h-11 rounded-full bg-[#2B4BF2] px-5 text-[15px] font-bold text-white" onClick={() => router.replace(`/pedir/${sugerido.tipo}?que=${encodeURIComponent(que.trim())}${sugerido.subtipo ? `&subtipo=${encodeURIComponent(sugerido.subtipo)}` : ""}&libre=1`)}>Sí, cámbialo</button>
+        </div>
+      )}
     </>
   );
   const bloquePara = (

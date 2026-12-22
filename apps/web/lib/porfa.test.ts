@@ -14,5 +14,6 @@ test("adivinarTipo reconoce cada encargo y cae en cita si duda", () => {
   assert.equal(adivinarTipo("Reservar una mesa para 4 el sábado"), "plan");
   assert.equal(adivinarTipo("Reclamar un cobro de mi tarjeta"), "empresa");
   assert.equal(adivinarTipo("Necesito destapar el drenaje"), "servicio");
+  assert.equal(adivinarTipo("Quiero verificar en el tiffany cafe cuando es la siguiente fecha disponible para cenar"), "plan");
   assert.equal(adivinarTipo("quiero algo raro"), "cita");
 });

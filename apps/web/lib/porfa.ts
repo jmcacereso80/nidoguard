@@ -46,8 +46,9 @@ const PALABRAS: [Tipo, RegExp][] = [
   ["cita", /\b(cita|dentista|doctor|doctora|medico|consulta|veterinari|vet\b|unas|barber|peluquer|corte de pelo|masaje|spa\b|estetica|gimnasio|clase|laboratorio|analisis)/],
   ["empresa", /\b(cobro|cobraron|cobran|factura|recibo|reembolso|devolucion|reclam|queja|aclarar|internet|cable|celular|telcel|izzi|totalplay|cfe|luz\b|gas\b|agua\b|banco|tarjeta|seguro|paqueteria|pedido|contrato|cancelar mi)/],
   ["servicio", /\b(plomer|electricist|cerrajer|pintor|jardiner|fumigaci|limpieza|destapar|fuga|reparar|arreglar|instalar|flete|mudanza|tecnico|tintoreria|lavanderia|cotizar|cotizacion)/],
-  ["plan", /\b(mesa|restaurante|reserva|cena\b|comida|fiesta|cumple|pastel|cine\b|concierto|hotel|bar\b|taquiza|evento|plan\b)/],
+  ["plan", /\b(mesa|restaurante|reserva|cena\b|cenar|cenamos|desayun|almorz|comer\b|comida|fiesta|cumple|pastel|cine\b|concierto|hotel|bar\b|taquiza|evento|plan\b)/],
 ];
+export type Clasificacion = { tipo: Tipo | null; subtipo: string | null };
 export function adivinarTipo(texto: string): Tipo {
   const t = texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return PALABRAS.find(([, re]) => re.test(t))?.[0] ?? "cita";
