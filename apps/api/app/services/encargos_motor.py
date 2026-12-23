@@ -196,7 +196,9 @@ def _marcar_no_confirmada(e: Encargo) -> None:
 def _sin_respuesta(db: Session, e: Encargo, motivo: str = "") -> None:
     quien = e.destino_nombre or "ese lugar"
     billing.devolver_encargo(db, e)  # no se logro hablar con el negocio: se devuelve lo que costo
-    _dejar_respuesta(db, e, f"No pude hablar con {quien}{motivo}. ¿Intento con otro lugar cerca?", plantilla="encargo_sin_respuesta")
+    contesto = "Negocio:" in (e.charla or "")  # si el lugar si escribio algo, no se dice que no se pudo hablar con el
+    texto = f"{quien} contestó, pero no confirmó nada. Dime qué día y a qué hora le propongo y se lo mando." if contesto else f"No pude hablar con {quien}{motivo}. ¿Intento con otro lugar cerca?"
+    _dejar_respuesta(db, e, texto, plantilla="encargo_sin_respuesta", transcripcion=(e.charla or None))
     v = dict(e.vueltas[-1]); v["sin_respuesta"] = True  # si el negocio contesta despues, esta vuelta se quita y se lee su respuesta
     e.vueltas = [*e.vueltas[:-1], v]
 
@@ -634,10 +636,11 @@ def _respuesta_tardia(db: Session, inc, now: datetime | None) -> str | None:
         db.commit()
         return "baja"
     ultima = (e.vueltas or [{}])[-1]
-    if e.estado == "respuesta" and ultima.get("sin_respuesta"):
-        e.vueltas = (e.vueltas or [])[:-1]  # se quita el "no pude hablar con ellos": si contestaron
+    if e.estado == "respuesta" and (ultima.get("sin_respuesta") or ultima.get("incompleta")):
+        e.vueltas = (e.vueltas or [])[:-1]  # se quita el "no pude hablar con ellos" o el "no dieron nada concreto": si contestaron
         e.estado, e.sin_leer, e.canal, e.contactado_at = "preguntando", True, "whatsapp", now
-        e.charla = ((e.charla or "") + f"\nNegocio: {inc.text[:2000]}").strip()[-30000:]
+        previo = (e.charla or "").strip() or str(ultima.get("transcripcion") or "").strip()  # la charla se reinicio al dejar la respuesta: se recupera para no leer el mensaje sin contexto
+        e.charla = (previo + f"\nNegocio: {inc.text[:2000]}").strip()[-30000:]
         org = db.get(Organization, e.organization_id)
         try:
             billing.asegurar_cobro_encargo(db, org, e)  # se devolvio al darlo por perdido: ya contestaron, se vuelve a cobrar si hay saldo

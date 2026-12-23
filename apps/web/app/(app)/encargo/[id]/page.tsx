@@ -92,6 +92,7 @@ export default function EncargoPantalla() {
   ) : null;
   if (!e) return <Pantalla atras="/inicio"><p>Cargando…</p></Pantalla>;
   const v = e.vueltas.at(-1);
+  const sinDatos = !!(v?.incompleta || v?.sin_respuesta);
   const telefonoCard = e.telefono_compartido ? (
     <section role="status" className={`${tarjeta} mt-4 p-4`}>
       <p className="text-[16px] font-bold leading-snug">Le di tu número a {e.destino_nombre || "el lugar"}</p>
@@ -156,8 +157,9 @@ export default function EncargoPantalla() {
       </section>
       {telefonoCard}{guardarCard}
       {v.transcripcion && <details className={`${tarjeta} mt-3 px-4 py-3`}><summary className="cursor-pointer text-[15px] font-bold">Ver lo que dijeron completo</summary><p className="mt-2 whitespace-pre-wrap text-[14px] text-[#4A5B73]">{v.transcripcion}</p></details>}
-      {v.incompleta && (
+      {sinDatos && (
         <section className="mt-6">
+          {e.negocio_dijo && <p className="mb-3 rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm"><span className="block text-[12.5px] font-bold text-[#4A5B73]">{e.destino_nombre ?? "El lugar"} te escribió:</span>“{e.negocio_dijo}”</p>}
           <h2 className="mb-2 text-[22px] font-bold">¿Qué día y hora le propongo?</h2>
           <textarea aria-label="Día y hora que propones" className={`${campo} h-auto py-3`} rows={2} placeholder="Por ejemplo: mañana a las 9 pm, o el jueves después de las 8" value={propuesta} onChange={(x) => setPropuesta(x.target.value)} />
           <div className="mt-3 flex flex-col gap-2">
@@ -167,7 +169,7 @@ export default function EncargoPantalla() {
           </div>
         </section>
       )}
-      {!v.opciones?.length && !v.incompleta && <>
+      {!v.opciones?.length && !sinDatos && <>
       <h2 className="mb-2 mt-6 text-[22px] font-bold">¿Qué hacemos?</h2>
       {faltaReservar.length > 0 && (e.tipo === "plan" || e.tipo === "cita") && <p className="mb-2 rounded-2xl bg-[#FFE9DF] px-3 py-2 text-[14px] font-semibold">Para apartar, completa {faltaReservar.join(" y ")}. <button type="button" className="underline" onClick={() => setHojaDatos("abierta")}>Completar mis datos</button></p>}
       {e.tipo === "plan" && <p className="mb-2 text-[13px] text-[#4A5B73]">Si el lugar pide un teléfono para mandarte la información, Porfa le da el tuyo. Después, la reservación la manejas tú desde tu celular.</p>}
@@ -180,7 +182,7 @@ export default function EncargoPantalla() {
         ))}
       </div>
       </>}
-      {preguntando && !v.opciones?.length && !v.incompleta && <textarea aria-label="Qué quieres preguntar" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="¿Qué quieres que les pregunte?" value={nota} onChange={(x) => setNota(x.target.value)} />}
+      {preguntando && !v.opciones?.length && !sinDatos && <textarea aria-label="Qué quieres preguntar" className={`${campo} mt-3 h-auto py-3`} rows={2} placeholder="¿Qué quieres que les pregunte?" value={nota} onChange={(x) => setNota(x.target.value)} />}
       <Aviso texto={error} />
       {hojaEl}
     </Pantalla>

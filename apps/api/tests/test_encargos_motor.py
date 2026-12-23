@@ -843,3 +843,51 @@ def test_a_un_restaurante_no_se_le_da_la_zona_ni_la_direccion_del_cliente(listo,
     assert motor._variables(db, plan)["zona"] == "" and "nunca des su dirección, colonia ni zona" in ag.COMUN
     plan.tipo = "servicio"  # a domicilio, la zona si hace falta
     assert "Zona del cliente: Ciudad de México" in motor._contexto(db, plan) and motor._variables(db, plan)["zona"] == "Ciudad de México"
+
+
+def test_si_el_lugar_contesta_despues_de_una_respuesta_incompleta_se_reabre_y_la_persona_lo_ve(listo, db):
+    c, _ = listo
+    db.query(Encargo).filter(Encargo.destino_telefono == NEG, Encargo.estado.in_(motor.EN_CURSO)).update({"estado": "cancelado"}, synchronize_session=False)  # sin encargos de otras pruebas con este numero
+    db.commit()
+    eid = pedir(c, tipo="plan", que="cenar")
+    ahora = datetime.now(timezone.utc)
+    e = enc(db, eid)
+    motor._dejar_respuesta(db, e, "No dieron nada concreto.", transcripcion="Porfa: Hola\nNegocio: Hola, ¿qué día y hora?", de="negocio", incompleta=True)
+    db.commit()
+    j = c.get(f"/encargos/{eid}").json()
+    assert j["estado"] == "respuesta" and j["negocio_dijo"] is None
+    # el lugar escribe horas despues: nadie lo habia visto
+    r = motor.handle_whatsapp(db, Incoming(number=NEG, text="¿En qué horario y para qué día sería?", id=f"t1-{eid}"), Lector())
+    assert r == "tardio"
+    e = enc(db, eid)
+    assert e.estado == "preguntando" and "Negocio: Hola, ¿qué día y hora?" in e.charla and e.charla.rstrip().endswith("¿En qué horario y para qué día sería?")
+    assert len(e.vueltas) == 0
+
+
+def test_sin_respuesta_tambien_pide_dia_y_hora_y_muestra_lo_que_escribio_el_lugar(listo, db):
+    c, _ = listo
+    db.query(Encargo).filter(Encargo.destino_telefono == NEG, Encargo.estado.in_(motor.EN_CURSO)).update({"estado": "cancelado"}, synchronize_session=False)  # sin encargos de otras pruebas con este numero
+    db.commit()
+    eid = pedir(c, tipo="plan", que="cenar")
+    e = enc(db, eid)
+    motor._sin_respuesta(db, e)
+    db.add(WhatsappMessage(direction="ent", phone_e164=NEG, kind="entrante", body="¿En qué horario y para qué día sería?", status="recibido", external_id=f"x-{eid}"))
+    db.commit()
+    j = c.get(f"/encargos/{eid}").json()
+    assert j["vueltas"][-1]["sin_respuesta"] and j["negocio_dijo"] == "¿En qué horario y para qué día sería?"
+    r = c.post(f"/encargos/{eid}/siguiente", json={"accion": "apartar"})
+    assert r.status_code == 422 and "Escribe qué día y a qué hora" in r.json()["detail"]
+
+
+def test_sin_respuesta_no_dice_que_no_pudo_hablar_si_el_lugar_si_contesto(listo, db):
+    c, _ = listo
+    db.query(Encargo).filter(Encargo.destino_telefono == NEG, Encargo.estado.in_(motor.EN_CURSO)).update({"estado": "cancelado"}, synchronize_session=False)
+    db.commit()
+    eid = pedir(c, tipo="plan", que="cenar")
+    e = enc(db, eid)
+    e.charla = "Porfa: Hola\nNegocio: ¿qué día y hora?"
+    motor._sin_respuesta(db, e)
+    db.commit()
+    v = enc(db, eid).vueltas[-1]
+    assert "contestó, pero no confirmó nada" in v["resumen"] and "No pude hablar" not in v["resumen"]
+    assert "¿qué día y hora?" in (v.get("transcripcion") or "")

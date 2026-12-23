@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..models import Contacto, Encargo, Familiar, Organization, Preferencia, Property, User
+from ..models import Contacto, Encargo, Familiar, Organization, Preferencia, Property, User, WhatsappMessage
 from ..security import current_org, current_user
 from ..services import billing, clasificar, encargos as svc, encargos_motor, numeros, plans, preguntas, whatsapp as wa_svc
 from .calendar import build_ics
@@ -201,6 +201,16 @@ class EncargoIn(BaseModel):
     autorizo: bool = False  # el OK de la persona: sin esto el encargo queda en borrador
 
 
+def _negocio_dijo(db: Session, e: Encargo) -> str | None:
+    """Lo ultimo que el lugar escribio cuando la respuesta quedo sin datos (contesto tarde o a medias): la persona debe verlo."""
+    ultima = (e.vueltas or [{}])[-1]
+    if e.estado != "respuesta" or not (ultima.get("incompleta") or ultima.get("sin_respuesta")) or not e.destino_telefono:
+        return None
+    m = db.scalars(select(WhatsappMessage).where(WhatsappMessage.phone_e164 == e.destino_telefono, WhatsappMessage.direction == "ent",
+                                                 WhatsappMessage.created_at >= e.created_at).order_by(WhatsappMessage.created_at.desc()).limit(1)).first()
+    return (m.body or "")[:300] if m else None
+
+
 def _encargo(db: Session, e: Encargo) -> dict:
     fam = db.get(Familiar, e.familiar_id) if e.familiar_id else None
     return {"id": str(e.id), "tipo": e.tipo, "subtipo": e.subtipo, "titulo": svc.titulo(e.tipo, e.que), "que": e.que, "estado": e.estado,
@@ -208,7 +218,7 @@ def _encargo(db: Session, e: Encargo) -> dict:
             "destino_nombre": e.destino_nombre, "destino_telefono": e.destino_telefono, "cuando_texto": e.cuando_texto,
             "vueltas": e.vueltas or [], "resultado": e.resultado, "inicio": e.inicio.isoformat() if e.inicio else None,
             "fin": e.fin.isoformat() if e.fin else None, "creditos": plans.a_creditos(e.creditos), "canal_destino": e.destino_canal,
-            "aviso_intento": encargos_motor.aviso_intento(e), "detalles": e.detalles, "telefono_compartido": encargos_motor.telefono_compartido(e), "guardable": bool(e.destino_telefono and e.destino_nombre and e.modo == "numero" and _contacto_del_lugar(db, e) is None), "necesita_ok": e.estado == "respuesta", "resumen_listo": svc.resumen_listo(e, fam.nombre if fam else None) if e.estado == "listo" else None, "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
+            "aviso_intento": encargos_motor.aviso_intento(e), "detalles": e.detalles, "telefono_compartido": encargos_motor.telefono_compartido(e), "negocio_dijo": _negocio_dijo(db, e), "guardable": bool(e.destino_telefono and e.destino_nombre and e.modo == "numero" and _contacto_del_lugar(db, e) is None), "necesita_ok": e.estado == "respuesta", "resumen_listo": svc.resumen_listo(e, fam.nombre if fam else None) if e.estado == "listo" else None, "dato_pendiente": e.dato_pendiente if e.estado in ("preguntando", "confirmando") else None,
             "creado": e.created_at.isoformat() if e.created_at else None}
 
 
@@ -354,7 +364,7 @@ def siguiente_paso(encargo_id: uuid.UUID, bg: BackgroundTasks, body: SiguienteIn
         raise HTTPException(409, "Este encargo no está esperando tu respuesta.")
     ultima = e.vueltas[-1]
     if body.accion == "apartar" and not (body.nota or "").strip():
-        if ultima.get("incompleta"):
+        if ultima.get("incompleta") or ultima.get("sin_respuesta"):
             raise HTTPException(422, f"Escribe qué día y a qué hora le propongo a {e.destino_nombre or 'ese lugar'}.")
         if ultima.get("horarios"):
             raise HTTPException(422, "Escoge primero el horario que quieres apartar.")

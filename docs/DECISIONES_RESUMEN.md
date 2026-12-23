@@ -306,3 +306,8 @@ Caso real (Cuerno): al cerrarse la espera sin que el lugar diera horarios, la ap
 
 ## D-sin-direccion-a-lugares-que-se-visitan (22 dic 2026)
 A un restaurante, bar, cita o cualquier lugar al que la persona VA, Porfa no le da la dirección, colonia ni zona de su casa (antes solo iba la ciudad, ahora ni eso). La zona solo se usa en servicios a domicilio, y nunca la dirección exacta. Aplica a WhatsApp y llamada; cambió el guion de voz: reaplicar agentes de Retell.
+
+## D-lugar-contesta-tarde-y-pide-dia-hora (22 dic 2026)
+- Si el lugar escribe después de que Porfa dejó la respuesta en "sin datos" (vuelta `incompleta` o `sin_respuesta`), el encargo se reabre (hasta 48 h) y se recupera la charla anterior desde la vuelta, para que Porfa entienda la pregunta del lugar (p. ej. "¿en qué horario y para qué día?") y se la pase a la persona como dato pendiente.
+- La app muestra lo que el lugar escribió (`negocio_dijo`) y el mismo flujo "¿Qué día y hora le propongo?" para `incompleta` y `sin_respuesta`; "Apartar" sin día y hora se rechaza (422).
+- Si el lugar sí contestó pero no confirmó nada, el texto ya no dice "No pude hablar con…" sino "contestó, pero no confirmó nada. Dime qué día y a qué hora le propongo".
